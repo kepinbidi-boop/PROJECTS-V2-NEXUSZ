@@ -4987,6 +4987,11 @@ const DEEP_COURSE_BANK = {
                 },
 
                 save() {
+                    if (this.loadFailed) {
+                        console.error('Penyimpanan diblokir karena data sebelumnya gagal dibaca; data mentah tetap dipertahankan.');
+                        this.toast('Penyimpanan diblokir demi melindungi data yang gagal dibaca. Jangan reset; lakukan pemulihan terlebih dahulu.','danger');
+                        return false;
+                    }
                     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(this.state));return true;}
                     catch(e){console.error('Gagal menyimpan data:',e);this.toast('Penyimpanan penuh atau tidak tersedia. Data sesi ini belum tentu tersimpan; segera ekspor cadangan.','danger');return false;}
                 },
