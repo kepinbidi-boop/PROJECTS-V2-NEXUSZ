@@ -180,13 +180,13 @@ test('production load keeps malformed JSON raw bytes unchanged', () => {
 
 test('init fails closed after malformed load before normalizing or saving state', () => {
   const body = script.slice(appStart, appEnd);
-  assert.match(body, /if\\s*\\(\\s*this\\.load\\(\\)\\s*===\\s*false\\s*\\)/);
+  assert.match(body, /if\s*\(\s*this\.load\(\)\s*===\s*false\s*\)/);
   const guardStart = body.indexOf('if (this.load() === false)');
   const guardEnd = body.indexOf('if (!this.state.practiceAnswers)', guardStart);
   assert.ok(guardStart >= 0 && guardEnd > guardStart, 'failure guard precedes normal startup');
   const failurePath = body.slice(guardStart, guardEnd);
   assert.match(failurePath, /return false;/);
-  assert.doesNotMatch(failurePath, /this\\.save\\(\\)|this\\.attach\\(\\)|this\\.startSession\\(\\)|this\\.showApp\\(\\)/);
+  assert.doesNotMatch(failurePath, /this\.save\(\)|this\.attach\(\)|this\.startSession\(\)|this\.showApp\(\)/);
 });
 
 test('reset handler currently exports then removes active key: destructive baseline detector', () => {
