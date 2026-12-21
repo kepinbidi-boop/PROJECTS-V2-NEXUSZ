@@ -250,12 +250,14 @@ test('baseline importer accepts a partial backup and inherits omitted active fie
   assert.equal(h.app.state.notes.kept, 'old active note');
 });
 
-test('baseline importer accepts invalid negative XP because nested ranges are not validated', async () => {
+test('production importer rejects negative XP instead of committing invalid state', async () => {
   const h = harness();
+  const before = h.raw;
   const invalid = structuredClone(currentBackup);
   invalid.state.stats.xp = -700;
   await h.app.importLearningData(fileOf(invalid));
-  assert.equal(h.app.state.stats.xp, -700);
+  assert.equal(h.raw, before);
+  assert.equal(h.app.state.stats.xp, 17);
 });
 
 test('baseline importer rejects legacy 2026.08 export instead of migrating it', async () => {
