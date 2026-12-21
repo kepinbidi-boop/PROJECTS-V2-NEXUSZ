@@ -71,12 +71,12 @@ test('load catches LocalStorage read failure and preserves current in-memory sta
   assert.equal(app.state.stats.xp, before);
 });
 
-test('FAIL-CLOSED GAP: malformed load currently has no explicit false result for init to gate', () => {
+test('malformed load returns false and sets loadFailed guard', () => {
   const app = harness({ raw: '{broken-json' });
-  assert.notEqual(app.load(), false, 'current load() catches errors but returns undefined; init cannot gate startup reliably');
+  assert.equal(app.load(), false, 'load failure must be explicit for startup gating');\n  assert.equal(app.loadFailed, true);
 });
 
-test('FAIL-CLOSED GAP: production init calls load without checking its result', () => {
+test('production init checks load result and returns before startup mutation', () => {
   const initIndex = script.indexOf('                init() {', appStart);
   assert.ok(initIndex > appStart, 'app init method found');
   const initBody = script.slice(initIndex, initIndex + 1400);
