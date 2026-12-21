@@ -29,7 +29,7 @@ function state() {
 function harness({ raw = JSON.stringify(state()), failRead = false } = {}) {
   const localStorage = {
     getItem(key) { if (failRead) throw new Error('simulated storage read error'); return key === KEY ? raw : null; },
-    setItem() {}, removeItem() {}
+    setItem() { throw new Error('save should be blocked after load failure'); }, removeItem() {}
   };
   const context = {
     localStorage, indexedDB: { open() { throw new Error('not needed'); } }, window: {},
@@ -75,6 +75,28 @@ test('malformed load returns false and sets loadFailed guard', () => {
   const app = harness({ raw: '{broken-json' });
   assert.equal(app.load(), false, 'load failure must be explicit for startup gating');
   assert.equal(app.loadFailed, true);
+});
+
+test('save is blocked after failed load and does not overwrite malformed raw data', () => {
+  let raw = '{broken-json';
+  let writes = 0;
+  const localStorage = {
+    getItem() { return raw; },
+    setItem(key, value) { writes++; raw = String(value); },
+    removeItem() { raw = null; }
+  };
+  const context = {
+    localStorage, indexedDB: { open() { throw new Error('not needed'); } }, window: {},
+    document: { getElementById: () => null }, confirm: () => true,
+    console: { error() {}, warn() {}, log() {} }, Date, Math, JSON, Array, Object,
+    String, Number, Boolean, RegExp, Map, Set, Promise, Error
+  };
+  const app = vm.runInNewContext('(function(){ ' + helpers + '; return ' + appLiteral + '; })()', context);
+  app.toast = () => {};
+  assert.equal(app.load(), false);
+  assert.equal(app.save(), false);
+  assert.equal(writes, 0, 'save must not call LocalStorage setItem after failed load');
+  assert.equal(raw, '{broken-json', 'malformed persisted bytes must remain untouched');
 });
 
 test('production init checks load result and returns before startup mutation', () => {
