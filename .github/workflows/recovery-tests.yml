@@ -6,8 +6,12 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   recovery-baseline:
+    if: github.ref == 'refs/heads/nexus-tav-v2.1-stability'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
