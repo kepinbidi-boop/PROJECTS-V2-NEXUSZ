@@ -4,16 +4,16 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
-const script = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m => m[1]).at(-1);
+const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).at(-1);
 assert.ok(script, 'production script exists');
 const appStart = script.indexOf('const app = {');
-const appEndMarker = "\\n            };\\n\\n            document.addEventListener('DOMContentLoaded'";
+const appEndMarker = "\n            };\n\n            document.addEventListener('DOMContentLoaded'";
 const appEnd = script.indexOf(appEndMarker, appStart);
 assert.ok(appStart >= 0 && appEnd > appStart, 'production app object boundaries found');
 const helpersStart = script.lastIndexOf('const STORAGE_KEY', appStart);
 assert.ok(helpersStart >= 0, 'production storage helpers found');
 const helpers = script.slice(helpersStart, appStart);
-const appLiteral = script.slice(appStart + 'const app = '.length, appEnd + '\\n            };'.length);
+const appLiteral = script.slice(appStart + 'const app = '.length, appEnd + '\n            };'.length);
 const KEY = 'nexus_tav_ultra_detail_v2';
 
 function state() {
@@ -80,6 +80,6 @@ test('FAIL-CLOSED GAP: production init calls load without checking its result', 
   const initIndex = script.indexOf('                init() {', appStart);
   assert.ok(initIndex > appStart, 'app init method found');
   const initBody = script.slice(initIndex, initIndex + 1400);
-  assert.match(initBody, /this\\.load\\(\\);/);
-  assert.doesNotMatch(initBody, /if\\s*\\(\\s*this\\.load\\(\\)\\s*===\\s*false\\s*\\)/);
+  assert.match(initBody, /this\.load\(\);/);
+  assert.doesNotMatch(initBody, /if\s*\(\s*this\.load\(\)\s*===\s*false\s*\)/);
 });
