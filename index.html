@@ -4776,6 +4776,14 @@ const DEEP_COURSE_BANK = {
             }));
 
             const STORAGE_KEY = 'nexus_tav_ultra_detail_v2';
+            const BACKUP_VERSION=1;
+            const LOCAL_DATE=(date=new Date())=>{const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,'0'),d=String(date.getDate()).padStart(2,'0');return `${y}-${m}-${d}`;};
+            const deepMergeState=(defaults,stored)=>{
+                if(!stored||typeof stored!=='object'||Array.isArray(stored))return defaults;
+                const result={...defaults};
+                for(const key of Object.keys(stored)){const value=stored[key];if(value&&typeof value==='object'&&!Array.isArray(value)&&defaults[key]&&typeof defaults[key]==='object'&&!Array.isArray(defaults[key]))result[key]={...defaults[key],...value};else if(value!==undefined)result[key]=value;}
+                return result;
+            };
             const app = {
                 view: 'dashboard',
                 category: 'umum',
@@ -4829,7 +4837,7 @@ const DEEP_COURSE_BANK = {
                     if (!('musicYoutubePlaying' in this.state)) this.state.musicYoutubePlaying = false;
                     if (!this.state.stats.totalLogins) this.state.stats.totalLogins = 0;
                     if (!this.state.stats.goalMinutes) this.state.stats.goalMinutes = 30;
-                    const today = new Date().toISOString().slice(0, 10);
+                    const today = LOCAL_DATE();
                     if (this.state.stats.todayDate !== today) {
                         this.state.stats.todayDate = today;
                         this.state.stats.todayStudySeconds = 0;
@@ -4928,7 +4936,9 @@ const DEEP_COURSE_BANK = {
                         if (mobileMoreMenu) mobileMoreMenu.classList.toggle('hidden');
                     });
 
-                    window.addEventListener('beforeunload', () => this.flushStudyTime());
+                    window.addEventListener('beforeunload',()=>this.flushStudyTime());
+                    window.addEventListener('pagehide',()=>this.flushStudyTime());
+                    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')this.flushStudyTime();});
                 },
 
                 updateMusicButton() {
@@ -4964,12 +4974,8 @@ const DEEP_COURSE_BANK = {
                 },
 
                 save() {
-                    try {
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
-                    } catch (e) {
-                        console.error('Gagal menyimpan data:', e);
-                        this.toast('Penyimpanan penuh — sebagian perubahan mungkin tidak tersimpan. Coba hapus foto profil atau data lama.', 'danger');
-                    }
+                    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(this.state));return true;}
+                    catch(e){console.error('Gagal menyimpan data:',e);this.toast('Penyimpanan penuh atau tidak tersedia. Data sesi ini belum tentu tersimpan; segera ekspor cadangan.','danger');return false;}
                 },
 
                 addXP(amount, reason) {
@@ -4982,12 +4988,17 @@ const DEEP_COURSE_BANK = {
                 },
 
                 load() {
-                    try {
-                        const raw = localStorage.getItem(STORAGE_KEY);
-                        if (raw) this.state = { ...this.state, ...JSON.parse(raw) };
-                    } catch (e) {
-                        console.error('Gagal memuat data:', e);
-                    }
+                    try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return;const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Format data tidak valid');this.state=deepMergeState(this.state,parsed);}
+                    catch(e){console.error('Gagal memuat data; data mentah dipertahankan:',e);this.toast('Data tersimpan tidak dapat dibaca. Data mentah tidak dihapus; gunakan ekspor pemulihan.','danger');}
+                },
+                exportRawRecovery() {
+                    try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return this.toast('Tidak ada data mentah untuk diekspor.','warn');const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`nexus-tav-recovery-raw-${LOCAL_DATE()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.toast('Salinan data mentah berhasil diekspor.','success');}
+                    catch(e){console.error(e);this.toast('Ekspor pemulihan gagal.','danger');}
+                },
+                async importLearningData(file) {
+                    if(!file)return;
+                    try{const parsed=JSON.parse(await file.text());if(parsed?.app!=='Nexus TAV'||parsed.backupVersion!==BACKUP_VERSION||!parsed.state||typeof parsed.state!=='object'||Array.isArray(parsed.state))throw new Error('Format/aplikasi/versi cadangan tidak didukung.');const candidate=deepMergeState(this.state,parsed.state);if(!candidate.stats||typeof candidate.stats!=='object'||!candidate.progress||typeof candidate.progress!=='object')throw new Error('Struktur cadangan tidak lengkap.');const serialized=JSON.stringify(candidate);JSON.parse(serialized);if(!confirm('Pulihkan seluruh data dari cadangan ini? Data saat ini akan diganti. Cadangan kondisi saat ini akan diunduh terlebih dahulu.'))return;this.exportLearningData();localStorage.setItem(STORAGE_KEY,serialized);this.state=candidate;this.toast('Data berhasil dipulihkan. Halaman akan dimuat ulang.','success');setTimeout(()=>location.reload(),700);}
+                    catch(e){console.error('Pemulihan cadangan gagal:',e);this.toast(`Cadangan ditolak: ${e.message||'file tidak valid'}`,'danger');}
                 },
 
                 showLogin() {
@@ -5004,7 +5015,7 @@ const DEEP_COURSE_BANK = {
                     const name = document.getElementById('nameInput').value.trim();
                     const kelas = document.getElementById('classInput').value.trim();
                     const absen = document.getElementById('absenInput').value.trim();
-                    const today = new Date().toISOString().slice(0, 10);
+                    const today = LOCAL_DATE();
 
                     this.state.user = { name, kelas, absen };
                     this.state.profile.photo = photoDataUrl || this.state.profile.photo || null;
@@ -5012,13 +5023,8 @@ const DEEP_COURSE_BANK = {
 
                     if (!this.state.stats.firstLoginAt) this.state.stats.firstLoginAt = new Date().toISOString();
                     if (this.state.stats.lastLoginDate !== today) {
-                        const last = this.state.stats.lastLoginDate ? new Date(this.state.stats.lastLoginDate) :
-                            null;
-                        if (!last || (Date.now() - last.getTime()) > 36 * 3600 * 1000) {
-                            this.state.stats.streak = 1;
-                        } else {
-                            this.state.stats.streak = (this.state.stats.streak || 1) + 1;
-                        }
+                        const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);
+                        this.state.stats.streak=this.state.stats.lastLoginDate===LOCAL_DATE(yesterday)?Math.max(1,this.state.stats.streak||1)+1:1;
                         this.state.stats.lastLoginDate = today;
                     }
 
@@ -5056,17 +5062,9 @@ const DEEP_COURSE_BANK = {
                 },
 
                 flushStudyTime() {
-                    if (!this.sessionStart || !this.state.user) return;
-                    const delta = Math.max(0, Math.round((Date.now() - this.sessionStart) / 1000));
-                    const today = new Date().toISOString().slice(0, 10);
-                    if (this.state.stats.todayDate !== today) {
-                        this.state.stats.todayDate = today;
-                        this.state.stats.todayStudySeconds = 0;
-                    }
-                    this.state.stats.totalStudySeconds = (this.state.stats.totalStudySeconds || 0) + delta;
-                    this.state.stats.todayStudySeconds = (this.state.stats.todayStudySeconds || 0) + delta;
-                    this.sessionStart = Date.now();
-                    this.save();
+                    if(!this.sessionStart||!this.state.user)return;const now=Date.now();let cursor=this.sessionStart;if(!Number.isFinite(cursor)||now<=cursor){this.sessionStart=now;return;}let totalDelta=0;
+                    while(cursor<now){const current=new Date(cursor),nextDay=new Date(current.getFullYear(),current.getMonth(),current.getDate()+1).getTime(),end=Math.min(now,nextDay),seconds=Math.max(0,Math.round((end-cursor)/1000)),day=LOCAL_DATE(current);if(this.state.stats.todayDate!==day){this.state.stats.todayDate=day;this.state.stats.todayStudySeconds=0;}this.state.stats.todayStudySeconds=(this.state.stats.todayStudySeconds||0)+seconds;totalDelta+=seconds;cursor=end;}
+                    this.state.stats.totalStudySeconds=(this.state.stats.totalStudySeconds||0)+totalDelta;this.sessionStart=now;this.save();
                 },
 
                 toast(message, type = 'info') {
@@ -5545,6 +5543,12 @@ const DEEP_COURSE_BANK = {
                     document.querySelectorAll('[data-edit-profile]').forEach(btn => {
                         btn.addEventListener('click', () => this.editProfileField(btn.dataset.editProfile));
                     });
+                    document.getElementById('backupImportInput')?.addEventListener('change',event=>{this.importLearningData(event.target.files?.[0]);event.target.value='';});
+                    document.getElementById('rawRecoveryExport')?.addEventListener('click',()=>this.exportRawRecovery());
+                    document.getElementById('resetLearningDataBtn')?.addEventListener('click',()=>{
+                        if(!confirm('Reset seluruh progres? Cadangan lengkap akan diunduh terlebih dahulu. Lanjutkan?'))return;
+                        this.exportLearningData();try{localStorage.removeItem(STORAGE_KEY);location.reload();}catch(e){console.error(e);this.toast('Reset gagal; data lokal tidak dihapus.','danger');}
+                    });
                     const profileLogoutBtn = document.getElementById('profileLogoutBtn');
                     if (profileLogoutBtn) {
                         profileLogoutBtn.addEventListener('click', () => this.logout());
@@ -5555,19 +5559,9 @@ const DEEP_COURSE_BANK = {
                 },
 
                 exportLearningData() {
-                    const payload = {
-                        app: 'Nexus TAV', version: '2026.08', exportedAt: new Date().toISOString(),
-                        creator: 'Desta Winaza', assistant: 'Artificial Intelligence',
-                        user: this.state.user, stats: this.state.stats, progress: this.state.progress,
-                        favorites: this.state.favorites, notes: this.state.notes, summaries: this.state.summaries,
-                        achievements: this.getAchievements().map(a => ({title:a.title, desc:a.desc, tone:a.tone})),
-                        studyLog: this.state.studyLog
-                    };
-                    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a'); a.href = url; a.download = `nexus-tav-${new Date().toISOString().slice(0,10)}.json`; a.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 500);
-                    this.toast('Data belajar berhasil diekspor.', 'success');
+                    const payload={app:'Nexus TAV',version:'2026.12',backupVersion:BACKUP_VERSION,exportedAt:new Date().toISOString(),storageKey:STORAGE_KEY,state:this.state};
+                    try{const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`nexus-tav-full-backup-${LOCAL_DATE()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.toast('Cadangan lengkap seluruh data berhasil diekspor.','success');}
+                    catch(e){console.error(e);this.toast('Gagal membuat cadangan. Periksa kapasitas browser.','danger');}
                 },
 
                 editProfileField(field) {
@@ -6036,19 +6030,7 @@ const DEEP_COURSE_BANK = {
                     if (gamePlayed >= 1) add('fa-gamepad', 'Pemain Cerdas', `Sudah bermain game edukasi ${gamePlayed} kali.`, 'amber');
                     if (gameBest >= 80) add('fa-medal', 'Juara Game', `Skor terbaik game ${gameBest}%.`, 'emerald');
 
-                    const fillers = [
-                        { icon: 'fa-seedling', title: 'Sedang Berkembang', desc: 'Terus belajar dan naikkan kualitas.', tone: 'blue' },
-                        { icon: 'fa-rocket', title: 'Mulai Konsisten', desc: 'Langkah kecil yang rutin memberi hasil.', tone: 'violet' },
-                        { icon: 'fa-bookmark', title: 'Penanda Arah', desc: 'Sedang membangun kebiasaan belajar yang rapi.', tone: 'amber' },
-                        { icon: 'fa-sparkles', title: 'Potensi Besar', desc: 'Semakin sering latihan, semakin kuat hasilnya.', tone: 'emerald' },
-                        { icon: 'fa-compass', title: 'Fokus Terarah', desc: 'Belajar dengan tujuan yang jelas.', tone: 'blue' },
-                        { icon: 'fa-lightbulb', title: 'Cahaya Ide', desc: 'Mencoba memahami sebelum menghafal.', tone: 'amber' }
-                    ];
-                    for (const badge of fillers) {
-                        if (arr.length >= 10) break;
-                        if (!arr.some(a => a.title === badge.title)) arr.push(badge);
-                    }
-                    return arr.slice(0, 10).map((a,i) => ({...a, rank:i+1, rarity:i<2?'legendary':i<5?'epic':'rare'}));
+                    return arr.slice(0,10).map((a,i)=>({...a,earned:true,rank:i+1,rarity:i<2?'legendary':i<5?'epic':'rare'}));
                 },
 
                 subjectCard(subject, compact = false) {
@@ -6864,58 +6846,17 @@ const DEEP_COURSE_BANK = {
                 },
 
                 openFocusTimer() {
-                    if (document.getElementById('focusOverlay')) return;
-                    const start = this.focusTimer?.seconds || 25 * 60;
-                    const overlay = document.createElement('div');
-                    overlay.id = 'focusOverlay';
-                    overlay.className = 'fixed inset-0 z-[10000] bg-slate-950/90 backdrop-blur-xl flex items-center justify-center p-4';
-                    overlay.innerHTML = `
-                        <div class="focus-ring glass rounded-[34px] p-7 md:p-10 w-full max-w-lg text-center relative">
-                            <button id="focusClose" class="absolute top-4 right-4 w-10 h-10 rounded-2xl bg-white/5 text-slate-400 hover:text-white hover:bg-white/10"><i class="fa-solid fa-xmark"></i></button>
-                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-violet-500/10 text-violet-200 border border-violet-500/20 text-xs font-semibold"><i class="fa-solid fa-bullseye"></i> Focus Session</div>
-                            <h2 class="title-font text-2xl font-bold text-white mt-5">Belajar tanpa distraksi</h2>
-                            <p class="text-sm text-slate-500 mt-2">25 menit fokus → setelah selesai, kamu bisa istirahat sejenak.</p>
-                            <div id="focusTime" class="focus-digit text-7xl md:text-8xl font-extrabold text-white mt-8">25:00</div>
-                            <div class="flex items-center justify-center gap-3 mt-8">
-                                <button id="focusStart" class="rounded-2xl px-6 py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold transition"><i class="fa-solid fa-play mr-2"></i>Mulai</button>
-                                <button id="focusReset" class="rounded-2xl px-5 py-3 bg-white/5 border border-slate-700 text-slate-300 hover:bg-white/10 transition"><i class="fa-solid fa-rotate-left mr-2"></i>Reset</button>
-                            </div>
-                            <div class="mt-7 text-xs text-slate-500">Tip: buka satu materi, matikan notifikasi, dan fokus sampai timer selesai.</div>
-                        </div>`;
-                    document.body.appendChild(overlay);
-                    this.focusTimer = { running: false, seconds: start, mode: 'focus', interval: null };
-                    const update = () => {
-                        const el = document.getElementById('focusTime');
-                        if (!el) return;
-                        const m = Math.floor(this.focusTimer.seconds / 60).toString().padStart(2,'0');
-                        const sec = (this.focusTimer.seconds % 60).toString().padStart(2,'0');
-                        el.textContent = `${m}:${sec}`;
-                    };
-                    const stop = () => { if (this.focusTimer.interval) clearInterval(this.focusTimer.interval); this.focusTimer.interval = null; this.focusTimer.running = false; };
-                    document.getElementById('focusClose').onclick = () => { stop(); this.closeFocusTimer(); };
-                    document.getElementById('focusReset').onclick = () => { stop(); this.focusTimer.seconds = 25 * 60; update(); };
-                    document.getElementById('focusStart').onclick = () => {
-                        if (this.focusTimer.running) { stop(); document.getElementById('focusStart').innerHTML = '<i class="fa-solid fa-play mr-2"></i>Lanjut'; return; }
-                        this.focusTimer.running = true;
-                        document.getElementById('focusStart').innerHTML = '<i class="fa-solid fa-pause mr-2"></i>Jeda';
-                        this.focusTimer.interval = setInterval(() => {
-                            this.focusTimer.seconds -= 1;
-                            update();
-                            if (this.focusTimer.seconds <= 0) {
-                                stop();
-                                this.state.stats.focusSessions = (this.state.stats.focusSessions || 0) + 1;
-                                this.state.studyLog.push({ date: new Date().toISOString(), action: 'focus', detail: 'Sesi fokus 25 menit selesai' });
-                                if (this.state.studyLog.length > 50) this.state.studyLog = this.state.studyLog.slice(-50);
-                                this.save();
-                                this.closeFocusTimer();
-                                this.toast('Sesi fokus selesai. Mantap, satu langkah lagi. 🎯', 'success');
-                                this.render();
-                            }
-                        }, 1000);
-                    };
-                    update();
+                    if(document.getElementById('focusOverlay'))return;const startSeconds=this.focusTimer?.seconds??25*60;const overlay=document.createElement('div');overlay.id='focusOverlay';overlay.className='fixed inset-0 z-[10000] bg-slate-950/90 backdrop-blur-xl flex items-center justify-center p-4';
+                    overlay.innerHTML=`<div class="focus-ring glass rounded-[34px] p-7 md:p-10 w-full max-w-lg text-center relative"><button id="focusClose" class="absolute top-4 right-4 w-10 h-10 rounded-2xl bg-white/5 text-slate-400"><i class="fa-solid fa-xmark"></i></button><div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-violet-500/10 text-violet-200 border border-violet-500/20 text-xs font-semibold"><i class="fa-solid fa-bullseye"></i> Focus Session</div><h2 class="title-font text-2xl font-bold text-white mt-5">Belajar tanpa distraksi</h2><p class="text-sm text-slate-500 mt-2">25 menit fokus → setelah selesai, kamu bisa istirahat sejenak.</p><div id="focusTime" class="focus-digit text-7xl md:text-8xl font-extrabold text-white mt-8">25:00</div><div class="flex items-center justify-center gap-3 mt-8"><button id="focusStart" class="rounded-2xl px-6 py-3 bg-brand-600 text-white font-semibold"><i class="fa-solid fa-play mr-2"></i>Mulai</button><button id="focusReset" class="rounded-2xl px-5 py-3 bg-white/5 border border-slate-700 text-slate-300"><i class="fa-solid fa-rotate-left mr-2"></i>Reset</button></div><div class="mt-7 text-xs text-slate-500">Tip: buka satu materi, matikan notifikasi, dan fokus sampai timer selesai.</div></div>`;
+                    document.body.appendChild(overlay);this.focusTimer={running:false,seconds:startSeconds,interval:null,deadline:null,completed:false};
+                    const update=()=>{const el=document.getElementById('focusTime');if(!el)return;const n=this.focusTimer.running?Math.max(0,Math.ceil((this.focusTimer.deadline-Date.now())/1000)):this.focusTimer.seconds;this.focusTimer.seconds=n;el.textContent=`${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;};
+                    const stop=()=>{if(this.focusTimer.interval)clearInterval(this.focusTimer.interval);this.focusTimer.interval=null;this.focusTimer.running=false;this.focusTimer.deadline=null;};
+                    const complete=()=>{if(this.focusTimer.completed)return;this.focusTimer.completed=true;stop();this.focusTimer.seconds=0;this.state.stats.focusSessions=(this.state.stats.focusSessions||0)+1;this.state.studyLog.push({date:new Date().toISOString(),action:'focus',detail:'Sesi fokus 25 menit selesai'});if(this.state.studyLog.length>80)this.state.studyLog=this.state.studyLog.slice(-80);this.save();this.closeFocusTimer();this.toast('Sesi fokus selesai. Mantap, satu langkah lagi. 🎯','success');this.render();};
+                    const tick=()=>{update();if(this.focusTimer.seconds<=0)complete();};
+                    document.getElementById('focusClose').onclick=()=>{stop();this.closeFocusTimer();};
+                    document.getElementById('focusReset').onclick=()=>{stop();this.focusTimer.seconds=25*60;this.focusTimer.completed=false;document.getElementById('focusStart').innerHTML='<i class="fa-solid fa-play mr-2"></i>Mulai';update();};
+                    document.getElementById('focusStart').onclick=()=>{const btn=document.getElementById('focusStart');if(this.focusTimer.running){update();stop();btn.innerHTML='<i class="fa-solid fa-play mr-2"></i>Lanjut';update();return;}if(this.focusTimer.seconds<=0)return;this.focusTimer.running=true;this.focusTimer.deadline=Date.now()+this.focusTimer.seconds*1000;btn.innerHTML='<i class="fa-solid fa-pause mr-2"></i>Jeda';tick();if(this.focusTimer.running)this.focusTimer.interval=setInterval(tick,250);};update();
                 },
-
                 closeFocusTimer() {
                     const overlay = document.getElementById('focusOverlay');
                     if (this.focusTimer?.interval) clearInterval(this.focusTimer.interval);
@@ -7710,9 +7651,11 @@ const DEEP_COURSE_BANK = {
                                 <div class="glass rounded-[28px] p-6">
                                     <h3 class="title-font text-xl font-bold text-white">🛠️ Kelola data belajar</h3>
                                     <p class="text-xs text-slate-500 mt-1 leading-6">Simpan cadangan progres, catatan, favorit, statistik, dan log aktivitasmu.</p>
-                                    <button data-export-profile class="w-full mt-4 rounded-2xl px-4 py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold"><i class="fa-solid fa-download mr-2"></i>Ekspor data belajar</button>
+                                    <button data-export-profile class="w-full mt-4 rounded-2xl px-4 py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold"><i class="fa-solid fa-download mr-2"></i>Ekspor cadangan lengkap</button>
+                                    <label class="block w-full mt-3 rounded-2xl px-4 py-3 bg-emerald-600/10 text-emerald-300 border border-emerald-500/20 text-sm text-center cursor-pointer"><i class="fa-solid fa-upload mr-2"></i>Pulihkan dari cadangan<input id="backupImportInput" type="file" accept="application/json,.json" class="hidden"></label>
+                                    <button id="rawRecoveryExport" class="w-full mt-3 rounded-2xl px-4 py-3 bg-slate-700/30 text-slate-300 border border-slate-600/30 text-sm">Ekspor data mentah untuk pemulihan</button>
                                     <button id="profileLogoutBtn" class="w-full mt-3 rounded-2xl px-4 py-3 bg-rose-600/15 text-rose-300 border border-rose-500/25 font-semibold">Keluar dari profil</button>
-                                    <button onclick="if(confirm('Reset semua data progres? Tindakan ini tidak dapat dibatalkan.')){localStorage.removeItem('${STORAGE_KEY}');location.reload();}" class="w-full mt-3 rounded-2xl px-4 py-3 bg-amber-600/10 text-amber-300 border border-amber-500/20 text-sm">Reset semua data</button>
+                                    <button id="resetLearningDataBtn" class="w-full mt-3 rounded-2xl px-4 py-3 bg-amber-600/10 text-amber-300 border border-amber-500/20 text-sm">Reset semua data</button>
                                 </div>
                             </section>
 
