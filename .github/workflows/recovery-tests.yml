@@ -11,12 +11,13 @@ permissions:
   contents: read
 jobs:
   recovery-baseline:
-    if: github.ref == 'refs/heads/nexus-tav-v2.1-stability'
+    # Run on PRs and branch pushes; only restrict manual dispatch to the stability branch.
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/nexus-tav-v2.1-stability'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run production-source baseline tests
-        run: node --test tests/recovery-production.test.cjs
+      - name: Run production-source baseline and load regression tests
+        run: node --test tests/recovery-production.test.cjs tests/recovery-load-regression.test.cjs
