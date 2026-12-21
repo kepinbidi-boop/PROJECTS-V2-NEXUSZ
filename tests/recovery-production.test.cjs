@@ -128,12 +128,12 @@ test('extracts and evaluates the actual app object from index.html', () => {
   assert.equal(typeof harness().app.load, 'function');
 });
 
-test('production importLearningData restores valid current backup and records committed journal', async () => {
+test('baseline production importLearningData restores valid current backup without a journal', async () => {
   const h = harness();
   await h.app.importLearningData(fileOf(currentBackup));
   assert.equal(JSON.parse(h.raw).stats.xp, 99);
   assert.equal(h.app.state.progress.math, 91);
-  assert.equal(h.indexed.records.get('active-transaction'), undefined, 'baseline production has no recovery journal');
+  assert.equal(h.indexed.records.has('active-transaction'), false, 'baseline importer does not use IndexedDB journaling');
 });
 
 test('production importLearningData rejects invalid JSON without modifying active data', async () => {
@@ -164,11 +164,10 @@ test('production importLearningData with LocalStorage quota error leaves state o
   assert.equal(h.raw, before);
 });
 
-test('production safe reset is explicit and preserves IndexedDB music records', async () => {
+test('BLOCKED: production safeReset and its music-preservation behavior are not implemented', { skip: 'The current production app object has no safeReset() method; do not count this as passing.' }, async () => {
   const h = harness();
   h.indexed.records.set('music-1', { id: 'music-1', name: 'music.mp3', blob: 'fixture' });
-  const result = await h.app.safeReset?.();
-  assert.equal(result, undefined, 'baseline branch has no production safeReset method');
+  await h.app.safeReset();
   assert.ok(h.indexed.records.has('music-1'));
 });
 
@@ -189,4 +188,47 @@ test('reset handler currently exports then removes active key: destructive basel
   const handler = script.slice(script.indexOf("document.getElementById('resetLearningDataBtn')"), script.indexOf("const profileLogoutBtn", script.indexOf("document.getElementById('resetLearningDataBtn')")));
   assert.match(handler, /this\.exportLearningData\(\)/);
   assert.match(handler, /localStorage\.removeItem\(STORAGE_KEY\)/);
+});
+
+test('baseline importer accepts a partial backup and inherits omitted active fields', async () => {
+  const h = harness();
+  h.app.state.profile.photo = 'data:image/png;base64,old-profile';
+  h.app.state.notes.kept = 'old active note';
+  const partial = { app: 'Nexus TAV', backupVersion: 1, state: { stats: { xp: 31 }, progress: {} } };
+  await h.app.importLearningData(fileOf(partial));
+  assert.equal(h.app.state.profile.photo, 'data:image/png;base64,old-profile');
+  assert.equal(h.app.state.notes.kept, 'old active note');
+});
+
+test('baseline importer accepts invalid negative XP because nested ranges are not validated', async () => {
+  const h = harness();
+  const invalid = structuredClone(currentBackup);
+  invalid.state.stats.xp = -700;
+  await h.app.importLearningData(fileOf(invalid));
+  assert.equal(h.app.state.stats.xp, -700);
+});
+
+test('baseline importer rejects legacy 2026.08 export instead of migrating it', async () => {
+  const h = harness();
+  const before = h.raw;
+  const legacy = { app: 'Nexus TAV', version: '2026.08', user: { name: 'Legacy' }, stats: { xp: 10 }, progress: {}, favorites: [], notes: {}, summaries: [], studyLog: [] };
+  await h.app.importLearningData(fileOf(legacy));
+  assert.equal(h.raw, before);
+});
+
+test('BLOCKED: transaction journal, startup rollback, and duplicate recovery are absent', { skip: 'The current production source has no recovery journal or startup recovery methods.' }, () => {
+  const body = script.slice(appStart, appEnd);
+  assert.match(body, /commitStorageTransaction/);
+  assert.match(body, /recoverInterruptedTransaction/);
+});
+
+test('BLOCKED: rollback and finalization failure injection is unavailable in production', { skip: 'No production transaction/rollback layer exists to exercise.' }, () => {
+  const body = script.slice(appStart, appEnd);
+  assert.match(body, /rollback_required/);
+});
+
+test('BLOCKED: actual IndexedDB transaction abort/recovery cannot be tested through current importer', { skip: 'Baseline importLearningData does not access IndexedDB.' }, async () => {
+  const h = harness({ idb: { failWrite: true, abortWrite: true } });
+  await h.app.importLearningData(fileOf(currentBackup));
+  assert.equal(h.indexed.records.has('active-transaction'), true);
 });
