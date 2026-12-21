@@ -4821,7 +4821,20 @@ const DEEP_COURSE_BANK = {
                 },
 
                 init() {
-                    this.load();
+                    this.loadFailed = false;
+                    if (this.load() === false) {
+                        // Do not normalize, roll over stats, save, attach handlers, or open the app after a failed read.
+                        const recoveryNotice = document.getElementById('loginError');
+                        if (recoveryNotice) {
+                            recoveryNotice.textContent = 'Data tersimpan tidak terbaca. Nexus dihentikan demi mencegah data tertimpa. Jangan reset atau login ulang sebelum pemulihan.';
+                            recoveryNotice.classList.remove('hidden');
+                        }
+                        const loginPanel = document.getElementById('loginScreen');
+                        if (loginPanel) loginPanel.classList.remove('hidden');
+                        const appPanel = document.getElementById('app');
+                        if (appPanel) appPanel.classList.add('hidden');
+                        return false;
+                    }
                     if (!this.state.practiceAnswers) this.state.practiceAnswers = {};
                     if (!this.state.practiceReviews) this.state.practiceReviews = {};
                     if (!this.state.gameStats) this.state.gameStats = { played: 0, bestScore: 0 };
@@ -4988,8 +5001,22 @@ const DEEP_COURSE_BANK = {
                 },
 
                 load() {
-                    try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return;const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Format data tidak valid');this.state=deepMergeState(this.state,parsed);}
-                    catch(e){console.error('Gagal memuat data; data mentah dipertahankan:',e);this.toast('Data tersimpan tidak dapat dibaca. Data mentah tidak dihapus; gunakan ekspor pemulihan.','danger');}
+                    // Explicit status lets init fail closed and prevents startup from overwriting unreadable saved data.
+                    try {
+                        const raw = localStorage.getItem(STORAGE_KEY);
+                        if (raw === null) return true;
+                        const parsed = JSON.parse(raw);
+                        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                            throw new Error('Format data tidak valid');
+                        }
+                        this.state = deepMergeState(this.state, parsed);
+                        return true;
+                    } catch (e) {
+                        this.loadFailed = true;
+                        console.error('Gagal memuat data; data mentah dipertahankan:', e);
+                        this.toast('Data tersimpan gagal dibaca. Aplikasi dihentikan agar data tidak tertimpa. Jangan reset; coba ekspor data mentah/pemulihan.','danger');
+                        return false;
+                    }
                 },
                 exportRawRecovery() {
                     try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return this.toast('Tidak ada data mentah untuk diekspor.','warn');const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`nexus-tav-recovery-raw-${LOCAL_DATE()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.toast('Salinan data mentah berhasil diekspor.','success');}
