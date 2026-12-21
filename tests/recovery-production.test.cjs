@@ -143,6 +143,26 @@ test('production importLearningData rejects invalid JSON without modifying activ
   assert.equal(h.raw, before);
 });
 
+test('production import rejects incomplete backup instead of inheriting omitted active fields', async () => {
+  const h = harness();
+  const before = h.raw;
+  const partial = { ...currentBackup, state: { stats: { xp: 1 }, progress: {} } };
+  await h.app.importLearningData(fileOf(partial));
+  assert.equal(h.raw, before, 'incomplete backup must not overwrite existing state');
+  assert.equal(h.app.state.stats.xp, 17, 'active state remains unchanged');
+});
+
+test('production import rejects negative XP and invalid study counters', async () => {
+  for (const key of ['xp', 'totalStudySeconds', 'todayStudySeconds', 'focusSessions', 'goalMinutes', 'bestScore', 'quizAttempts', 'streak', 'totalLogins']) {
+    const h = harness();
+    const bad = structuredClone(currentBackup);
+    bad.state.stats[key] = -1;
+    const before = h.raw;
+    await h.app.importLearningData(fileOf(bad));
+    assert.equal(h.raw, before, 'negative ' + key + ' must be rejected');
+  }
+});
+
 test('production importLearningData rejects unsupported backup version without modifying active data', async () => {
   const h = harness();
   const before = h.raw;
