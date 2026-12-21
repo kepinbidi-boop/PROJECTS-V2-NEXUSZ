@@ -189,6 +189,18 @@ test('init fails closed after malformed load before normalizing or saving state'
   assert.doesNotMatch(failurePath, /this\.save\(\)|this\.attach\(\)|this\.startSession\(\)|this\.showApp\(\)/);
 });
 
+test('raw recovery export reads and downloads exact persisted bytes, not app state', () => {
+  const body = script.slice(appStart, appEnd);
+  const methodStart = body.indexOf('exportRawRecovery()');
+  const methodEnd = body.indexOf('async importLearningData(file)', methodStart);
+  assert.ok(methodStart >= 0 && methodEnd > methodStart, 'raw recovery export method exists');
+  const method = body.slice(methodStart, methodEnd);
+  assert.ok(method.includes('localStorage.getItem(STORAGE_KEY)'), 'export must read raw storage');
+  assert.ok(method.includes('new Blob([raw]'), 'export must use exact raw value');
+  assert.ok(method.includes('a.download=\x60nexus-tav-recovery-raw-'), 'download should be labeled as raw recovery');
+  assert.ok(!method.includes('JSON.stringify(this.state)'), 'export must not serialize default/in-memory state');
+});
+
 test('reset handler currently exports then removes active key: destructive baseline detector', () => {
   const handler = script.slice(script.indexOf("document.getElementById('resetLearningDataBtn')"), script.indexOf("const profileLogoutBtn", script.indexOf("document.getElementById('resetLearningDataBtn')")));
   assert.match(handler, /this\.exportLearningData\(\)/);
