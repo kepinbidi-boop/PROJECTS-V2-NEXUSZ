@@ -189,6 +189,19 @@ test('init fails closed after malformed load before normalizing or saving state'
   assert.doesNotMatch(failurePath, /this\.save\(\)|this\.attach\(\)|this\.startSession\(\)|this\.showApp\(\)/);
 });
 
+test('reset and restore abort if current-state backup export fails', () => {
+  const body = script.slice(appStart, appEnd);
+  const resetStart = body.indexOf("getElementById('resetLearningDataBtn')");
+  const resetEnd = body.indexOf("const profileLogoutBtn", resetStart);
+  const reset = body.slice(resetStart, resetEnd);
+  assert.ok(reset.includes('if(this.exportLearningData()!==true)'), 'reset must require successful backup');
+  assert.ok(reset.includes('return;'), 'reset must abort on backup failure');
+  const importStart = body.indexOf('async importLearningData(file)');
+  const importEnd = body.indexOf('showLogin()', importStart);
+  const importer = body.slice(importStart, importEnd);
+  assert.ok(importer.includes("if(this.exportLearningData()!==true)throw new Error"), 'restore must abort if pre-restore backup fails');
+});
+
 test('raw recovery export reads and downloads exact persisted bytes, not app state', () => {
   const body = script.slice(appStart, appEnd);
   const methodStart = body.indexOf('exportRawRecovery()');
