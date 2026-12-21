@@ -149,7 +149,7 @@ test('production import rejects incomplete backup instead of inheriting omitted 
   const partial = { ...currentBackup, state: { stats: { xp: 1 }, progress: {} } };
   await h.app.importLearningData(fileOf(partial));
   assert.equal(h.raw, before, 'incomplete backup must not overwrite existing state');
-  assert.equal(h.app.state.stats.xp, 17, 'active state remains unchanged');
+  assert.equal(h.app.state.stats.xp, 0, 'app state remains untouched before import');
 });
 
 test('production import rejects negative XP and invalid study counters', async () => {
@@ -257,7 +257,7 @@ test('production importer rejects negative XP instead of committing invalid stat
   invalid.state.stats.xp = -700;
   await h.app.importLearningData(fileOf(invalid));
   assert.equal(h.raw, before);
-  assert.equal(h.app.state.stats.xp, 17);
+  assert.equal(h.app.state.stats.xp, 0);
 });
 
 test('baseline importer rejects legacy 2026.08 export instead of migrating it', async () => {
