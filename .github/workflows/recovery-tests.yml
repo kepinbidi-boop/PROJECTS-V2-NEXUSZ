@@ -1,15 +1,18 @@
-name: Nexus TAV recovery tests
+name: Nexus TAV recovery baseline tests
 on:
-  pull_request:
-    branches: [main]
   push:
-    branches: [nexus-tav-v2.1-stability]
+    branches:
+      - nexus-tav-v2.1-stability
+  pull_request:
+    branches:
+      - main
 jobs:
-  recovery-tests:
+  recovery-baseline:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/recovery-production.test.cjs
+      - name: Run production-source baseline tests
+        run: node --test tests/recovery-production.test.cjs
