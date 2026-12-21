@@ -5029,7 +5029,7 @@ const DEEP_COURSE_BANK = {
                 },
                 async importLearningData(file) {
                     if(!file)return;
-                    try{const parsed=JSON.parse(await file.text());if(parsed?.app!=='Nexus TAV'||parsed.backupVersion!==BACKUP_VERSION||!parsed.state||typeof parsed.state!=='object'||Array.isArray(parsed.state))throw new Error('Format/aplikasi/versi cadangan tidak didukung.');const candidate=deepMergeState(this.state,parsed.state);if(!candidate.stats||typeof candidate.stats!=='object'||!candidate.progress||typeof candidate.progress!=='object')throw new Error('Struktur cadangan tidak lengkap.');const serialized=JSON.stringify(candidate);JSON.parse(serialized);if(!confirm('Pulihkan seluruh data dari cadangan ini? Data saat ini akan diganti. Cadangan kondisi saat ini akan diunduh terlebih dahulu.'))return;this.exportLearningData();localStorage.setItem(STORAGE_KEY,serialized);this.state=candidate;this.toast('Data berhasil dipulihkan. Halaman akan dimuat ulang.','success');setTimeout(()=>location.reload(),700);}
+                    try{const parsed=JSON.parse(await file.text());if(parsed?.app!=='Nexus TAV'||parsed.backupVersion!==BACKUP_VERSION||!parsed.state||typeof parsed.state!=='object'||Array.isArray(parsed.state))throw new Error('Format/aplikasi/versi cadangan tidak didukung.');const candidate=deepMergeState(this.state,parsed.state);if(!candidate.stats||typeof candidate.stats!=='object'||!candidate.progress||typeof candidate.progress!=='object')throw new Error('Struktur cadangan tidak lengkap.');const serialized=JSON.stringify(candidate);JSON.parse(serialized);if(!confirm('Pulihkan seluruh data dari cadangan ini? Data saat ini akan diganti. Cadangan kondisi saat ini akan diunduh terlebih dahulu.'))return;if(this.exportLearningData()!==true)throw new Error('Cadangan data saat ini gagal dibuat; pemulihan dibatalkan demi keamanan.');localStorage.setItem(STORAGE_KEY,serialized);this.state=candidate;this.toast('Data berhasil dipulihkan. Halaman akan dimuat ulang.','success');setTimeout(()=>location.reload(),700);}
                     catch(e){console.error('Pemulihan cadangan gagal:',e);this.toast(`Cadangan ditolak: ${e.message||'file tidak valid'}`,'danger');}
                 },
 
@@ -5579,7 +5579,7 @@ const DEEP_COURSE_BANK = {
                     document.getElementById('rawRecoveryExport')?.addEventListener('click',()=>this.exportRawRecovery());
                     document.getElementById('resetLearningDataBtn')?.addEventListener('click',()=>{
                         if(!confirm('Reset seluruh progres? Cadangan lengkap akan diunduh terlebih dahulu. Lanjutkan?'))return;
-                        this.exportLearningData();try{localStorage.removeItem(STORAGE_KEY);location.reload();}catch(e){console.error(e);this.toast('Reset gagal; data lokal tidak dihapus.','danger');}
+                        if(this.exportLearningData()!==true){this.toast('Reset dibatalkan karena cadangan tidak berhasil dibuat. Data lokal tetap aman.','danger');return;}try{localStorage.removeItem(STORAGE_KEY);location.reload();}catch(e){console.error(e);this.toast('Reset gagal; data lokal tidak dihapus.','danger');}
                     });
                     const profileLogoutBtn = document.getElementById('profileLogoutBtn');
                     if (profileLogoutBtn) {
@@ -5592,8 +5592,8 @@ const DEEP_COURSE_BANK = {
 
                 exportLearningData() {
                     const payload={app:'Nexus TAV',version:'2026.12',backupVersion:BACKUP_VERSION,exportedAt:new Date().toISOString(),storageKey:STORAGE_KEY,state:this.state};
-                    try{const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`nexus-tav-full-backup-${LOCAL_DATE()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.toast('Cadangan lengkap seluruh data berhasil diekspor.','success');}
-                    catch(e){console.error(e);this.toast('Gagal membuat cadangan. Periksa kapasitas browser.','danger');}
+                    try{const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`nexus-tav-full-backup-${LOCAL_DATE()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.toast('Cadangan lengkap seluruh data berhasil diekspor.','success');return true;}
+                    catch(e){console.error(e);this.toast('Gagal membuat cadangan. Periksa kapasitas browser.','danger');return false;}
                 },
 
                 editProfileField(field) {
