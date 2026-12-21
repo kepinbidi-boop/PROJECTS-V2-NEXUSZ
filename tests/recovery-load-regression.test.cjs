@@ -73,7 +73,8 @@ test('load catches LocalStorage read failure and preserves current in-memory sta
 
 test('malformed load returns false and sets loadFailed guard', () => {
   const app = harness({ raw: '{broken-json' });
-  assert.equal(app.load(), false, 'load failure must be explicit for startup gating');\n  assert.equal(app.loadFailed, true);
+  assert.equal(app.load(), false, 'load failure must be explicit for startup gating');
+  assert.equal(app.loadFailed, true);
 });
 
 test('production init checks load result and returns before startup mutation', () => {
