@@ -7,15 +7,23 @@ const html = fs.readFileSync('index.html', 'utf8');
 const script = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m => m[1]).at(-1);
 assert.ok(script, 'production script exists');
 const appStart = script.indexOf('const app = {');
-const appEnd = script.indexOf("\\n            };\\n\\n            document.addEventListener('DOMContentLoaded'", appStart);
+const appEndMarker = "\\n            };\\n\\n            document.addEventListener('DOMContentLoaded'";
+const appEnd = script.indexOf(appEndMarker, appStart);
 assert.ok(appStart >= 0 && appEnd > appStart, 'production app object boundaries found');
 const helpersStart = script.lastIndexOf('const STORAGE_KEY', appStart);
+assert.ok(helpersStart >= 0, 'production storage helpers found');
 const helpers = script.slice(helpersStart, appStart);
 const appLiteral = script.slice(appStart + 'const app = '.length, appEnd + '\\n            };'.length);
 const KEY = 'nexus_tav_ultra_detail_v2';
 
 function state() {
-  return { user: { name: 'Existing user' }, stats: { xp: 25, todayDate: '2026-12-21', todayStudySeconds: 10 }, profile: {}, progress: { math: 5 }, notes: {}, favorites: [], studyLog: [], summaries: [], lessonDone: {}, practiceAnswers: {}, practiceReviews: {}, gameState: null, gameStats: {}, musicLibraryId: 'music-1' };
+  return {
+    user: { name: 'Existing user' },
+    stats: { xp: 25, todayDate: '2026-12-21', todayStudySeconds: 10 },
+    profile: {}, progress: { math: 5 }, notes: {}, favorites: [], studyLog: [],
+    summaries: [], lessonDone: {}, practiceAnswers: {}, practiceReviews: {},
+    gameState: null, gameStats: {}, musicLibraryId: 'music-1'
+  };
 }
 
 function harness({ raw = JSON.stringify(state()), failRead = false } = {}) {
@@ -26,7 +34,8 @@ function harness({ raw = JSON.stringify(state()), failRead = false } = {}) {
   const context = {
     localStorage, indexedDB: { open() { throw new Error('not needed'); } }, window: {},
     document: { getElementById: () => null }, confirm: () => true,
-    console: { error() {}, warn() {}, log() {} }, Date, Math, JSON, Array, Object, String, Number, Boolean, RegExp, Map, Set, Promise, Error
+    console: { error() {}, warn() {}, log() {} }, Date, Math, JSON, Array, Object,
+    String, Number, Boolean, RegExp, Map, Set, Promise, Error
   };
   const app = vm.runInNewContext('(function(){ ' + helpers + '; return ' + appLiteral + '; })()', context);
   app.toast = () => {};
@@ -34,7 +43,7 @@ function harness({ raw = JSON.stringify(state()), failRead = false } = {}) {
   return app;
 }
 
-test('load reads valid saved state into the app', () => {
+test('load reads valid saved state into the production app', () => {
   const app = harness();
   app.load();
   assert.equal(app.state.user.name, 'Existing user');
@@ -62,7 +71,15 @@ test('load catches LocalStorage read failure and preserves current in-memory sta
   assert.equal(app.state.stats.xp, before);
 });
 
-test('FAIL-CLOSED GAP: current load() does not return an explicit failure signal', () => {
+test('FAIL-CLOSED GAP: malformed load currently has no explicit false result for init to gate', () => {
   const app = harness({ raw: '{broken-json' });
-  assert.notEqual(app.load(), false, 'current production load catches error but does not return false; init cannot reliably gate startup');
+  assert.notEqual(app.load(), false, 'current load() catches errors but returns undefined; init cannot gate startup reliably');
+});
+
+test('FAIL-CLOSED GAP: production init calls load without checking its result', () => {
+  const initIndex = script.indexOf('                init() {', appStart);
+  assert.ok(initIndex > appStart, 'app init method found');
+  const initBody = script.slice(initIndex, initIndex + 1400);
+  assert.match(initBody, /this\\.load\\(\\);/);
+  assert.doesNotMatch(initBody, /if\\s*\\(\\s*this\\.load\\(\\)\\s*===\\s*false\\s*\\)/);
 });
