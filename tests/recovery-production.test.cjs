@@ -100,7 +100,7 @@ function harness({ active = baseState(), idb = {}, confirmValue = true, quotaWri
     console: { error() {}, warn() {}, log() {} },
     Date, Math, JSON, Array, Object, String, Number, Boolean, RegExp, Map, Set, Promise, Error, structuredClone
   };
-  const app = vm.runInNewContext('(' + helpers + '; ' + appLiteral + ')', context);
+  const app = vm.runInNewContext('(function(){ ' + helpers + '; return ' + appLiteral + '; })()', context);
   app.toast = () => {};
   app.render = () => {};
   return {
