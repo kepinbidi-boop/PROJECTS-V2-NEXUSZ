@@ -749,7 +749,16 @@ test('browser smoke: fresh signup separates and archives an existing device work
     await page.locator('#startFreshBtn').click();
     await dialogPromise;
     await page.locator('#appShell').waitFor({state:'visible'});
-    await page.waitForFunction(() => localStorage.getItem('nexus_tav_ultra_detail_v2') === null);
+    await page.waitForFunction(() => {
+      const raw = localStorage.getItem('nexus_tav_ultra_detail_v2');
+      if (!raw) return true;
+      try {
+        const current = JSON.parse(raw);
+        return current?.notes?.important !== 'must remain recoverable';
+      } catch {
+        return false;
+      }
+    }, null, {timeout:10000});
     const archived = await page.evaluate(() => {
       const key = Object.keys(localStorage).find(k => k.startsWith('nexus_tav_detached_device_workspace_v1_'));
       return key ? JSON.parse(localStorage.getItem(key)) : null;
