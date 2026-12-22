@@ -1268,9 +1268,9 @@
     };
 
     // YouTube embed policy requires a player of at least 200x200 px.
-    const musicDockStyle = document.createElement("style");
-    musicDockStyle.textContent = ".music-persistent-dock audio{display:block;width:100%;height:38px;margin-top:8px;border-radius:12px}.music-persistent-dock.music-youtube-active audio{display:none}.music-persistent-dock .music-youtube-mini,.music-persistent-dock .nexa-youtube-player{display:block;width:100%!important;min-width:200px;height:200px!important;min-height:200px!important;flex:none!important}.music-persistent-dock iframe{display:block;width:100%!important;height:200px!important;min-height:200px!important;border:0}.music-persistent-dock{max-width:min(420px,calc(100vw - 24px))}";
-    document.head.appendChild(musicDockStyle);
+    const musicDockStyleV3 = document.createElement("style");
+    musicDockStyleV3.textContent = ".music-persistent-dock audio{display:block;width:100%;height:38px;margin-top:8px;border-radius:12px}.music-persistent-dock.music-youtube-active audio{display:none}.music-persistent-dock .music-youtube-mini,.music-persistent-dock .nexa-youtube-player{display:block;width:100%!important;min-width:200px;height:200px!important;min-height:200px!important;flex:none!important}.music-persistent-dock iframe{display:block;width:100%!important;height:200px!important;min-height:200px!important;border:0}.music-persistent-dock{max-width:min(420px,calc(100vw - 24px))}";
+    document.head.appendChild(musicDockStyleV3);
 
     // Search the official YouTube / YouTube Music catalog without an API key or scraping.
     const baseOpenMusicStudio = app.openMusicStudio.bind(app);
