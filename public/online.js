@@ -6,6 +6,8 @@
   const KEY = Core?.LEGACY_STORAGE_KEY || "nexus_tav_ultra_detail_v2";
   const PENDING_XP_KEY = "nexus_tav_v3_pending_xp";
   const NEW_ACCOUNT_MARKER_KEY = "nexus_tav_v3_fresh_signup_user";
+  const LOCAL_OWNER_KEY = "nexus_tav_v3_workspace_owner_v1";
+  const LEGACY_LOCAL_OWNER_KEY = "pembelajaran_ai_cloud_user_v1";
   const DETACHED_DEVICE_BACKUP_PREFIX = "nexus_tav_detached_device_workspace_v1_";
   const $ = (id) => document.getElementById(id);
 
@@ -86,7 +88,7 @@
     $("useCloudBtn").classList.toggle("hidden", !context.hasCloud);
     $("useDeviceBtn").classList.toggle("hidden", !context.hasLocal);
     // A fresh workspace is safe only when this account has no existing cloud row.
-    $("startFreshBtn")?.classList.toggle("hidden", !(context.freshAccount && !context.hasCloud && (context.hasLocal || context.raw)));
+    $("startFreshBtn")?.classList.toggle("hidden", !((context.freshAccount || context.localBelongsToAnotherAccount) && !context.hasCloud && (context.hasLocal || context.raw)));
     // Keep the explicit "create another account" action for an existing session,
     // while the separate back button remains available on every choice screen.
     $("createAnotherAccountBtn")?.classList.toggle("hidden", !currentUser);
@@ -238,6 +240,34 @@
     return { raw, state: Core.parseLegacyState(raw) };
   }
 
+  function getLocalWorkspaceOwner() {
+    return localStorage.getItem(LOCAL_OWNER_KEY) || localStorage.getItem(LEGACY_LOCAL_OWNER_KEY) || "";
+  }
+
+  function markLocalWorkspaceOwner(userId = currentUser?.id) {
+    if (!userId) return;
+    try { localStorage.setItem(LOCAL_OWNER_KEY, String(userId)); }
+    catch (error) { console.warn("Could not persist local workspace owner marker:", error); }
+  }
+
+  function archiveForeignLocalWorkspace(raw) {
+    if (typeof raw !== "string" || !raw) return null;
+    const stamp = Date.now();
+    let archiveKey = "";
+    for (let suffix = 0; suffix < 100; suffix++) {
+      archiveKey = DETACHED_DEVICE_BACKUP_PREFIX + stamp + (suffix ? "_" + suffix : "");
+      if (localStorage.getItem(archiveKey) === null) break;
+      archiveKey = "";
+    }
+    if (!archiveKey) throw new Error("Nama arsip data perangkat tidak tersedia. Data lama tetap dipertahankan.");
+    localStorage.setItem(archiveKey, raw);
+    if (localStorage.getItem(archiveKey) !== raw) {
+      try { localStorage.removeItem(archiveKey); } catch (_) {}
+      throw new Error("Verifikasi arsip data perangkat gagal. Data lama tidak akan ditimpa.");
+    }
+    return archiveKey;
+  }
+
   function readPending() {
     try {
       const parsed = JSON.parse(localStorage.getItem(PENDING_XP_KEY) || "[]");
@@ -348,6 +378,7 @@
   function applyToLegacy(state) {
     const serialized = JSON.stringify(state);
     writeStateForLegacyFrame(serialized);
+    markLocalWorkspaceOwner();
     lastLocalXp = Number(state.stats?.xp || 0);
     try { lastSyncedWorkspaceJson = JSON.stringify(Core.sanitizeForCloud(state)); }
     catch (error) { lastSyncedWorkspaceJson = null; console.warn("Could not record cloud sync baseline:", error); }
@@ -439,7 +470,7 @@
 
   async function startFreshWorkspace() {
     const context = choiceContext;
-    if (!context?.freshAccount || !(context.local || context.raw)) return;
+    if (!(context?.freshAccount || context?.localBelongsToAnotherAccount) || !(context.local || context.raw)) return;
     const proceed = confirm(
       "Akun baru akan dimulai dengan workspace cloud kosong. Progres lama pada perangkat ini akan dipindahkan ke arsip lokal. Setelah masuk ke workspace baru, kamu bisa mengunduh arsip itu melalui menu Apresiasi Developer. Progres lama tidak dihapus dari arsip. Lanjutkan?"
     );
@@ -513,6 +544,7 @@
       if (!learningDocument?.getElementById("loginView") && !learningDocument?.getElementById("appView")) {
         throw new Error("A tela de aprendizagem retornou vazia. O arquivo antigo continua preservado; recarregue a página e tente novamente.");
       }
+      markLocalWorkspaceOwner(currentUser?.id);
       subscribeWorkspaceRealtime(currentUser.id);
       setSync("Workspace baru siap", "ok");
       setWarning("Akun baru memakai workspace cloud kosong. Data perangkat sebelumnya tetap tersimpan dalam arsip lokal; buka menu Apresiasi Developer untuk mengekspornya sebagai file cadangan.");
@@ -617,6 +649,8 @@
     if (passwordRecoveryMode || activeSessionBoot) return;
     const freshAccount = options.freshAccount === true ||
       localStorage.getItem(NEW_ACCOUNT_MARKER_KEY) === String(session?.user?.id || "");
+    const storedLocalOwner = getLocalWorkspaceOwner();
+    const localBelongsToAnotherAccount = Core.isWorkspaceOwnerMismatch(storedLocalOwner, session?.user?.id);
     activeSessionBoot = true;
     currentUser = session.user;
     setMessage(authMessage, "");
@@ -628,7 +662,7 @@
         Promise.resolve().then(() => {
           try { return parseLocal(); }
           catch (error) {
-            if (!freshAccount) throw error;
+            if (!freshAccount && !localBelongsToAnotherAccount) throw error;
             return { raw: localStorage.getItem(KEY), state: null, parseError: error };
           }
         })
@@ -639,10 +673,24 @@
       serverXp = xpTotal;
       const local = localStateOrNull(parsedLocal);
 
+      // A device workspace linked to a different account is not a competing
+      // copy of this account's data. Archive its exact raw bytes before loading
+      // the active account's cloud workspace.
+      if (cloud && localBelongsToAnotherAccount) {
+        if (parsedLocal.raw) archiveForeignLocalWorkspace(parsedLocal.raw);
+        applyToLegacy(makeDeviceState(cloud.state, null));
+        revision = Number(cloud.revision);
+        subscribeWorkspaceRealtime(currentUser.id);
+        setWarning(parsedLocal.raw
+          ? "Data perangkat dari akun sebelumnya sudah diarsipkan di browser ini. Workspace akun yang sedang masuk dimuat dari cloud; progres akun lama tidak dicampur."
+          : "Akun aktif. Workspace dimuat dari cloud.");
+        return;
+      }
+
       if (cloud && local) {
         const localClean = Core.sanitizeForCloud(local);
-        const cloudJson = JSON.stringify(cloud.state);
-        const localJson = JSON.stringify(localClean);
+        const cloudJson = Core.stableStringify(cloud.state);
+        const localJson = Core.stableStringify(localClean);
         if (cloudJson !== localJson || Number(local.stats?.xp || 0) !== serverXp) {
           showChoice(
             "Data belajar ditemukan di dua tempat",
@@ -659,11 +707,13 @@
         revision = Number(cloud.revision);
         subscribeWorkspaceRealtime(currentUser.id);
         setWarning("Akun aktif. File musik dan foto profil tetap lokal pada setiap perangkat.");
-      } else if (freshAccount && parsedLocal.raw) {
+      } else if ((freshAccount || localBelongsToAnotherAccount) && parsedLocal.raw) {
         showChoice(
-          "Akun baru siap — data perangkat lama ditemukan",
-          "Akun ini belum memiliki workspace cloud. Browser ini masih menyimpan data dari sesi sebelumnya; itu adalah data perangkat, bukan data cloud akun baru. Pilih mulai bersih untuk mengarsipkannya tanpa menghapus file, atau impor progres lama secara sadar ke akun baru.",
-          { hasCloud: false, hasLocal: Boolean(local), local, raw: parsedLocal.raw, freshAccount: true }
+          localBelongsToAnotherAccount ? "Data perangkat dari akun sebelumnya ditemukan" : "Akun baru siap — data perangkat lama ditemukan",
+          localBelongsToAnotherAccount
+            ? "Browser ini masih menyimpan progres yang terakhir dikaitkan dengan akun lain. Kamu boleh mengimpor data itu ke akun ini hanya bila memang ingin memindahkannya; pilih mulai workspace baru untuk mengarsipkannya dan memulai bersih."
+            : "Akun ini belum memiliki workspace cloud. Browser ini masih menyimpan data dari sesi sebelumnya; itu adalah data perangkat, bukan data cloud akun baru. Pilih mulai bersih untuk mengarsipkannya tanpa menghapus file, atau impor progres lama secara sadar ke akun baru.",
+          { hasCloud: false, hasLocal: Boolean(local), local, raw: parsedLocal.raw, freshAccount: true, localBelongsToAnotherAccount }
         );
       } else if (local) {
         showChoice(
@@ -674,6 +724,7 @@
       } else {
         revision = 0;
         lastLocalXp = 0;
+        markLocalWorkspaceOwner(currentUser?.id);
         localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
         showApp();
         frame.src = "/legacy/index.html";
