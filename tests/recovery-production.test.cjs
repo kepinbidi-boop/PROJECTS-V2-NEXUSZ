@@ -318,15 +318,15 @@ test('production startup fails closed when journal cannot be inspected', async (
 });
 
 
-test('production flushStudyTime merges the latest persisted cloud snapshot before pagehide save', () => {
+test('production flushStudyTime replaces stale memory with the latest persisted cloud snapshot before pagehide save', () => {
   const h = harness();
   const latest = baseState();
   latest.notes = { cloudNote: 'restored from another browsing context' };
   latest.progress = { math: { opened: true, bestScore: 96 } };
   latest.favorites = ['math'];
   latest.stats.xp = 125;
-  h.app.state.notes = {};
-  h.app.state.progress = {};
+  h.app.state.notes = { staleNote: 'must not return after cloud refresh' };
+  h.app.state.progress = { staleSubject: { bestScore: 1 } };
   h.app.state.favorites = [];
   h.app.sessionStart = Date.now() - 3000;
   h.setRaw(JSON.stringify(latest));
@@ -335,7 +335,9 @@ test('production flushStudyTime merges the latest persisted cloud snapshot befor
 
   const saved = JSON.parse(h.raw);
   assert.equal(saved.notes.cloudNote, 'restored from another browsing context');
+  assert.equal(saved.notes.staleNote, undefined, 'stale nested notes must not be resurrected');
   assert.equal(saved.progress.math.bestScore, 96);
+  assert.equal(saved.progress.staleSubject, undefined, 'stale progress keys must not be resurrected');
   assert.deepEqual(saved.favorites, ['math']);
   assert.equal(saved.stats.xp, 125);
   assert.ok(saved.stats.totalStudySeconds >= latest.stats.totalStudySeconds);
