@@ -7,6 +7,27 @@
   const LEGACY_STORAGE_KEY = "nexus_tav_ultra_detail_v2";
   const MAX_WORKSPACE_BYTES = 1500000;
 
+  // PostgreSQL jsonb may return object keys in a different order from the
+  // browser's original object. Canonical serialization prevents false conflicts.
+  function stableStringify(value) {
+    function sortRecursively(input) {
+      if (Array.isArray(input)) return input.map(sortRecursively);
+      if (input && typeof input === "object") {
+        const output = {};
+        for (const key of Object.keys(input).sort()) output[key] = sortRecursively(input[key]);
+        return output;
+      }
+      return input;
+    }
+    return JSON.stringify(sortRecursively(value));
+  }
+
+  function isWorkspaceOwnerMismatch(localOwnerId, activeUserId) {
+    const localOwner = typeof localOwnerId === "string" ? localOwnerId.trim() : "";
+    const activeUser = typeof activeUserId === "string" ? activeUserId.trim() : "";
+    return Boolean(localOwner && activeUser && localOwner !== activeUser);
+  }
+
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
   }
@@ -110,6 +131,8 @@
   return Object.freeze({
     LEGACY_STORAGE_KEY,
     MAX_WORKSPACE_BYTES,
+    stableStringify,
+    isWorkspaceOwnerMismatch,
     parseLegacyState,
     sanitizeForCloud,
     mergeForDevice,
