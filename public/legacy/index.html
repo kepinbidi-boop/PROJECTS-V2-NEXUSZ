@@ -5155,7 +5155,26 @@ const DEEP_COURSE_BANK = {
                 },
 
                 flushStudyTime() {
-                    if(!this.sessionStart||!this.state.user)return;const now=Date.now();let cursor=this.sessionStart;if(!Number.isFinite(cursor)||now<=cursor){this.sessionStart=now;return;}let totalDelta=0;
+                    if(!this.sessionStart||!this.state.user)return;
+                    // The gateway may update shared storage from another browsing
+                    // context immediately before this iframe reloads. Re-read that
+                    // snapshot first so pagehide cannot save stale in-memory notes
+                    // or progress over the cloud state that was just restored.
+                    try {
+                        const latestRaw = localStorage.getItem(STORAGE_KEY);
+                        if (latestRaw !== null) {
+                            const latest = JSON.parse(latestRaw);
+                            if (!latest || typeof latest !== 'object' || Array.isArray(latest)) {
+                                throw new Error('Format data tersimpan tidak valid');
+                            }
+                            this.state = deepMergeState(this.state, latest);
+                        }
+                    } catch (error) {
+                        console.warn('Study-time flush skipped to preserve unreadable stored data:', error);
+                        this.sessionStart = Date.now();
+                        return;
+                    }
+                    const now=Date.now();let cursor=this.sessionStart;if(!Number.isFinite(cursor)||now<=cursor){this.sessionStart=now;return;}let totalDelta=0;
                     while(cursor<now){const current=new Date(cursor),nextDay=new Date(current.getFullYear(),current.getMonth(),current.getDate()+1).getTime(),end=Math.min(now,nextDay),seconds=Math.max(0,Math.round((end-cursor)/1000)),day=LOCAL_DATE(current);if(this.state.stats.todayDate!==day){this.state.stats.todayDate=day;this.state.stats.todayStudySeconds=0;}this.state.stats.todayStudySeconds=(this.state.stats.todayStudySeconds||0)+seconds;totalDelta+=seconds;cursor=end;}
                     this.state.stats.totalStudySeconds=(this.state.stats.totalStudySeconds||0)+totalDelta;this.sessionStart=now;this.save();
                 },
