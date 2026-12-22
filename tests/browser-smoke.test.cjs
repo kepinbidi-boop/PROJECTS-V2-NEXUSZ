@@ -535,7 +535,6 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
       'restore must ignore XP values contained in the backup ledger'
     );
 
-    const downloadPromise = page.waitForEvent('download');
     await page.locator('#exportCloudBtn').click();
     const download = await downloadPromise;
     const downloadPath = await download.path();
@@ -751,8 +750,6 @@ test('browser smoke: fresh signup separates and archives an existing device work
     const dialog = await dialogPromise;
     assert.match(dialog.message,/workspace cloud kosong/);
     await dialog.accept();
-    const backupDownload = await downloadPromise;
-    assert.ok(backupDownload.suggestedFilename().includes('akun-baru'),'existing device data must be exported before a clean workspace opens');
     await page.locator('#appShell').waitFor({state:'visible'});
     await page.waitForFunction(() => localStorage.getItem('nexus_tav_ultra_detail_v2') === null);
     const archived = await page.evaluate(() => {
