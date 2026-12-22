@@ -12,8 +12,8 @@ assert(discovery.includes('Wikimedia Commons') && discovery.includes('descriptio
   'image results show Commons source page');
 assert(discovery.includes('LicenseShortName') && discovery.includes('UsageTerms'),
   'image results include license metadata cue');
-assert(discovery.includes('youtube.com/results?search_query=') && discovery.includes('youtube-nocookie.com/embed'),
-  'music discovery uses official YouTube search and embed player');
+assert(discovery.includes('youtube.com/results?search_query=') && legacy.includes('youtube-nocookie.com/embed'),
+  'music discovery uses official YouTube search and learning app uses the official embed player');
 assert(discovery.includes('nexus-tav:search-request') && discovery.includes('nexus-tav:search-result'),
   'search UI uses the same-origin request/response bridge');
 assert(discovery.includes('nexus-tav:open-search-result') && discovery.includes('nexus-tav:open-search-result-result'),
