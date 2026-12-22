@@ -8543,6 +8543,100 @@ const DEEP_COURSE_BANK = {
                 if (!message || typeof message !== 'object') return;
                 if (message.type === 'nexus-tav:session-mode') {
                     window.__NEXUS_ONLINE_AUTHENTICATED__ = message.authenticated === true;
+                } else if (message.type === 'nexus-tav:search-request') {
+                    const requestId = typeof message.requestId === 'string' ? message.requestId.slice(0, 100) : '';
+                    const normalizeSearch = value => String(value || '')
+                        .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('id').trim();
+                    const query = normalizeSearch(message.query);
+                    try {
+                        const results = [];
+                        if (requestId && query.length >= 2) {
+                            for (const subject of app.getAllSubjects()) {
+                                const subjectTitle = String(subject.title || subject.name || subject.id || '');
+                                if (normalizeSearch(subjectTitle).includes(query)) {
+                                    results.push({
+                                        type: 'subject',
+                                        id: '__subject__',
+                                        title: subjectTitle,
+                                        excerpt: 'Mapel dan seluruh materi di dalamnya',
+                                        subjectId: String(subject.id || ''),
+                                        subjectTitle
+                                    });
+                                }
+                                const lessons = app.getStudyDeck(subject);
+                                for (let index = 0; index < lessons.length; index++) {
+                                    const lesson = lessons[index] || {};
+                                    const title = String(lesson.title || lesson.name || 'Materi tanpa judul');
+                                    const searchable = [
+                                        title, lesson.summary, lesson.detail,
+                                        ...(Array.isArray(lesson.points) ? lesson.points : []),
+                                        ...(Array.isArray(lesson.keywords) ? lesson.keywords : [])
+                                    ].filter(Boolean).join(' ');
+                                    if (!normalizeSearch(searchable).includes(query)) continue;
+                                    const excerpt = String(lesson.summary || lesson.detail ||
+                                        (Array.isArray(lesson.points) ? lesson.points.join(' ') : '') || '')
+                                        .replace(/<[^>]*>/g, '').slice(0, 220);
+                                    results.push({
+                                        type: 'lesson',
+                                        id: String(index),
+                                        title,
+                                        excerpt,
+                                        subjectId: String(subject.id || ''),
+                                        subjectTitle
+                                    });
+                                    if (results.length >= 30) break;
+                                }
+                                if (results.length >= 30) break;
+                            }
+                        }
+                        window.parent.postMessage({
+                            type: 'nexus-tav:search-result',
+                            requestId,
+                            ok: true,
+                            results
+                        }, window.location.origin);
+                    } catch (error) {
+                        window.parent.postMessage({
+                            type: 'nexus-tav:search-result',
+                            requestId,
+                            ok: false,
+                            error: error?.message || 'Pencarian materi gagal.'
+                        }, window.location.origin);
+                    }
+                } else if (message.type === 'nexus-tav:open-search-result') {
+                    const requestId = typeof message.requestId === 'string' ? message.requestId.slice(0, 100) : '';
+                    const subjectId = String(message.subjectId || '');
+                    const subject = app.getSubject(subjectId);
+                    const lessonId = String(message.lessonId || '');
+                    try {
+                        if (!subject) throw new Error('Mapel dari hasil pencarian tidak ditemukan.');
+                        app.navigate('subject', false, subjectId);
+                        if (lessonId && lessonId !== '__subject__') {
+                            const lessonIndex = Number.parseInt(lessonId, 10);
+                            const lessons = app.getStudyDeck(subject);
+                            if (!Number.isInteger(lessonIndex) || lessonIndex < 0 || lessonIndex >= lessons.length) {
+                                throw new Error('Materi yang dipilih tidak ditemukan di mapel tersebut.');
+                            }
+                            const target = document.getElementById('lesson-' + subjectId + '-' + lessonIndex);
+                            if (!target) throw new Error('Halaman mapel terbuka, tetapi kartu materi tidak ditemukan.');
+                            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            target.classList.add('ring-2', 'ring-brand-400');
+                            setTimeout(() => target.classList.remove('ring-2', 'ring-brand-400'), 1800);
+                        }
+                        window.parent.postMessage({
+                            type: 'nexus-tav:open-search-result-result',
+                            requestId,
+                            ok: true,
+                            subjectTitle: subject.title || subjectId
+                        }, window.location.origin);
+                    } catch (error) {
+                        window.parent.postMessage({
+                            type: 'nexus-tav:open-search-result-result',
+                            requestId,
+                            ok: false,
+                            error: error?.message || 'Gagal membuka hasil pencarian.'
+                        }, window.location.origin);
+                    }
                 } else if (message.type === 'nexus-tav:verified-quiz-start-result') {
                     app.handleVerifiedQuizStartResult(message);
                 } else if (message.type === 'nexus-tav:verified-quiz-submit-result') {
