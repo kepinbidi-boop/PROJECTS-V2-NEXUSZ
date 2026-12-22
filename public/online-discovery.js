@@ -66,6 +66,7 @@
           }, 7000);
         }));
       };
+      window.addEventListener("message", handler);
       frame.contentWindow?.postMessage({ type: "nexus-tav:search-request", requestId, query }, location.origin);
       setTimeout(() => { if (output.textContent === "Mencari materi…") output.textContent = "Pencarian belum merespons. Pastikan aplikasi belajar sudah dimuat."; }, 7000);
     };
