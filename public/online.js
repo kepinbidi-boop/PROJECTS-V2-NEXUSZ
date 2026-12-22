@@ -627,6 +627,7 @@
 
   async function refreshFromCloud() {
     if (!currentUser) return;
+    setSync("Memuat ulang cloud", "");
 
     // A manual cloud refresh must not race a debounced or in-flight local save.
     // Cancel a save that has not started, then queue the refresh after any save
