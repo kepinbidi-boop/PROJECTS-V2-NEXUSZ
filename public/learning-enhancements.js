@@ -956,6 +956,98 @@
       headerProfile.addEventListener("click", () => app.navigate("profile"));
       headerProfile.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); app.navigate("profile"); } });
     }
+    // Replace fragile media URL handling with explicit, browser-friendly playback states.
+    app.playMusicUrl = async function (rawUrl, options = {}) {
+      const url = String(rawUrl || "").trim();
+      let parsed;
+      try {
+        parsed = new URL(url);
+        if (parsed.protocol !== "https:") throw new Error("Gunakan URL HTTPS untuk musik online.");
+      } catch (error) {
+        this.toast(error.message || "URL musik tidak valid.", "warn");
+        return false;
+      }
+      const videoId = this.getYouTubeId(url);
+      if (videoId && !/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        this.toast("ID video YouTube tidak valid.", "warn");
+        return false;
+      }
+      const dock = this.ensurePersistentMusicDock();
+      const audio = document.getElementById("persistentLocalAudio");
+      const host = document.getElementById("persistentYouTubeHost");
+      const track = document.getElementById("musicDockTrack");
+      const external = document.getElementById("musicDockExternal");
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        audio.onerror = null;
+      }
+      if (this.state.musicObjectUrl) {
+        try { URL.revokeObjectURL(this.state.musicObjectUrl); } catch (_) {}
+        this.state.musicObjectUrl = null;
+      }
+      this.state.musicUrl = url;
+      this.state.musicMode = videoId ? "youtube" : "audio-url";
+      this.state.musicYoutubePlaying = false;
+      this.state.musicFileName = videoId ? "YouTube • " + (parsed.hostname.replace(/^www\./,"")) : (parsed.pathname.split("/").pop() || "Audio dari URL");
+      this.state.musicLibraryId = options.fromLibrary ? (this.state.musicLibraryId || null) : null;
+      if (external) { external.href = url; external.classList.remove("hidden"); }
+      if (videoId) {
+        dock.classList.add("music-youtube-active");
+        if (host) {
+          host.classList.remove("hidden");
+          host.innerHTML = '<div class="music-youtube-mini"><iframe id="persistentYouTubeFrame" src="https://www.youtube-nocookie.com/embed/' +
+            encodeURIComponent(videoId) + '?autoplay=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=' +
+            encodeURIComponent(location.origin) + '" title="Pemutar YouTube resmi" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
+            '<p class="text-xs text-slate-400 mt-2">Jika video tidak dapat diputar di browser ini, gunakan tombol buka sumber YouTube.</p>';
+        }
+        if (track) track.textContent = this.state.musicFileName;
+        dock.classList.remove("hidden");
+        this.toast("Pemutar YouTube ditampilkan. Tekan play di dalam pemutar jika autoplay diblokir.", "info");
+      } else {
+        dock.classList.remove("music-youtube-active");
+        if (host) { host.classList.add("hidden"); host.innerHTML = ""; }
+        if (!audio) {
+          this.toast("Pemutar audio tidak ditemukan.", "warn");
+          return false;
+        }
+        audio.src = url;
+        audio.load();
+        audio.onerror = () => this.toast("URL tidak mengarah ke audio yang didukung atau server sumber menolak pemutaran. Coba file audio langsung MP3, M4A, OGG, atau WAV.", "warn");
+        if (track) track.textContent = this.state.musicFileName;
+        dock.classList.remove("hidden");
+        try {
+          await audio.play();
+          this.toast("Audio mulai diputar.", "success");
+        } catch (error) {
+          this.toast("Audio siap, tetapi browser menahan pemutaran otomatis. Tekan tombol play di mini-player.", "info");
+        }
+      }
+      if (!options.fromLibrary && this.saveMusicUrlToLibrary) {
+        const id = await this.saveMusicUrlToLibrary(url);
+        if (id) this.state.musicLibraryId = id;
+      }
+      this.save();
+      if (this.refreshMusicLibraryUI) await this.refreshMusicLibraryUI();
+      return true;
+    };
+    // Add a visible direct audio control for Android browsers that do not expose a reliable mini-player.
+    const musicDockStyle = document.createElement("style");
+    musicDockStyle.textContent = ".music-persistent-dock audio{display:block;width:100%;height:38px;margin-top:8px;border-radius:12px}.music-persistent-dock.music-youtube-active audio{display:none}";
+    document.head.appendChild(musicDockStyle);
+    const originalDock = app.ensurePersistentMusicDock.bind(app);
+    app.ensurePersistentMusicDock = function () {
+      const dock = originalDock();
+      const audio = document.getElementById("persistentLocalAudio");
+      if (audio) {
+        audio.controls = true;
+        audio.setAttribute("controls","controls");
+        audio.setAttribute("preload","metadata");
+        audio.setAttribute("playsinline","playsinline");
+      }
+      return dock;
+    };
     if (ambient) app.AudioAmbient = ambient;
   }
 
