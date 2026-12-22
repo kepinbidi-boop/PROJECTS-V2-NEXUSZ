@@ -1,5 +1,5 @@
 // Pembelajaran AI V3 staging: pinned asset proxy + free D1 community API.
-const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/c5d5e305da2958db39518ccfbb848d9fb593b30b";
+const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/954e83d09884a3269446cd618bd0a8a250a800ec";
 const ASSETS = Object.freeze({
   "/": "/public/index.html", "/index.html": "/public/index.html",
   "/online.css": "/public/online.css", "/config.js": "/public/config.js",
