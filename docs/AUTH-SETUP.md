@@ -11,7 +11,9 @@ Set:
 - **Site URL**: `https://nexus-tav-v3.nexus-tav-online.workers.dev/`
 - **Redirect URLs**: add `https://nexus-tav-v3.nexus-tav-online.workers.dev/**`
 
-The app passes the current origin as `emailRedirectTo` during sign-up. The redirect allowlist must include the staging origin before email confirmation links can reliably return to Nexus TAV.
+The app passes the current origin as `emailRedirectTo` during sign-up and uses the same origin as `redirectTo` for password recovery. The redirect allowlist must include the staging origin before confirmation or recovery links can reliably return to Nexus TAV.
+
+The forgot-password flow is available on the login card. A student enters their email, requests a reset link, opens the email, and sets a new password on the returned Nexus TAV page. The app handles Supabase's `PASSWORD_RECOVERY` event and updates the password through `auth.updateUser()`. The redirect URL must remain allowlisted.
 
 ## Required outbound email configuration
 
@@ -38,14 +40,15 @@ When a production domain is selected, add that exact HTTPS origin and its requir
 4. Sign in with the same email and password.
 5. Add a small note or open a lesson and wait for the sync status to show success.
 6. Reload the page; verify the study data is restored.
-7. Sign out and sign in again.
-8. On a second device/browser, sign in to the same account and confirm the same workspace appears.
-9. Do not import/overwrite data until the source-selection preview and recovery download have been checked.
+7. Test password recovery: return to the login card, select **Lupa kata sandi?**, enter the account email, and request the link.
+8. Open the email on the same or another device, follow its link, set a new password, and verify that the new password works on sign-in.
+9. Sign out and sign in again.
+10. On a second device/browser, sign in to the same account and confirm the same workspace appears.
+11. Do not import/overwrite data until the source-selection preview and recovery download have been checked.
 
 ## Important limitations
 
-- Real signup confirmation, password login and password reset have not yet been accepted with a real user-controlled email account.
-- The current release does not include a forgot-password UI.
+- The forgot-password and new-password UI is implemented, but real signup confirmation, password login, and password recovery have not yet been accepted with a real user-controlled email account. SMTP delivery and redirect allowlisting remain external setup prerequisites.
 - Profile photos and music files remain device-local.
 - Legacy achievements are recomputed from synced study statistics; there is not yet a separate server-issued achievement ledger.
 - The XP bridge is capped and idempotent but still trusts event types coming from the V2 browser. It is not anti-cheat.
