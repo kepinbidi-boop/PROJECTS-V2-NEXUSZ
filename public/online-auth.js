@@ -471,7 +471,7 @@
     const result = await state.client.auth.signUp({
       email,
       password,
-      options: { data: { full_name: name, class_name: className } }
+      options: { data: { full_name: name, class_name: className }, emailRedirectTo: window.location.origin + "/" }
     });
     if (result.error) { setStatus("error", message(result.error)); notify(message(result.error), "danger"); return; }
     if (result.data.session?.user) {
