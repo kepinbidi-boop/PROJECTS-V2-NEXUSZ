@@ -71,6 +71,16 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
 
     // Keep this E2E deterministic and offline: local assets are served normally,
     // while optional third-party CDN assets are replaced with harmless stubs.
+    await page.addInitScript(() => {
+      window.__authState = {user:{id:"existing-user",email:"existing@example.test"}};
+      localStorage.setItem('nexus_tav_ultra_detail_v2', JSON.stringify({
+        user:{name:'Previous Learner',kelas:'X TEST',absen:'8'},
+        stats:{xp:24,totalStudySeconds:360,todayStudySeconds:60,quizAttempts:2},
+        progress:{oldSubject:{bestScore:75}},
+        notes:{important:'must remain recoverable'}
+      }));
+    });
+
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin === origin) {
@@ -702,14 +712,14 @@ test('browser smoke: fresh signup separates and archives an existing device work
           body:[
             'window.supabase={createClient:()=>({',
             'auth:{',
-            'getSession:async()=>({data:{session:null},error:null}),',
+            'getSession:async()=>({data:{session:{user:window.__authState.user}},error:null}),',
             'onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),',
-            'signUp:async({email})=>({data:{user:{id:"fresh-user"},session:{user:{id:"fresh-user",email}}},error:null}),',
+            'signUp:async({email})=>{window.__authState.user={id:"fresh-user",email};return {data:{user:{id:"fresh-user"},session:{user:window.__authState.user}},error:null};},',
             'signInWithPassword:async()=>({data:{session:null},error:{message:"unexpected sign-in"}}),',
-            'signOut:async()=>({error:null}),updateUser:async()=>({error:null}),resetPasswordForEmail:async()=>({error:null})',
+            'signOut:async()=>{window.__authState.user=null;return {error:null};},updateUser:async()=>({error:null}),resetPasswordForEmail:async()=>({error:null})',
             '},',
-            'rpc:async name=>name==="get_user_xp_total"?({data:[{xp_total:0}],error:null}):({data:null,error:{message:"unexpected rpc "+name}}),',
-            'from:()=>{const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:null,error:null})};return q;}',
+            'rpc:async name=>name==="get_user_xp_total"?({data:[{xp_total:24}],error:null}):({data:null,error:{message:"unexpected rpc "+name}}),',
+            'from:()=>{let userId=null;const q={select(){return q;},eq(column,value){if(column==="user_id")userId=value;return q;},maybeSingle:async()=>({data:userId==="existing-user"?{state:{user:{name:"Cloud Learner",kelas:"XI CLOUD",absen:"1"},stats:{xp:24,totalStudySeconds:900,todayStudySeconds:120,quizAttempts:1},progress:{cloudSubject:{bestScore:85}},notes:{cloud:"account workspace"}},revision:3,updated_at:"2026-12-22T00:00:00.000Z"}:null,error:null})};return q;}',
             '})};'
           ].join('\n')
         });
@@ -724,15 +734,16 @@ test('browser smoke: fresh signup separates and archives an existing device work
     });
 
     await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
-    await page.locator('#authForm').waitFor({state:'visible'});
-    await page.evaluate(() => {
-      localStorage.setItem('nexus_tav_ultra_detail_v2', JSON.stringify({
-        user:{name:'Previous Learner',kelas:'X TEST',absen:'8'},
-        stats:{xp:24,totalStudySeconds:360,todayStudySeconds:60,quizAttempts:2},
-        progress:{oldSubject:{bestScore:75}},
-        notes:{important:'must remain recoverable'}
-      }));
+    await page.locator('#choicePanel').waitFor({state:'visible'});
+    await page.getByText('Data belajar ditemukan di dua tempat').waitFor({state:'visible'});
+    await page.locator('#createAnotherAccountBtn').waitFor({state:'visible'});
+    const signOutDialog = page.waitForEvent('dialog').then(async dialog => {
+      assert.match(dialog.message(),/Data cloud akun lama TIDAK dihapus/);
+      await dialog.accept();
     });
+    await page.locator('#createAnotherAccountBtn').click();
+    await signOutDialog;
+    await page.locator('#authForm').waitFor({state:'visible'});
     await page.locator('#email').fill('fresh@example.test');
     await page.locator('#password').fill('ValidPassword123');
     await page.locator('#signUpBtn').click();
