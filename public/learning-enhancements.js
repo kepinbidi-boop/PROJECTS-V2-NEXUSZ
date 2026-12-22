@@ -505,6 +505,8 @@
         this.state.musicObjectUrl = url;
         this.state.musicFileName = file.name || "Audio lokal";
         this.state.musicLibraryId = null;
+        this.state.musicMode = "local-file";
+        this.state.musicYoutubePlaying = false;
         audio.pause();
         audio.src = url;
         audio.load();
@@ -544,6 +546,78 @@
         this.toast("Browser menahan autoplay. Tekan putar sekali lagi setelah interaksi pengguna.", "info");
         return false;
       }
+    };
+
+
+    // Compress profile images before storing in LocalStorage so phone uploads
+    // are less likely to exceed the browser quota.
+    const originalFileToDataURL = app.fileToDataURL.bind(app);
+    app.fileToDataURL = async function (file) {
+      if (!file || !String(file.type || "").startsWith("image/") || typeof createImageBitmap !== "function") {
+        return originalFileToDataURL(file);
+      }
+      try {
+        const bitmap = await createImageBitmap(file);
+        const maxEdge = 512;
+        const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Canvas tidak tersedia.");
+        context.drawImage(bitmap, 0, 0, width, height);
+        bitmap.close?.();
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(result => result ? resolve(result) : reject(new Error("Kompresi foto gagal.")), "image/jpeg", 0.82);
+        });
+        return await originalFileToDataURL(blob);
+      } catch (error) {
+        console.warn("Avatar compression fallback:", error);
+        return originalFileToDataURL(file);
+      }
+    };
+
+    // Replace prompt-based profile edits with a small accessible form.
+    app.editProfileField = function (field) {
+      const labels = { name: "Nama tampilan", kelas: "Kelas", absen: "Nomor absen" };
+      if (!labels[field] || !this.state.user) return;
+      document.getElementById("nexaProfileEditDialog")?.remove();
+      const current = this.state.user[field] || "";
+      const modal = document.createElement("div");
+      modal.id = "nexaProfileEditDialog";
+      modal.className = "fixed inset-0 z-[11000] flex items-center justify-center p-4";
+      modal.style.background = "rgba(2,6,23,.82)";
+      modal.innerHTML = '<form class="nexa-panel w-full max-w-md" style="box-shadow:0 25px 80px rgba(0,0,0,.5)">' +
+        '<div class="nexa-kicker">Pengaturan profil</div><h3 class="mt-2 mb-4">' + h(labels[field]) + '</h3>' +
+        '<label class="block text-xs text-slate-400 mb-2" for="nexaProfileFieldValue">Nilai baru</label>' +
+        '<input id="nexaProfileFieldValue" type="' + (field === "absen" ? "number" : "text") + '" ' +
+        (field === "absen" ? 'min="1" max="99"' : 'maxlength="48"') +
+        ' required value="' + h(current) + '" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-white">' +
+        '<p class="nexa-muted mt-2">Nama tampilan tidak harus sama dengan nama lengkap. Hindari memasukkan informasi pribadi yang tidak diperlukan.</p>' +
+        '<div class="flex justify-end gap-2 mt-5"><button type="button" class="nexa-action" data-profile-edit-cancel>Batal</button><button type="submit" class="nexa-action primary">Simpan</button></div>' +
+        '</form>';
+      document.body.appendChild(modal);
+      const input = modal.querySelector("#nexaProfileFieldValue");
+      input?.focus();
+      input?.select();
+      modal.querySelector("[data-profile-edit-cancel]")?.addEventListener("click", () => modal.remove());
+      modal.addEventListener("click", event => { if (event.target === modal) modal.remove(); });
+      modal.querySelector("form")?.addEventListener("submit", event => {
+        event.preventDefault();
+        const value = String(input?.value || "").trim();
+        if (!value || value.length > 48 || (field === "absen" && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 99))) {
+          this.toast("Periksa kembali nilai yang dimasukkan.", "warn");
+          return;
+        }
+        this.state.user[field] = field === "absen" ? String(Number(value)) : value;
+        this.save();
+        modal.remove();
+        this.render();
+        this.updateProfileQuick();
+        this.toast(labels[field] + " berhasil diperbarui.", "success");
+      });
     };
 
     // Update mobile/desktop header accessibility and provide a reliable route to profile.
