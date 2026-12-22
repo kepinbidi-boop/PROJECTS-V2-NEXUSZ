@@ -33,7 +33,7 @@ async function rate(db,user,action,limit=20,windowSeconds=60){
   return true;
 }
 async function profile(db,user){
-  let p=await db.prepare("SELECT user_id,friend_tag,display_name,discoverable FROM community_profiles WHERE user_id=?").bind(user.id).first();
+  let p=await db.prepare("SELECT user_id,friend_tag,display_name,discoverable,xp_public_to_friends,verified_xp,xp_updated_at FROM community_profiles WHERE user_id=?").bind(user.id).first();
   if(!p){
     let tag;
     for(let i=0;i<5;i++){
@@ -59,6 +59,30 @@ async function social(request,env,url){
       const onlineCutoff=now-300;
       const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,c.id conversation_id,CASE WHEN pr.last_seen>=? THEN 1 ELSE 0 END online FROM friend_requests r JOIN community_profiles p ON p.user_id=CASE WHEN r.requester_id=? THEN r.recipient_id ELSE r.requester_id END JOIN conversations c ON c.pair_key=CASE WHEN r.requester_id < r.recipient_id THEN r.requester_id || ':' || r.recipient_id ELSE r.recipient_id || ':' || r.requester_id END LEFT JOIN presence pr ON pr.user_id=p.user_id WHERE r.status='accepted' AND (r.requester_id=? OR r.recipient_id=?) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY online DESC,p.display_name LIMIT 100").bind(onlineCutoff,user.id,user.id,user.id,user.id,user.id).all();
       return json({ok:true,friends:rows.results||[],heartbeatIntervalSeconds:180,onlineWindowSeconds:300});
+    }
+    if(path==="xp-visibility"&&method==="POST"){
+      if(!await rate(db,user.id,"xp_visibility",5)) return json({ok:false,error:"Terlalu banyak percobaan."},429);
+      const b=await request.json(),enabled=b?.enabled===true?1:0;
+      await profile(db,user);
+      await db.prepare("UPDATE community_profiles SET xp_public_to_friends=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=?").bind(enabled,user.id).run();
+      return json({ok:true,enabled:Boolean(enabled)});
+    }
+    if(path==="sync-xp"&&method==="POST"){
+      if(!await rate(db,user.id,"sync_xp",6)) return json({ok:false,error:"Batas sinkron XP tercapai. Coba lagi beberapa menit."},429);
+      const response=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_user_xp_total",{method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:request.headers.get("Authorization")||"", "Content-Type":"application/json"},body:"{}"});
+      if(!response.ok) return json({ok:false,error:"XP server tidak dapat dibaca. Coba lagi nanti."},503);
+      const payload=await response.json();
+      const total=Number(Array.isArray(payload)?payload[0]:payload);
+      if(!Number.isSafeInteger(total)||total<0) return json({ok:false,error:"Format XP server tidak valid."},502);
+      await profile(db,user);
+      await db.prepare("UPDATE community_profiles SET verified_xp=?,xp_updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=?").bind(total,user.id).run();
+      return json({ok:true,verifiedXp:total,updatedAt:new Date().toISOString()});
+    }
+    if(path==="leaderboard"&&method==="GET"){
+      const own=await db.prepare("SELECT user_id,friend_tag,display_name,xp_public_to_friends,verified_xp,xp_updated_at FROM community_profiles WHERE user_id=?").bind(user.id).first();
+      if(!own?.xp_public_to_friends) return json({ok:true,enabled:false,leaderboard:[],message:"Aktifkan berbagi XP ke teman untuk melihat papan progres privat."});
+      const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,p.verified_xp,p.xp_updated_at FROM community_profiles p WHERE p.xp_public_to_friends=1 AND (p.user_id=? OR p.user_id IN (SELECT CASE WHEN r.requester_id=? THEN r.recipient_id ELSE r.requester_id END FROM friend_requests r WHERE r.status='accepted' AND (r.requester_id=? OR r.recipient_id=?))) ORDER BY p.verified_xp DESC,p.display_name LIMIT 50").bind(user.id,user.id,user.id,user.id).all();
+      return json({ok:true,enabled:true,leaderboard:rows.results||[]});
     }
     if(path==="me"&&method==="GET") return json({ok:true,profile:await profile(db,user)});
     if(path==="search"&&method==="GET"){
