@@ -33,6 +33,7 @@ The SQL migration history is tracked in `supabase/migrations/`:
 - Client IDs for idempotent per-user sync
 - Per-user unique sync constraints
 - AI request quota log
+- Atomic per-account AI quota reservation using a Postgres advisory lock
 
 These files document the changes already applied to the dedicated Supabase project. Do not re-run them against the already-provisioned production database without checking the migration state first.
 
