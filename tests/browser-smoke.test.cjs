@@ -567,8 +567,7 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
     wavHeader.write('data',36); wavHeader.writeUInt32LE(pcm.length,40);
     const wav=Buffer.concat([wavHeader,pcm]);
 
-    await frame.locator('[data-view="dashboard"]').first().click();
-    await frame.locator('#enhanceMusicOpen').click();
+    await frame.locator('#musicToggle').click();
     await frame.locator('#musicStudioOverlay').waitFor({state:'visible'});
     await frame.locator('#localMusicFile').setInputFiles({name:'test-tone.wav',mimeType:'audio/wav',buffer:wav});
     await frame.locator('#musicLibraryList').getByText('test-tone.wav').waitFor({state:'visible',timeout:20000});
