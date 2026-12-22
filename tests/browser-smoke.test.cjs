@@ -353,10 +353,14 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
     const firstFrame = frame();
     assert.ok(firstFrame, 'legacy learning frame should be loaded');
 
+    // Mutate the shared same-origin workspace from the top-level page context.
+    // The legacy iframe may reload when connectivity/revision state changes;
+    // evaluating inside it can race navigation and destroy the execution context.
     const writeNote = async (key, value) => {
-      await frame().evaluate(({ key, value }) => {
+      await page.evaluate(({ key, value }) => {
         const storageKey = 'nexus_tav_ultra_detail_v2';
         const state = JSON.parse(localStorage.getItem(storageKey));
+        if (!state) throw new Error('Learning workspace missing before test note write');
         state.notes = state.notes || {};
         state.notes[key] = value;
         localStorage.setItem(storageKey, JSON.stringify(state));
