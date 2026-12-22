@@ -13,6 +13,21 @@ Set:
 
 The app passes the current origin as `emailRedirectTo` during sign-up. The redirect allowlist must include the staging origin before email confirmation links can reliably return to Nexus TAV.
 
+## Required outbound email configuration
+
+The Auth API currently reports email/password sign-up enabled and email auto-confirm disabled. That means a new user must receive and open a confirmation email.
+
+Supabase's built-in SMTP service is restricted to pre-authorized addresses that belong to the project's organization team. It is for development/testing, not public student registration. For students outside the team, configure a custom SMTP provider first.
+
+In **Authentication → SMTP Settings**:
+1. Enable custom SMTP.
+2. Enter the provider's SMTP host, port, username, password and verified sender address.
+3. Set a recognizable sender name such as `Nexus TAV`.
+4. Save the settings and send a test confirmation to an address outside the Supabase organization team.
+5. Keep email confirmation enabled; do not bypass verification just to avoid SMTP setup.
+
+The SMTP password must stay only in Supabase's protected settings. Do not put it in GitHub, `public/config.js`, browser JavaScript, or this repository. The connected Supabase tools available in this session do not expose SMTP/Auth settings mutation, so these values need to be configured in the dashboard.
+
 When a production domain is selected, add that exact HTTPS origin and its required redirect paths too. Do not remove staging until the production login flow has been tested.
 
 ## Test procedure

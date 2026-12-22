@@ -19,9 +19,10 @@
 
 ## Remaining release gates
 1. Configure Supabase Auth Site URL and Redirect URL allowlist for staging and later production.
-2. Validate genuine signup/confirmation/login with a user-controlled test account.
-3. Verify multi-device sync, conflict handling, offline retry, cloud export/restore and V2 import round-trip.
-4. Move staging from pinned GitHub Raw proxy to Workers Static Assets.
-5. Add server-issued quiz attempts before claiming tamper-resistant XP; consider an achievement ledger.
-6. Migrate IndexedDB music and profile photo using explicit backup/restore.
-7. Final browser E2E, Supabase security review, restore and rollback verification.
+2. Configure a custom SMTP provider; default Supabase SMTP only sends to pre-authorized organization-team addresses.
+3. Validate genuine signup/confirmation/login with a user-controlled test account.
+4. Verify multi-device sync, conflict handling, offline retry, cloud export/restore and V2 import round-trip.
+5. Move staging from pinned GitHub Raw proxy to Workers Static Assets.
+6. Add server-issued quiz attempts before claiming tamper-resistant XP; consider an achievement ledger.
+7. Migrate IndexedDB music and profile photo using explicit backup/restore.
+8. Final browser E2E, Supabase security review, restore and rollback verification.

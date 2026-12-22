@@ -35,4 +35,4 @@ See:
 - [V2 to V3 Migration](docs/MIGRATION-V2-TO-V3.md)
 - [Release Checklist](docs/RELEASE-CHECKLIST.md)
 
-The staging backend is not considered fully accepted until a real email signup/login, reload persistence, second-device sync, offline retry, backup/restore and security tests pass. XP is not tamper-proof, music/photo data is not yet migrated, and V2.1 remains the rollback source.
+Email sign-up is enabled but requires confirmation. Public registration needs a custom SMTP provider because Supabase's default SMTP only sends to organization-team addresses. The staging backend is not considered fully accepted until redirect URLs, SMTP, real signup/login, reload persistence, second-device sync, offline retry, backup/restore and security tests pass. XP is not tamper-proof, music/photo data is not yet migrated, and V2.1 remains the rollback source.
