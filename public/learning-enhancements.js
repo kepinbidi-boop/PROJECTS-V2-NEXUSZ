@@ -399,6 +399,52 @@
       return this.getAllSubjects().find(s => s.id === id);
     };
 
+    const baseAchievements = app.getAchievements.bind(app);
+    app.getVerifiedQuizStreak = function () {
+      const dayKey = value => {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit"
+        }).formatToParts(date);
+        const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+        return values.year + "-" + values.month + "-" + values.day;
+      };
+      const days = new Set((this.state.studyLog || [])
+        .filter(item => item?.action === "quiz_finished" && /diverifikasi server/i.test(String(item.detail || "")))
+        .map(item => dayKey(item.date))
+        .filter(Boolean));
+      const today = dayKey(Date.now());
+      const yesterdayDate = new Date(Date.now());
+      yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+      const yesterday = dayKey(yesterdayDate);
+      let cursor = days.has(today) ? today : days.has(yesterday) ? yesterday : "";
+      let streak = 0;
+      while (cursor && days.has(cursor)) {
+        streak++;
+        const date = new Date(cursor + "T00:00:00Z");
+        date.setUTCDate(date.getUTCDate() - 1);
+        cursor = date.toISOString().slice(0, 10);
+      }
+      return streak;
+    };
+    app.getAchievements = function () {
+      const streak = this.getVerifiedQuizStreak();
+      const achievements = baseAchievements().filter(item => item.title !== "Streak Belajar");
+      if (streak >= 3) {
+        achievements.unshift({
+          icon: "fa-fire",
+          title: "Streak Kuis Terverifikasi",
+          desc: "Menyelesaikan kuis terverifikasi selama " + streak + " hari berturut-turut.",
+          tone: "rose",
+          earned: true,
+          rank: 1,
+          rarity: "epic"
+        });
+      }
+      return achievements.slice(0, 10).map((item, index) => ({ ...item, rank: index + 1 }));
+    };
+
     app.renderDashboard = function () {
       const user = this.state.user || {};
       const subjects = this.getAllSubjects();
@@ -407,6 +453,7 @@
       const target = Math.max(5, Number(this.state.stats.goalMinutes || 30));
       const targetPercent = Math.min(100, Math.round(today / (target * 60) * 100));
       const achievements = this.getAchievements();
+      const verifiedStreak = this.getVerifiedQuizStreak();
       const best = this.getBestSubject();
       const weak = this.getWeakSubjects().slice(0, 4);
       const recent = subjects.filter(s => this.state.progress[s.id] && this.state.progress[s.id].lastOpen)
@@ -427,6 +474,7 @@
           '<div class="nexa-metric"><span><i class="fa-solid fa-circle-question mr-1"></i> Quiz selesai</span><strong>' + Number(this.state.stats.quizAttempts || 0) + '</strong></div>' +
           '<div class="nexa-metric"><span><i class="fa-solid fa-medal mr-1"></i> Pencapaian</span><strong>' + achievements.length + '</strong></div>' +
           '<div class="nexa-metric"><span><i class="fa-solid fa-book-open mr-1"></i> Mata pelajaran</span><strong>' + subjects.length + '</strong></div>' +
+          '<div class="nexa-metric"><span><i class="fa-solid fa-fire mr-1"></i> Streak kuis tervalidasi</span><strong>' + verifiedStreak + ' hari</strong><span>Zona waktu Asia/Jakarta</span></div>' +
         '</section>' +
         '<section class="nexa-grid-two">' +
           '<div class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Rekomendasi</div><h3 class="mt-1">Lanjutkan belajar</h3></div><button class="nexa-action" data-enhance-view="semester2">Materi terbaru</button></div>' +
@@ -460,6 +508,7 @@
         progress:Number(this.courseProgress(s) || 0)
       })).sort((a,b) => Math.max(b.score,b.progress)-Math.max(a.score,a.progress));
       const achievements = this.getAchievements();
+      const verifiedStreak = this.getVerifiedQuizStreak();
       const notes = Object.values(this.state.notes || {}).filter(v => String(v || "").trim()).length;
       const name = user.name || "Pelajar";
       const avatar = this.state.profile.photo
@@ -476,6 +525,7 @@
           '<div class="nexa-metric"><span>Quiz selesai</span><strong>' + Number(this.state.stats.quizAttempts || 0) + '</strong></div>' +
           '<div class="nexa-metric"><span>Sesi fokus</span><strong>' + Number(this.state.stats.focusSessions || 0) + '</strong></div>' +
           '<div class="nexa-metric"><span>Catatan</span><strong>' + notes + '</strong></div>' +
+          '<div class="nexa-metric"><span>Streak kuis terverifikasi</span><strong>' + verifiedStreak + ' hari</strong></div>' +
         '</section>' +
         '<section class="nexa-grid-two">' +
           '<div class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Kebiasaan belajar</div><h3 class="mt-1">Target hari ini</h3></div><span class="text-sky-300 font-bold text-sm">' + pct + '%</span></div><div class="nexa-progress"><i style="width:' + pct + '%"></i></div><p class="nexa-muted mt-3">' + Math.floor(today/60) + ' dari ' + target + ' menit.</p><div class="nexa-action-row"><button class="nexa-action" id="editDailyGoal">Ubah target</button><button class="nexa-action" id="startFocusFromDashboard">Mulai fokus</button></div></div>' +
