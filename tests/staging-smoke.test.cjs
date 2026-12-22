@@ -53,7 +53,7 @@ test('live staging serves the gateway, learning app, trust pages and required as
   assert.match(bodies.get('/privacy.html'), /Kebijakan Privasi|Privasi/);
   assert.match(bodies.get('/terms.html'), /Ketentuan|Pengguna/);
   assert.match(bodies.get('/community.html'), /Ruang belajar teman/);
-  assert.match(bodies.get('/community.js'), /api\\(\"me\"/);
+  assert.ok(bodies.get("/community.js").includes('api("me")'));
 
   const missing = await read('/__e2e_route_that_does_not_exist__.html');
   assert.equal(missing.response.status, 404, 'unknown routes must not fall through to the homepage');
