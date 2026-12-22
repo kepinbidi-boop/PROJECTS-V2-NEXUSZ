@@ -41,10 +41,12 @@
 - CI run #281 passed all steps after version 38 restored the source-controlled `_headers` module.
 - CI run #288 for commit `548069d4d46cab8dd2fe72a65e0e64aacd5a1ea4` passed all steps on Worker version 39.
 - CI run #293 for commit `bee76e97dff9aae324faec3d1bf2c3f4b12f2165` passed all steps on Worker version 40: local browser E2E (4/4), live staging endpoints, workspace recovery, discovery/curriculum navigation, verified quiz, and brand/privacy/game/media checks.
+- CI run #338 on Worker v48 passed every pipeline stage after the account recovery, dashboard UI, static MIME and response-header fixes.
 - CI run #331 confirmed local browser E2E passes, including the fresh-account/old-device-data scenario, but the pre-v46 live staging check failed because the static response did not include `X-Content-Type-Options`.
 - Worker v46 changed routing and applies the security headers in the Worker response wrapper. CI run #334 then showed the root route still lacked a browser-readable content type.
 - Worker v47 added an explicit HTML MIME fallback for `/`, but CI #336 showed the same missing MIME type on `/legacy/index.html`.
-- Worker v48 now infers MIME types by extension across static assets. A post-v48 live staging CI run is required before the complete staging contract is considered accepted; no claim of full CI pass is made yet.
+- Worker v48 now infers MIME types by extension across static assets.
+- CI run #338 on commit `44ce2d11600e7eb11d2ca6c661da212f26a7b0f9` passed all steps against Worker v48: local browser E2E (including fresh signup and old-device archive), live staging routes and security headers, online adapter/recovery, embedded learning app, discovery/curriculum navigation, verified quiz, and brand/privacy/game/media checks.
 - Community contract checks cover auth gating, atomic rate limits, search/heartbeat throttles, presence expiry, report-aware deletion and same-origin preflight configuration.
 - D1 synthetic lifecycle checks confirmed unreported chat deletion cascades to members/messages, reported evidence survives member-access revocation, and all synthetic test rows were removed afterward. This is a database-behavior test, not a real two-account social acceptance test.
 - Real signup/login, two-account Realtime sync, offline retry, backup restore and Android WebView playback still require controlled acceptance tests.
