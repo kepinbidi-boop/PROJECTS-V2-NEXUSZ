@@ -15,24 +15,33 @@
 - Expanded Semester 2 materials, TAV Fase E enrichment and component encyclopedia.
 - Community code includes opt-in exact friend lookup, requests, friend-only presence, text chat, atomic per-user rate limits for heartbeat (10/min), friend-tag search (30/min), block (10/min) and report (5/min), same-origin CORS preflight, 24-hour presence metadata cleanup, and report-aware chat closure: unreported conversations are deleted while reported evidence is retained with member access revoked; it remains beta and is not approved for public access to minors.
 
-## Staging state — 2026-12-22 10:08 UTC
+## Staging state — 2026-12-22 12:08 UTC
 - URL: https://nexus-tav-v3.nexus-tav-online.workers.dev/
 - Community: https://nexus-tav-v3.nexus-tav-online.workers.dev/community.html
 - Worker: `nexus-tav-v3`
-- Active Worker version: `40` (`bf61d96c-93a4-4e31-b93b-aa072e888661`).
-- Latest deployment: `8ab180b6-a5a6-469f-a6a3-ac1300d176a2`, serving 100% traffic.
-- All 17 named public website routes are included in the native Cloudflare Static Assets manifest: the gateway, legacy learning app, learning modules, search/discovery, legal/trust pages and community beta.
-- `ASSETS` and D1 `COMMUNITY_DB` bindings are both present.
-- Worker-first routing covers `/` and `/api/community/*`; the root handler maps to `/index.html`.
-- Root HTML handling is `none`, avoiding the `/` → `/index.html` → `/` redirect loop while the Worker explicitly maps `/` to `/index.html`.
-- Security headers are sourced from `cloudflare/_headers` and included as a named `_headers` module in Worker versions; active version 38 reports CSP, nosniff, referrer policy, frame protection and noindex.
-- The active Worker uses the native `ASSETS` binding for static files; it no longer needs the old GitHub Raw fallback.
+- Active Worker version: `46` (`46781603-28e3-4eb8-ae7c-df03a355f74e`).
+- Latest deployment: `4c43d3ba-e74f-451c-a44f-8c8655cb889c`, serving 100% traffic.
+- The version retains the native static asset bundle, `ASSETS` and D1 `COMMUNITY_DB` bindings.
+- Worker-first routing now covers `/*`. The Worker serves the matching asset through `ASSETS.fetch` and applies CSP, nosniff, referrer policy, frame protection and noindex to generated responses. This is a deliberate beta trade-off to make response headers verifiable across all routes.
+- Root HTML handling remains `none`; the Worker explicitly maps `/` to `/index.html`, avoiding the prior redirect loop.
+- Static header rules now live at `public/_headers` in the same directory as the deployed public assets; `cloudflare/_headers` remains the source copy.
+- The active Worker uses the native `ASSETS` binding; the old GitHub Raw fallback remains removed.
+
+## Beta UI and account recovery — 2026-12-22
+- Account choice screen now has a working return-to-login action and retains the separate create-another-account action when an account is signed in.
+- A new account may start fresh only if that account has no cloud workspace. Previous device data is archived before the active local workspace is cleared.
+- Fresh-start replaces the learning iframe and waits for the new learning document to load; it refuses to mark the workspace ready if the frame remains empty.
+- Gateway vertical whitespace and mobile dimensions were tightened; the gateway and legacy learning app use Manrope + Space Grotesk.
+- Dashboard layout was tightened and made responsive; shortcuts include profile/progress, community, Music Studio and the existing developer appreciation view. Subtle entrance/hover animations respect `prefers-reduced-motion`.
+- Browser fixtures for fresh-start seed only the top-level gateway, avoiding re-seeding old device data into the learning iframe during the test.
 
 ## CI and acceptance status
 - CI run #280 passed all steps after the root redirect-loop fix on version 35, including live staging, recovery, discovery, quiz and brand/privacy checks.
 - CI run #281 passed all steps after version 38 restored the source-controlled `_headers` module.
 - CI run #288 for commit `548069d4d46cab8dd2fe72a65e0e64aacd5a1ea4` passed all steps on Worker version 39.
 - CI run #293 for commit `bee76e97dff9aae324faec3d1bf2c3f4b12f2165` passed all steps on Worker version 40: local browser E2E (4/4), live staging endpoints, workspace recovery, discovery/curriculum navigation, verified quiz, and brand/privacy/game/media checks.
+- CI run #331 confirmed local browser E2E passes, including the fresh-account/old-device-data scenario, but the pre-v46 live staging check failed because the static response did not include `X-Content-Type-Options`.
+- Worker v46 changes routing and applies the security headers in the Worker response wrapper. A post-v46 live staging CI run is required before the header check is considered accepted; no claim of full CI pass is made yet.
 - Community contract checks cover auth gating, atomic rate limits, search/heartbeat throttles, presence expiry, report-aware deletion and same-origin preflight configuration.
 - D1 synthetic lifecycle checks confirmed unreported chat deletion cascades to members/messages, reported evidence survives member-access revocation, and all synthetic test rows were removed afterward. This is a database-behavior test, not a real two-account social acceptance test.
 - Real signup/login, two-account Realtime sync, offline retry, backup restore and Android WebView playback still require controlled acceptance tests.
