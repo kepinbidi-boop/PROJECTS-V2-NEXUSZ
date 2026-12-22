@@ -8196,46 +8196,36 @@ const DEEP_COURSE_BANK = {
                 },
 
                 renderSources() {
-                    const sourcesMap = new Map();
-                    this.getAllSubjects().forEach(s => {
-                        s.sources.forEach(src => {
-                            if (!sourcesMap.has(src.url)) sourcesMap.set(src.url, src.label);
-                        });
-                    });
-                    const sourcesList = Array.from(sourcesMap.entries()).map(([url, label]) => `
-                        <a href="${url}" target="_blank" rel="noopener" class="block p-4 rounded-2xl bg-slate-900/50 border border-slate-800 hover:border-brand-500 transition text-slate-300 mb-3">
-                            <div class="font-bold text-white mb-1"><i class="fa-solid fa-link text-brand-400 mr-2"></i>${this.escapeHtml(label)}</div>
-                            <div class="text-xs text-slate-500 truncate">${this.escapeHtml(url)}</div>
-                        </a>
-                    `).join('');
-                    const visualSources = [
-                        ['Resistor Color Code — Wikimedia Commons','https://commons.wikimedia.org/wiki/File:Resistor_Color_Code.svg'],
-                        ['Electronic component diodes — Wikimedia Commons','https://commons.wikimedia.org/wiki/File:Electronic_component_diodes.jpg'],
-                        ['Electronic capacitors — Wikimedia Commons','https://commons.wikimedia.org/wiki/File:Electronic-Component-Elec-Capacitors.jpg'],
-                        ['Digital oscilloscope — Wikimedia Commons','https://commons.wikimedia.org/wiki/File:Digital_oscilloscope.jpg'],
-                        ['ATMEGA328P — Wikimedia Commons','https://commons.wikimedia.org/wiki/File:ATMEGA328P.jpg'],
-                        ['Traditional Dance Indonesia — Wikimedia Commons','https://commons.wikimedia.org/wiki/File:Traditional_Dance_Indonesia.jpg'],
-                        ["Somebody's Pleasure — Official YouTube Lyric Video",'https://www.youtube.com/watch?v=s7BYsMkRpjM'],
-                        ["Somebody's Pleasure — Spotify",'https://open.spotify.com/track/3e1rs346dsDDwpqTRGlRZR']
-                    ];
-                    const visualList = visualSources.map(([label,url]) => `
-                        <a href="${url}" target="_blank" rel="noopener" class="block p-4 rounded-2xl bg-white/[.025] border border-slate-800 hover:border-brand-500/30 transition">
-                            <div class="font-semibold text-white text-sm"><i class="fa-solid fa-image text-brand-300 mr-2"></i>${this.escapeHtml(label)}</div>
-                            <div class="text-[11px] text-slate-500 mt-1 truncate">${this.escapeHtml(url)}</div>
-                        </a>
-                    `).join('');
+                    const subjectSections = this.getAllSubjects().map(subject => {
+                        const refs = (subject.sources || []).filter(source =>
+                            source && /^https:\/\//i.test(String(source.url || ''))
+                        );
+                        if (!refs.length) return '';
+                        const links = refs.map(source => `
+                            <a href="${this.escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer"
+                                class="block p-4 rounded-2xl bg-slate-900/50 border border-slate-800 hover:border-brand-500 transition text-slate-300">
+                                <div class="font-bold text-white mb-1"><i class="fa-solid fa-book-bookmark text-brand-400 mr-2"></i>${this.escapeHtml(source.label || 'Sumber materi')}</div>
+                                <div class="text-xs text-slate-500 truncate">${this.escapeHtml(source.url)}</div>
+                            </a>
+                        `).join('');
+                        return `
+                            <section class="glass rounded-[24px] p-5">
+                                <h3 class="title-font text-lg font-bold text-white mb-3">${this.escapeHtml(subject.title)}</h3>
+                                <div class="grid md:grid-cols-2 gap-3">${links}</div>
+                            </section>`;
+                    }).join('');
 
                     return `
                         <div class="space-y-6 pb-24">
                             <section class="glass rounded-[28px] p-6 shadow-grid">
                                 <h2 class="title-font text-2xl font-bold text-white mb-2">📚 Sumber & Referensi</h2>
-                                <p class="text-sm text-slate-400 mb-6">Daftar referensi yang digunakan dalam menyusun materi pada aplikasi ini. Semua sumber mengarah ke laman resmi.</p>
-                                <div>${sourcesList}</div>
+                                <p class="text-sm text-slate-400 leading-7">Rujukan dikelompokkan berdasarkan mapel supaya kamu bisa memeriksa sumber yang berkaitan dengan materi. Periksa edisi, fase, dan tanggal dokumen; tautan yang tercantum belum tentu merupakan dokumen paling baru.</p>
+                                <div class="mt-5 space-y-4">${subjectSections || '<p class="text-sm text-slate-500">Belum ada referensi yang terdaftar.</p>'}</div>
                             </section>
                             <section class="glass rounded-[28px] p-6 shadow-grid">
-                                <h3 class="title-font text-xl font-bold text-white mb-2">🖼️ Referensi visual & media</h3>
-                                <p class="text-sm text-slate-400 mb-5">Tautan visual digunakan sebagai referensi pembelajaran. Cek halaman sumber untuk atribusi dan lisensi sebelum memakai gambar di luar website.</p>
-                                <div class="grid md:grid-cols-2 gap-3">${visualList}</div>
+                                <h3 class="title-font text-xl font-bold text-white mb-2">🖼️ Gambar kontekstual</h3>
+                                <p class="text-sm text-slate-400 leading-7">Gambar pada halaman pelajaran dicari berdasarkan mapel, judul, dan ringkasan dari Wikimedia Commons. Aplikasi menyertakan pembuat, lisensi, dan halaman sumber. Hasil yang dipilih memiliki metadata lisensi komersial-kompatibel seperti Public Domain, CC0, CC BY, atau CC BY-SA. Periksa kembali halaman file dan persyaratan lisensi sebelum memakai ulang gambar.</p>
+                                <a class="search-ref-btn mt-4" href="https://commons.wikimedia.org/wiki/Special:MediaSearch" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square"></i> Jelajahi Wikimedia Commons</a>
                             </section>
                         </div>
                     `;
