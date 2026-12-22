@@ -27,6 +27,13 @@
 - XP event UUIDs are idempotent and capped at 25 per user per database day. A browser can still imitate accepted practice event messages, so XP is not anti-cheat or proof of learning.
 - Transaction smoke tests cover migration, XP idempotency, revision conflicts, cross-user isolation and anonymous rejection; test transactions were rolled back.
 
+## Community privacy and evidence lifecycle
+- Presence is a temporary online indicator; stale rows older than 24 hours are removed during heartbeat processing. Friends are displayed online only within the five-minute activity window.
+- Per-user rate-limit checks use a single conditional insert rather than a count-then-insert race. Block and report endpoints have dedicated limits.
+- Blocking or removing a friend closes both users' chat access. Unreported conversations are deleted using D1 foreign-key cascades; conversations containing reports are retained for review but their participant memberships are removed so neither side can continue accessing the chat.
+- D1 synthetic tests checked both lifecycle paths and verified cleanup of test rows. They do not replace two-account tests or a moderator workflow.
+- A moderator queue, responsible review owner, report retention period and account deletion flow are still launch blockers.
+
 ## Import/export and recovery
 - Cloud export creates a versioned JSON backup with a SHA-256 checksum and XP ledger for audit.
 - Cloud restore validates format/version/checksum, downloads local and current cloud recovery snapshots, then applies workspace with optimistic revision.
@@ -34,8 +41,8 @@
 - Music blobs in IndexedDB store `nexus_tav_music_library_v1/tracks` and profile photos remain device-local in this release.
 
 ## Hosting and launch gates
-- Cloudflare Worker version 38 serves 100% staging traffic; all 17 named public routes are present in the native Static Assets manifest.
-- Version 38 combines the no-redirect root fix with community atomic rate limiting, throttling for block/report actions, and cascade deletion of private conversation history on block or friend removal.
+- Cloudflare Worker version 39 serves 100% staging traffic; all 17 named public routes are present in the native Static Assets manifest.
+- Version 39 combines the no-redirect root fix with atomic community rate limiting, throttled block/report actions, 24-hour stale-presence cleanup, deletion of unreported conversations, and retention of reported evidence while both participants' access is revoked.
 - Static headers include CSP, nosniff, referrer policy, frame protection and noindex; these are materialized from the tracked `cloudflare/_headers` module.
 - The Worker runs first for `/` and `/api/community/*`; static asset requests are served directly.
 - Configure Supabase Auth Site URL/Redirect URLs and custom SMTP for `https://nexus-tav-v3.nexus-tav-online.workers.dev/`; see `docs/AUTH-SETUP.md`.
