@@ -834,32 +834,28 @@
       legacyWindow.__NEXUS_STORAGE_RECONCILIATION_INSTALLED = true;
       legacyWindow.addEventListener("storage", event => {
         if (event.key !== KEY) return;
-        // Reconcile writes from other tabs or browsing contexts. Gateway
-        // cloud-state application writes through this frame's Storage object
-        // and performs one explicit navigation, avoiding a duplicate reload.
-        try { legacyWindow.location.reload(); } catch (error) {
-        if (event.data.type === "nexus-tav:xp-award") {
-      console.warn("Ignored browser-originated XP message; cloud XP requires a verified quiz.");
-      return;
+        // Reconcile writes from other tabs or browsing contexts. Gateway cloud-state
+        // writes through this frame's Storage object and performs explicit navigation.
+        try {
+          legacyWindow.location.reload();
+        } catch (error) {
+          console.error("Legacy storage reconciliation failed:", error);
+        }
+      });
+    } catch (error) {
+      console.error("Could not attach legacy storage reconciliation:", error);
     }
+  }
 
-    if (!currentUser) return;
-    if (event.data.type === "nexus-tav:verified-quiz-start") {
-      void handleVerifiedQuizStart(event.data.requestId, event.data.subjectId);
-    } else if (event.data.type === "nexus-tav:verified-quiz-submit") {
-      void handleVerifiedQuizSubmit(
-        event.data.requestId,
-        event.data.attemptId,
-        event.data.answers
-      );
-    } else if (event.data.type === "nexus-tav:verified-quiz-summary") {
-      void handleVerifiedQuizSummary(event.data.requestId);
-    }
-  });
+  frame.addEventListener("load", attachLegacyStorageReconciliation);
 
-     console.error("Cloud export failed:", error);
+  $("exportCloudBtn").addEventListener("click", async () => {
+    try {
+      await exportCloudBackup();
+    } catch (error) {
+      console.error("Cloud export failed:", error);
       setWarning("Ekspor cloud gagal: " + (error.message || "kesalahan tidak diketahui"));
-    });
+    }
   });
   $("importCloudBtn").addEventListener("click", () => $("cloudBackupInput").click());
   $("cloudBackupInput").addEventListener("change", async event => {
