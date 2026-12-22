@@ -18,8 +18,13 @@
 ## Community safety controls
 - [x] Per-user rate limit enforced with one atomic conditional insert
 - [x] Block and message-report actions throttled
-- [x] Friend removal/block closes the private conversation and cascades message/report deletion
+- [x] Friend removal/block revokes both parties' conversation access
+- [x] Unreported chat deletion cascades to members and messages
+- [x] Reported chat evidence is retained while participant access is revoked
+- [x] Presence metadata older than 24 hours is cleaned during heartbeat
+- [x] D1 synthetic deletion/evidence-retention test completed with no remaining test rows
 - [ ] Verify full community lifecycle with two controlled non-minor test accounts before any wider beta
+- [ ] Build a moderator queue, assign review ownership and set report retention/deletion policy
 
 ## XP and sync integrity
 - [x] Exact V2 XP activity pairs mapped to server-approved events
@@ -52,7 +57,7 @@
 - [ ] Android WebView local audio and YouTube playback verified
 
 ## Release
-- [ ] Current CI run #281 and live staging endpoint smoke pass on Worker version 38
+- [x] CI run #288 and live staging endpoint smoke passed on Worker version 39
 - [ ] Staging acceptance completed
 - [ ] Backup restore and rollback tested
 - [ ] Course content and quiz keys reviewed against current curriculum sources
