@@ -206,7 +206,8 @@ async function handle(request,env){
   if(url.pathname.startsWith("/api/community/")) return social(request,env,url);
   if(request.method!=="GET"&&request.method!=="HEAD") return new Response("Method Not Allowed",{status:405,headers:{Allow:"GET, HEAD"}});
   if(!env.ASSETS||typeof env.ASSETS.fetch!=="function") return new Response("Static asset binding unavailable",{status:503,headers:{"Cache-Control":"no-store"}});
-  const assetResponse=await env.ASSETS.fetch(request);
+  const assetRequest=url.pathname==="/" ? new Request(new URL("/index.html",request.url),request) : request;
+  const assetResponse=await env.ASSETS.fetch(assetRequest);
   if(assetResponse.status!==404||!FALLBACK_ASSETS[url.pathname]) return assetResponse;
   let upstream;
   try{upstream=await fetch(SOURCE+FALLBACK_ASSETS[url.pathname],{cf:{cacheEverything:true,cacheTtl:60}});}
