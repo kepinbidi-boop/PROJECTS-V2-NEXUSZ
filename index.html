@@ -4835,16 +4835,32 @@ const DEEP_COURSE_BANK = {
                 init() {
                     this.loadFailed = false;
                     if (this.load() === false) {
-                        // Do not normalize, roll over stats, save, attach handlers, or open the app after a failed read.
-                        const recoveryNotice = document.getElementById('loginError');
-                        if (recoveryNotice) {
-                            recoveryNotice.textContent = 'Data tersimpan tidak terbaca. Nexus dihentikan demi mencegah data tertimpa. Jangan reset atau login ulang sebelum pemulihan.';
-                            recoveryNotice.classList.remove('hidden');
-                        }
-                        const loginPanel = document.getElementById('loginScreen');
-                        if (loginPanel) loginPanel.classList.remove('hidden');
-                        const appPanel = document.getElementById('app');
+                        // Fail closed, but expose standalone recovery controls on the real login screen.
+                        const loginPanel = document.getElementById('loginView');
+                        const appPanel = document.getElementById('appView');
                         if (appPanel) appPanel.classList.add('hidden');
+                        if (loginPanel) {
+                            loginPanel.classList.remove('hidden');
+                            const loginForm = loginPanel.querySelector('#loginForm');
+                            if (loginForm) loginForm.classList.add('hidden');
+                            const recoveryPanel = document.createElement('section');
+                            recoveryPanel.id = 'storageRecoveryPanel';
+                            recoveryPanel.className = 'mt-6 rounded-2xl border border-amber-500/30 bg-amber-950/20 p-5';
+                            recoveryPanel.innerHTML = `
+                                <h2 class="text-lg font-bold text-amber-200">Pemulihan data diperlukan</h2>
+                                <p class="mt-2 text-sm leading-6 text-slate-300">Data belajar yang tersimpan tidak dapat dibaca. Login dan penyimpanan dinonaktifkan agar data lama tidak tertimpa. Unduh data mentah terlebih dahulu sebelum mencoba memulihkan cadangan.</p>
+                                <button id="startupRawRecoveryExport" type="button" class="mt-4 w-full rounded-xl border border-slate-500/40 bg-slate-800/70 px-4 py-3 text-sm font-semibold text-white">Unduh data mentah</button>
+                                <label class="mt-3 block cursor-pointer rounded-xl border border-emerald-500/30 bg-emerald-600/10 px-4 py-3 text-center text-sm font-semibold text-emerald-200">Pulihkan dari cadangan JSON<input id="startupBackupImportInput" type="file" accept="application/json,.json" class="hidden"></label>
+                            `;
+                            const loginCard = loginPanel.querySelector('.glass') || loginPanel;
+                            loginCard.appendChild(recoveryPanel);
+                            document.getElementById('startupRawRecoveryExport')?.addEventListener('click', () => this.exportRawRecovery());
+                            document.getElementById('startupBackupImportInput')?.addEventListener('change', event => {
+                                const file = event.target.files?.[0];
+                                this.importLearningData(file);
+                                event.target.value = '';
+                            });
+                        }
                         return false;
                     }
                     if (!this.state.practiceAnswers) this.state.practiceAnswers = {};
@@ -5037,12 +5053,12 @@ const DEEP_COURSE_BANK = {
                     }
                 },
                 exportRawRecovery() {
-                    try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return this.toast('Tidak ada data mentah untuk diekspor.','warn');const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`nexus-tav-recovery-raw-${LOCAL_DATE()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.toast('Salinan data mentah berhasil diekspor.','success');}
-                    catch(e){console.error(e);this.toast('Ekspor pemulihan gagal.','danger');}
+                    try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw){this.toast('Tidak ada data mentah untuk diekspor.','warn');return false;}const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`nexus-tav-recovery-raw-${LOCAL_DATE()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.toast('Salinan data mentah berhasil diekspor.','success');return true;}
+                    catch(e){console.error(e);this.toast('Ekspor pemulihan gagal.','danger');return false;}
                 },
                 async importLearningData(file) {
                     if(!file)return;
-                    try{const parsed=JSON.parse(await file.text());if(parsed?.app!=='Nexus TAV'||parsed.backupVersion!==BACKUP_VERSION||!parsed.state||typeof parsed.state!=='object'||Array.isArray(parsed.state))throw new Error('Format/aplikasi/versi cadangan tidak didukung.');const backupState=parsed.state;const requiredObjects=['stats','profile','progress','notes','practiceAnswers','practiceReviews','favorites','studyLog','summaries','lessonDone','summaryDraft'];for(const key of requiredObjects){if(!backupState[key]||typeof backupState[key]!=='object'||(Array.isArray(backupState[key])!==['favorites','studyLog','summaries'].includes(key)))throw new Error(`Struktur cadangan tidak lengkap/invalid: ${key}.`);}const requiredStats=['totalStudySeconds','todayStudySeconds','focusSessions','goalMinutes','bestScore','quizAttempts','streak','totalLogins','xp'];for(const key of requiredStats){if(!Number.isFinite(backupState.stats[key])||backupState.stats[key]<0)throw new Error(`Statistik cadangan tidak valid: ${key}.`);}if(!Number.isFinite(backupState.stats.xp)||backupState.stats.xp<0)throw new Error('XP cadangan tidak valid.');if(!('user' in backupState)||!('gameState' in backupState)||!('summaryDraft' in backupState))throw new Error('Backup tidak memiliki field inti.');const candidate=JSON.parse(JSON.stringify(backupState));const serialized=JSON.stringify(candidate);JSON.parse(serialized);if(!confirm('Pulihkan seluruh data dari cadangan ini? Data saat ini akan diganti. Cadangan kondisi saat ini akan diunduh terlebih dahulu.'))return;if(this.exportLearningData()!==true)throw new Error('Cadangan data saat ini gagal dibuat; pemulihan dibatalkan demi keamanan.');localStorage.setItem(STORAGE_KEY,serialized);this.state=candidate;this.toast('Data berhasil dipulihkan. Halaman akan dimuat ulang.','success');setTimeout(()=>location.reload(),700);}
+                    try{const parsed=JSON.parse(await file.text());if(parsed?.app!=='Nexus TAV'||parsed.backupVersion!==BACKUP_VERSION||!parsed.state||typeof parsed.state!=='object'||Array.isArray(parsed.state))throw new Error('Format/aplikasi/versi cadangan tidak didukung.');const backupState=parsed.state;const requiredObjects=['stats','profile','progress','notes','practiceAnswers','practiceReviews','favorites','studyLog','summaries','lessonDone','summaryDraft'];for(const key of requiredObjects){if(!backupState[key]||typeof backupState[key]!=='object'||(Array.isArray(backupState[key])!==['favorites','studyLog','summaries'].includes(key)))throw new Error(`Struktur cadangan tidak lengkap/invalid: ${key}.`);}const requiredStats=['totalStudySeconds','todayStudySeconds','focusSessions','goalMinutes','bestScore','quizAttempts','streak','totalLogins','xp'];for(const key of requiredStats){if(!Number.isFinite(backupState.stats[key])||backupState.stats[key]<0)throw new Error(`Statistik cadangan tidak valid: ${key}.`);}if(!Number.isFinite(backupState.stats.xp)||backupState.stats.xp<0)throw new Error('XP cadangan tidak valid.');if(!('user' in backupState)||!('gameState' in backupState)||!('summaryDraft' in backupState))throw new Error('Backup tidak memiliki field inti.');const candidate=JSON.parse(JSON.stringify(backupState));const serialized=JSON.stringify(candidate);JSON.parse(serialized);if(!confirm('Pulihkan seluruh data dari cadangan ini? Data saat ini akan diganti. Cadangan kondisi saat ini akan diunduh terlebih dahulu.'))return;if(this.loadFailed){if(this.exportRawRecovery()!==true)throw new Error('Ekspor data mentah gagal; pemulihan dibatalkan demi keamanan.');}else if(this.exportLearningData()!==true)throw new Error('Cadangan data saat ini gagal dibuat; pemulihan dibatalkan demi keamanan.');localStorage.setItem(STORAGE_KEY,serialized);this.state=candidate;this.toast('Data berhasil dipulihkan. Halaman akan dimuat ulang.','success');setTimeout(()=>location.reload(),700);}
                     catch(e){console.error('Pemulihan cadangan gagal:',e);this.toast(`Cadangan ditolak: ${e.message||'file tidak valid'}`,'danger');}
                 },
 
