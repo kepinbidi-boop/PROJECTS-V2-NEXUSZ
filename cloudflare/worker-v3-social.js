@@ -156,7 +156,7 @@ async function social(request,env,url){
       // Unreported chat is erased. If a message was reported, preserve the
       // evidence for moderation but immediately revoke both members' access.
       const retainedForReview=conversation ? await closeConversation(db,conversation.id) : false;
-      return json({ok:true,message:"Pertemanan dihapus. Akses chat dihentikan."});
+      return json({ok:true,retainedForReview,message:retainedForReview?"Pertemanan dihapus. Akses chat dihentikan; percakapan yang dilaporkan disimpan untuk peninjauan.":"Pertemanan dihapus. Riwayat chat tanpa laporan ikut dihapus."});
     }
     if(path==="friends"&&method==="GET"){
       const onlineCutoff=Math.floor(Date.now()/1000)-300;
