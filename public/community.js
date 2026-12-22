@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id),status=$("status"),root=$("community");
-let client,user,token,currentFriend=null,lastMessageId=null,pollTimer=null;
+let client,user,token,currentFriend=null,lastMessageId=null,lastMessageTime=null,pollTimer=null;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function say(t,error=false){status.textContent=t;status.className="status"+(error?" error":"");}
 async function api(path,method="GET",body){
@@ -30,9 +30,9 @@ async function openChat(f){
 }
 async function loadMessages(reset){
  if(!currentFriend)return;
- const d=await api("messages?conversation="+encodeURIComponent(currentFriend.conversation_id)+"&after="+encodeURIComponent(reset?"":lastMessageId||""));
- if(reset)$("messages").replaceChildren();
- for(const m of d.messages){const e=document.createElement("div");e.className="message"+(m.sender_id===user.id?" mine":"");e.textContent=m.body;const s=document.createElement("small");s.textContent=new Date(m.created_at).toLocaleString("id-ID");e.append(s);$("messages").append(e);lastMessageId=m.created_at;}
+ const d=await api("messages?conversation="+encodeURIComponent(currentFriend.conversation_id)+"&after="+encodeURIComponent(reset?"":lastMessageTime||""));
+ if(reset){$("messages").replaceChildren();lastMessageId=null;lastMessageTime=null;}
+ for(const m of d.messages){const e=document.createElement("div");e.className="message"+(m.sender_id===user.id?" mine":"");e.textContent=m.body;const s=document.createElement("small");s.textContent=new Date(m.created_at).toLocaleString("id-ID");e.append(s);$("messages").append(e);lastMessageId=m.id;lastMessageTime=m.created_at;}
  $("messages").scrollTop=$("messages").scrollHeight;
 }
 $("searchBtn").onclick=async()=>{try{const d=await api("search?tag="+encodeURIComponent($("searchTag").value.trim().toUpperCase()));$("searchResult").replaceChildren();if(!d.profile){$("searchResult").textContent="Tag tidak ditemukan atau pemilik tidak mengaktifkan penemuan.";return;}const e=person(d.profile.display_name,d.profile.friend_tag,d.profile.user_id,"Tambah teman",async()=>{try{await api("request","POST",{tag:d.profile.friend_tag});say("Permintaan teman dikirim.");await loadRequests();}catch(x){say(x.message,true);}});$("searchResult").append(e);}catch(e){say(e.message,true);}};
