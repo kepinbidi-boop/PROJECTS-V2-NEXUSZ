@@ -21,6 +21,7 @@ jobs:
         run: |
           node --check public/online-core.js
           node --check public/online.js
+          node --check public/online-discovery.js
           node --check cloudflare/worker.js
           node --check cloudflare/worker-v3-social.js
           node --check public/community.js
@@ -62,6 +63,8 @@ jobs:
           scripts.forEach((source, index) => new vm.Script(source, { filename: 'legacy-inline-' + index + '.js' }));
           console.log('Validated ' + scripts.length + ' embedded scripts');
           NODE
+      - name: Run online discovery and curriculum navigation contract checks
+        run: node --test tests/online-discovery.test.cjs
       - name: Run verified quiz client contract checks
         run: node --test tests/verified-quiz-client.test.cjs
       - name: Run brand, privacy, visual, game and media readiness checks
