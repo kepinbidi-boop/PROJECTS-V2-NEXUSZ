@@ -2,45 +2,42 @@
 
 ## Free-first approach
 - No paid Supabase database branch created.
-- Community data persists in Cloudflare D1 `pembelajaran-ai-social-free`.
-- No paid AI API, chat service, media storage or custom domain added.
-- Staging remains isolated from main/production learning content. Existing Supabase Auth and verified quiz backend are reused without new tables.
+- Community data uses Cloudflare D1 `pembelajaran-ai-social-free`.
+- No paid AI API, media storage or custom domain added.
+- Staging remains separate from `main`; existing Supabase Auth and verified quiz backend are reused.
 
 ## Implemented in `nexus-tav-v3-online`
-- Email/password gateway, password recovery UI, local/cloud workspace choice, cloud export/restore, and the legacy V2 learning iframe.
-- Revision-checked workspace save and conflict pause; Supabase Realtime listener for cross-device workspace updates.
+- Email/password gateway, password recovery UI, local/cloud source choice, cloud export/restore and the V2 legacy learning iframe.
+- Revision-checked cloud workspace save and conflict pause; Supabase Realtime listener for cross-device workspace updates.
 - Owner-scoped RLS for workspace and XP reads; workspace table added to the Supabase Realtime publication.
-- Friend tags, opt-in exact lookup, friend requests/accept/decline/cancel/remove, friend-only approximate presence, text-only direct chat, rate limits, block and report. Community remains beta and must not be opened publicly before child-safety and moderation gates are completed.
-- Opt-in friends-only XP board; XP sourced from the authenticated Supabase RPC.
-- Search enhancement for local curriculum content and on-demand Wikimedia image discovery; YouTube search shortcut uses official YouTube results/player rather than downloading audio.
-- Expanded semester materials, TAV Fase E enrichment and component encyclopedia.
-- Profile progress, achievements, study metrics and backup/export.
-- Music URL handler supports HTTPS direct audio and official YouTube embed; local audio remains in IndexedDB.
-- Privacy, terms, about, editorial and release-planning documentation.
+- Search enhancement for local curriculum content, on-demand Wikimedia image discovery and a YouTube search shortcut using the official player path.
+- Music URL playback supports HTTPS direct audio and official YouTube embed; local audio stays in IndexedDB.
+- Expanded Semester 2 materials, TAV Fase E enrichment and component encyclopedia.
+- Community code includes opt-in exact friend lookup, requests, friend-only presence, text chat, rate limits, block and report; it remains beta and is not approved for public access to minors.
 
-## Staging state — 2026-12-22 09:30 UTC
+## Staging state — 2026-12-22 09:47 UTC
 - URL: https://nexus-tav-v3.nexus-tav-online.workers.dev/
 - Community: https://nexus-tav-v3.nexus-tav-online.workers.dev/community.html
 - Worker: `nexus-tav-v3`
-- Latest deployment: `9b0ce415-0696-4d42-8b13-7f353234bb3c`, serving 100% traffic.
-- Native Workers Static Assets bundle is attached (`has_assets: true`).
-- Nine core files are served natively: gateway index, online CSS/config/core/bridge/discovery, legacy learning app, learning enhancements, and favicon.
-- D1 `COMMUNITY_DB` and static asset `ASSETS` bindings are both present.
-- Legal/community HTML/CSS/JS routes still use the pinned GitHub Raw fallback. Finish their asset migration before production.
-- Static asset config has CSP, nosniff, referrer policy, frame protection and noindex headers; `/api/community/*` is Worker-first.
-- Supabase SMTP/redirect configuration and real-account sign-in have not yet been accepted.
+- Active Worker version: `34` (`c777794d-7d4b-493f-817d-753174c94919`).
+- Latest deployment: `cb784eaa-dba5-4c82-bb39-5acf75bfe345`, serving 100% traffic.
+- All 17 named public website routes are included in the native Cloudflare Static Assets manifest: the gateway, legacy learning app, learning modules, search/discovery, legal/trust pages and community beta.
+- `ASSETS` and D1 `COMMUNITY_DB` bindings are both present.
+- Worker-first routing covers `/` and `/api/community/*`; the root handler maps to `/index.html`.
+- Response headers include CSP, nosniff, referrer policy, frame protection and noindex.
+- The active Worker retains defensive legacy fallback code for mapped missing assets; normal known routes should be served by the attached static bundle. Removing that dead fallback from the deployed source is a cleanup item, not a reason to revert staging.
 
 ## CI and acceptance status
-- Previous V3 online CI run `51020195383` completed successfully.
-- Current static-asset deployment CI run `51022633153` was in progress at the last check; do not mark this deployment E2E-accepted until it finishes.
-- Real signup/login, two-device realtime sync, offline retry, backup restore, and Android WebView playback still require controlled acceptance tests.
+- Browser-local E2E tests passed in the previous CI attempt.
+- Latest live staging smoke retries encountered a transient `fetch failed`; the current rerun must complete before marking the deployed version E2E-accepted.
+- Real signup/login, two-account Realtime sync, offline retry, backup restore and Android WebView playback still require controlled acceptance tests.
 
 ## Remaining launch blockers
-1. Complete live staging endpoint and browser E2E checks for the current asset deployment.
-2. Configure custom SMTP and Supabase Site URL/Redirect URLs; then test with two user-controlled accounts.
+1. Complete current live staging smoke test for version 34.
+2. Configure Supabase Site URL/Redirect URLs and custom SMTP, then test with real external email accounts.
 3. Enable leaked-password protection and review SECURITY DEFINER RPC grants/search paths.
-4. Move remaining legal/community pages off GitHub Raw fallback; package the complete site into Static Assets.
-5. Complete child/guardian consent, privacy impact assessment, moderation, reporting, retention and deletion workflows before social features or public registration for minors.
-6. Audit course content and quiz keys with teacher/source review; Semester 2 branch order is enrichment, not official school ATP.
-7. Verify local audio and YouTube playback on Android browser/WebView with user gesture and file permissions.
-8. Keep community discoverability, presence, messaging and XP sharing opt-in; do not introduce public visit-count, IQ/"smartest" ranking, or child profiling.
+4. Independently verify RLS for every exposed table and operation.
+5. Complete child/guardian consent, privacy impact review, moderation, reporting, retention and deletion controls before public community or registration for minors.
+6. Review course content and quiz keys with a teacher against official curriculum sources; Semester 2 sequence is enrichment, not the school's official ATP.
+7. Verify local audio and YouTube playback on Android browser/WebView with real user gestures and file permissions.
+8. Keep community discovery, presence, messaging and XP sharing opt-in; do not add public visit-count or "smartest" rankings or child profiling.
