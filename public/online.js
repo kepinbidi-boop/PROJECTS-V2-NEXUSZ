@@ -687,20 +687,28 @@
         return;
       }
 
+      let localWorkspaceDiffersFromCloud = false;
       if (cloud && local) {
         const localClean = Core.sanitizeForCloud(local);
         const cloudJson = Core.stableStringify(cloud.state);
         const localJson = Core.stableStringify(localClean);
         // XP is a server-owned ledger, excluded from the workspace payload.
         // A stale device XP total must not trigger a workspace conflict prompt.
-        if (cloudJson !== localJson) {
-          showChoice(
-            "Data belajar ditemukan di dua tempat",
-            "Pilih sumber yang akan digunakan. Data cloud adalah versi akun; data perangkat mungkin berisi progres yang belum pernah disinkronkan. Pilihan data perangkat akan mengganti workspace cloud dan membuat cadangan lokal.",
-            { hasCloud: true, hasLocal: true, cloud, local, raw: parsedLocal.raw }
-          );
-          return;
-        }
+        localWorkspaceDiffersFromCloud = cloudJson !== localJson;
+      }
+
+      if (cloud && localWorkspaceDiffersFromCloud) {
+        // Existing-account sign-in should not force users through a confusing
+        // data-source dialog. Cloud is the account's canonical workspace.
+        // Preserve the differing device snapshot in a separate local archive
+        // before applying cloud; never migrate/overwrite cloud implicitly.
+        if (parsedLocal.raw) archiveForeignLocalWorkspace(parsedLocal.raw);
+        applyToLegacy(makeDeviceState(cloud.state, local));
+        revision = Number(cloud.revision);
+        subscribeWorkspaceRealtime(currentUser.id);
+        localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
+        setWarning("Akun berhasil masuk dan progres cloud dimuat. Data perangkat yang berbeda sudah diarsipkan di browser ini sebagai cadangan; data cloud tidak ditimpa. Foto profil tetap lokal.");
+        return;
       }
 
       if (cloud) {
