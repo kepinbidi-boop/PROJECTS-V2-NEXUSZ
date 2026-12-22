@@ -5811,7 +5811,9 @@ const DEEP_COURSE_BANK = {
                     this.save();
                     this.updateQuizUI();
 
-                    if (result.xpLimitReached) {
+                    if (result.xpAlreadyEarnedForSubject) {
+                        this.toast('Quiz berhasil diperiksa (' + percent + '%). XP untuk mapel ini sudah diperoleh hari ini; quiz ulang tetap dihitung untuk latihan.', 'info');
+                    } else if (result.xpLimitReached) {
                         this.toast('Quiz berhasil diperiksa (' + percent + '%), tetapi batas XP harian sudah tercapai.', 'warn');
                     } else {
                         this.toast('Quiz diverifikasi server: ' + percent + '% • +' + Number(result.xpAwarded || 0) + ' XP', 'success');
