@@ -406,6 +406,64 @@
       "@media(max-width:640px){.nexa-hero{grid-template-columns:1fr}.nexa-profile-hero{grid-template-columns:auto 1fr}.nexa-profile-hero .nexa-profile-score{grid-column:1/-1}.nexa-avatar{width:84px;height:84px;border-radius:22px}.nexa-section-grid{grid-template-columns:1fr}.nexa-course-row{grid-template-columns:38px minmax(0,1fr) auto}.nexa-panel{padding:15px}.nexa-metric{padding:12px}}"
     ].join("");
     document.head.appendChild(style);
+    const betaStyle = document.createElement("style");
+    betaStyle.id = "nexa-beta-ui-overrides";
+    betaStyle.textContent = `
+      :root{--nexa-font-body:"Manrope","Inter",system-ui,sans-serif;--nexa-font-display:"Space Grotesk","Manrope",sans-serif}
+      html,body,button,input,textarea,select{font-family:var(--nexa-font-body)!important}
+      h1,h2,h3,h4,.title-font,.nexa-hero h2,.nexa-panel h3{font-family:var(--nexa-font-display)!important;letter-spacing:-.035em}
+      #content.content-inner{padding-top:clamp(12px,1.8vw,22px)!important}
+      .nexa-dashboard{width:100%;max-width:1460px;margin-inline:auto;gap:16px}
+      .nexa-dashboard>section{min-width:0;animation:nexaSectionIn .42s ease both}
+      .nexa-dashboard>section:nth-child(2){animation-delay:.04s}
+      .nexa-dashboard>section:nth-child(3){animation-delay:.08s}
+      .nexa-dashboard>section:nth-child(4){animation-delay:.12s}
+      .nexa-dashboard>section:nth-child(5){animation-delay:.16s}
+      .nexa-hero{grid-template-columns:minmax(0,1.3fr) minmax(250px,.7fr);gap:18px;padding:clamp(20px,3vw,30px);border-radius:26px;min-height:218px}
+      .nexa-hero h2{font-size:clamp(28px,3.6vw,42px);line-height:1.08}
+      .nexa-hero p{font-size:13px;line-height:1.75;max-width:650px}
+      .nexa-action-row{gap:8px;margin-top:16px}
+      .nexa-action{border-radius:12px;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+      .nexa-action:hover{transform:translateY(-2px);border-color:rgba(96,165,250,.36)}
+      .nexa-panel{border-radius:22px;padding:18px}
+      .nexa-panel-head{margin-bottom:12px}
+      .nexa-metrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+      .nexa-metric{border-radius:17px;padding:13px}
+      .nexa-metric strong{font-size:clamp(18px,2.2vw,25px)}
+      .nexa-grid-two{gap:14px}
+      .nexa-section-grid{gap:10px}
+      .nexa-mini-card{transition:transform .2s ease,border-color .2s ease,background .2s ease;cursor:pointer}
+      .nexa-mini-card:hover{transform:translateY(-3px);border-color:rgba(96,165,250,.28);background:rgba(255,255,255,.045)}
+      .nexa-notice{border-radius:15px}
+      #content .nexa-dashboard .nexa-kicker{letter-spacing:.16em}
+      #content .nexa-dashboard .nexa-panel h3{font-size:17px}
+      #content .nexa-dashboard .nexa-course-row{gap:10px}
+      #content .nexa-dashboard [data-enhance-view="developer"]{border-color:rgba(244,114,182,.22)}
+      @keyframes nexaSectionIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+      @media(max-width:1100px){.nexa-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+      @media(max-width:900px){.nexa-hero{grid-template-columns:1fr;min-height:0}.nexa-grid-two{grid-template-columns:1fr}.nexa-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:640px){
+        #content.content-inner{padding:12px 12px 104px!important}
+        .nexa-dashboard{gap:12px}
+        .nexa-hero{padding:20px 17px;border-radius:22px;gap:14px}
+        .nexa-hero h2{font-size:29px}
+        .nexa-hero p{font-size:12px;line-height:1.65}
+        .nexa-action-row{gap:7px}
+        .nexa-action{padding:10px 11px;font-size:11px}
+        .nexa-panel{padding:15px;border-radius:19px}
+        .nexa-metric{padding:11px;border-radius:15px}
+        .nexa-metric span{font-size:10px}
+        .nexa-metric strong{font-size:19px}
+        .nexa-course-row{grid-template-columns:36px minmax(0,1fr) auto;gap:8px}
+        .nexa-course-icon{width:36px;height:36px;border-radius:12px}
+        .nexa-mini-card{padding:12px}
+        .nexa-section-grid{grid-template-columns:1fr}
+        .nexa-profile-hero{grid-template-columns:auto minmax(0,1fr);gap:12px}
+        .nexa-profile-score{grid-column:1/-1}
+      }
+      @media(prefers-reduced-motion:reduce){.nexa-dashboard>section,.nexa-action,.nexa-mini-card{animation:none!important;transition:none!important}}
+    `;
+    document.head.appendChild(betaStyle);
   }
 
   function install(app, ambient) {
@@ -613,7 +671,7 @@
       '</div>';
     };
 
-      const extraShortcuts = '<section class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Akses cepat</div><h3 class="mt-1">Lanjut belajar tanpa tersesat di menu</h3><p class="nexa-muted mt-1">Tiga jalur yang paling sering dipakai tersedia di satu tempat.</p></div></div><div class="nexa-section-grid"><button class="nexa-mini-card text-left" data-enhance-view="profile"><h4><i class="fa-solid fa-user-astronaut text-sky-300 mr-2"></i>Profil & progres</h4><p>Ubah nama/foto, lihat progres, achievement, dan ekspor cadangan data.</p></button><a class="nexa-mini-card text-left" href="/community.html"><h4><i class="fa-solid fa-users text-sky-300 mr-2"></i>Teman belajar</h4><p>Tambah teman dengan tag dan buka chat privat. Fitur komunitas masih beta.</p></a><button class="nexa-mini-card text-left" id="enhanceMusicOpen"><h4><i class="fa-solid fa-headphones text-sky-300 mr-2"></i>Music Studio</h4><p>Pilih file musik lokal, URL audio, atau musik ambient untuk sesi fokus.</p></button></div></section>';
+      const extraShortcuts = '<section class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Akses cepat</div><h3 class="mt-1">Ruang belajar dan komunitas</h3><p class="nexa-muted mt-1">Menu penting dibuat lebih mudah dijangkau dari dashboard.</p></div></div><div class="nexa-section-grid"><button class="nexa-mini-card text-left" data-enhance-view="profile"><h4><i class="fa-solid fa-user-astronaut text-sky-300 mr-2"></i>Profil & progres</h4><p>Ubah profil, lihat pencapaian, ekspor cadangan, dan kelola data belajar.</p></button><a class="nexa-mini-card text-left" href="/community.html"><h4><i class="fa-solid fa-users text-sky-300 mr-2"></i>Teman belajar</h4><p>Tambah teman dan buka chat privat. Fitur komunitas masih beta.</p></a><button class="nexa-mini-card text-left" id="enhanceMusicOpen"><h4><i class="fa-solid fa-headphones text-sky-300 mr-2"></i>Music Studio</h4><p>Pilih file lokal, URL audio, atau musik ambient untuk sesi fokus.</p></button><button class="nexa-mini-card text-left" data-enhance-view="developer"><h4><i class="fa-solid fa-heart text-rose-300 mr-2"></i>Apresiasi Developer</h4><p>Kenali pengembang, transparansi penggunaan AI, prinsip, dan cara memberi masukan beta.</p></button></div></section>
       const oldDashboardRender = betaDashboardRender;
       app.renderDashboard = function () {
         const html = oldDashboardRender.call(this);
