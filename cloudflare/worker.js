@@ -2,7 +2,7 @@
  // This first deployment is a pinned GitHub Raw proxy. It keeps the staged
  // gateway and byte-for-byte V2 legacy app online without replacing V2.1.
  // Replace it with a Workers Static Assets bundle before production.
-const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/c3e7abec1612862bb43b74a3dd63cd566718c1f4";
+const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/611e5cd28bdf1ac111c46f8393ddfa44eb20c964";
 const ASSETS = Object.freeze({
   "/": "/public/index.html",
   "/index.html": "/public/index.html",
