@@ -35,7 +35,7 @@ Status: development implementation; staging deployment and mobile acceptance tes
 7. **P1 Social:** friend-only presence and chat; report/block/rate limits; no public sensitive profile or location; online state is approximate heartbeat, not realtime guarantee.
 8. **P2 Observability & ops:** structured logs without secrets/messages, request IDs, Worker logs/traces, API health check, quota monitoring, backup cadence, staging smoke tests.
 
-## Acceptance tests before staging/live claims
+## Added in next-stage branch update\n- A same-origin search UI was added around the learning iframe. The gateway validates the message origin and source, returns up to 30 title/summary/keyword matches, and the UI escapes rendered text. Queries stay in the website; no external search provider receives account or progress data.\n- This is a client-side content search across the legacy curriculum state, not an Internet-wide search engine. Search-result navigation bridge is currently a request hook; verify actual deep-link opening in browser E2E before claiming one-click lesson navigation.\n\n## Acceptance tests before staging/live claims
 - Music search opens official YouTube results on mobile; chosen URL is validated; embedded player handles autoplay blocked/unsupported cases; user can save/remove URL tracks; local audio still works.
 - Reference search only runs after click, returns Commons images with working source links and license labels, handles no-result/offline, does not replace the internal lesson illustration.
 - Search matches subject title, lesson title, keywords and body; supports Indonesian case/diacritic tolerance; no XSS from result text; empty/no-match/slow network states.
