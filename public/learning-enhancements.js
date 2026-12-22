@@ -578,6 +578,74 @@
 
     // Beberapa file audio Android/WebView tidak mengisi MIME type. Ekstensi tetap dapat
     // dikenali, tetapi pemutaran baru dimulai setelah tindakan pengguna.
+    // Restore the last local library selection after a refresh without autoplay.
+    // Browsers intentionally revoke object URLs across page loads; rebuild them from IndexedDB.
+    app.restoreSavedMusicIfAvailable = async function () {
+      const id = this.state?.musicLibraryId;
+      if (!id || this._nexaRestoredMusicId === id) return;
+      this._nexaRestoredMusicId = id;
+      try {
+        const item = await this.getMusicFromLibrary(id);
+        if (!item) {
+          this._nexaRestoredMusicId = null;
+          return;
+        }
+        const dock = this.ensurePersistentMusicDock();
+        const audio = document.getElementById("persistentLocalAudio");
+        const track = document.getElementById("musicDockTrack");
+        const external = document.getElementById("musicDockExternal");
+        if (item.blob && audio) {
+          if (this.state.musicObjectUrl) {
+            try { URL.revokeObjectURL(this.state.musicObjectUrl); } catch (_) {}
+          }
+          const url = URL.createObjectURL(item.blob);
+          this.state.musicObjectUrl = url;
+          this.state.musicFileName = item.name || "Audio lokal";
+          this.state.musicMode = "local-file";
+          audio.pause();
+          audio.src = url;
+          audio.load();
+          if (track) track.textContent = this.state.musicFileName + " • library";
+          if (external) external.classList.add("hidden");
+          dock.classList.remove("hidden");
+        } else if (item.kind === "url" && item.url) {
+          this.state.musicFileName = item.name || item.url;
+          if (this.getYouTubeId?.(item.url)) {
+            this.state.musicMode = "youtube";
+            if (track) track.textContent = this.state.musicFileName + " • YouTube";
+            if (external) { external.href = item.url; external.classList.remove("hidden"); }
+          } else if (audio) {
+            this.state.musicMode = "url";
+            audio.pause();
+            audio.src = item.url;
+            audio.load();
+            if (track) track.textContent = this.state.musicFileName + " • URL";
+            if (external) { external.href = item.url; external.classList.remove("hidden"); }
+          }
+          dock.classList.remove("hidden");
+        }
+        const play = document.getElementById("musicDockPlay");
+        if (play) play.innerHTML = '<i class="fa-solid fa-play"></i>';
+      } catch (error) {
+        this._nexaRestoredMusicId = null;
+        console.warn("Could not restore local music:", error);
+      }
+    };
+
+    const baseShowApp = app.showApp.bind(app);
+    app.showApp = function () {
+      const result = baseShowApp();
+      void this.restoreSavedMusicIfAvailable();
+      return result;
+    };
+
+    if (!document.documentElement.dataset.nexaMusicInputReset) {
+      document.documentElement.dataset.nexaMusicInputReset = "1";
+      document.addEventListener("change", event => {
+        if (event.target?.id === "localMusicFile") event.target.value = "";
+      });
+    }
+
     app.setPersistentLocalMusic = function (file) {
       const name = String(file?.name || "");
       const ext = (name.split(".").pop() || "").toLowerCase();
