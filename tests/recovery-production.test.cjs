@@ -26,9 +26,10 @@ function baseState() {
   };
 }
 
-function makeIndexedDB({ failOpen = false, failWrite = false, failRead = false, abortWrite = false } = {}) {
+function makeIndexedDB({ failOpen = false, failWrite = false, failRead = false, abortWrite = false, failDeleteOnce = false } = {}) {
   const records = new Map();
   let writes = 0;
+  let deleteFailuresRemaining = failDeleteOnce ? 1 : 0;
   const db = {
     objectStoreNames: { contains: name => name === 'transactions' },
     close() {},
@@ -56,6 +57,12 @@ function makeIndexedDB({ failOpen = false, failWrite = false, failRead = false, 
         if (mode === 'readwrite') {
           if (abortWrite) { tx.error = new Error('mock IDB abort'); tx.onabort?.(); return; }
           if (failWrite) { tx.error = new Error('mock IDB write failure'); tx.onerror?.(); return; }
+          if (deleteId && deleteFailuresRemaining > 0) {
+            deleteFailuresRemaining--;
+            tx.error = new Error('mock IDB journal cleanup failure');
+            tx.onerror?.();
+            return;
+          }
           if (deleteId) records.delete(deleteId);
           if (writeValue) records.set(writeValue.id, structuredClone(writeValue));
         }
@@ -289,6 +296,25 @@ test('production startup recovery rolls back an interrupted prepared transaction
   assert.equal(await h.app.recoverPendingStateTransaction(), true);
   assert.equal(h.raw, before, 'prepared transaction must restore the exact previous bytes');
   assert.equal(h.indexed.records.has('active-learning-state'), false);
+});
+
+test('production committed state is not rolled back when journal cleanup fails', async () => {
+  const h = harness({ idb: { failDeleteOnce: true } });
+  const next = baseState();
+  next.notes = { committed: 'new state survives deferred cleanup' };
+  const nextRaw = JSON.stringify(next);
+
+  assert.equal(await h.app.commitLearningStateTransaction(nextRaw, 'restore'), true);
+  assert.equal(h.raw, nextRaw, 'committed state stays active after cleanup failure');
+  assert.equal(
+    h.indexed.records.get('active-learning-state')?.status,
+    'committed',
+    'committed marker remains for startup cleanup'
+  );
+
+  assert.equal(await h.app.recoverPendingStateTransaction(), true);
+  assert.equal(h.raw, nextRaw, 'startup cleanup must keep the committed state');
+  assert.equal(h.indexed.records.has('active-learning-state'), false, 'startup removes the committed marker');
 });
 
 test('production startup recovery keeps committed transaction and removes its journal', async () => {
