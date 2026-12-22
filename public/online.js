@@ -16,7 +16,7 @@
   const choiceMessage = $("choiceMessage");
   const syncStatus = $("syncStatus");
   const syncWarning = $("syncWarning");
-  const frame = $("legacyFrame");
+  let frame = $("legacyFrame");
 
   let client = null;
   let currentUser = null;
@@ -488,9 +488,13 @@
       lastSyncedWorkspaceJson = null;
       localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
       showApp();
-      // Force a fresh iframe navigation after clearing the old workspace.
-      // The query token prevents a stale document from being reused by mobile
-      // WebViews or an intermediary cache.
+      // Replace the iframe browsing context completely. Some embedded browsers
+      // can retain an empty about:blank document after rapid source switching.
+      const freshFrame = frame.cloneNode(false);
+      freshFrame.removeAttribute("src");
+      frame.replaceWith(freshFrame);
+      frame = freshFrame;
+      frame.addEventListener("load", attachLegacyStorageReconciliation);
       await new Promise((resolve, reject) => {
         let settled = false;
         const finish = (error) => {
