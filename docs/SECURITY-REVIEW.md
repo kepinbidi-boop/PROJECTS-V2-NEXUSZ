@@ -16,11 +16,13 @@ The live project was inspected directly on 22 December 2026.
 
 ## Advisor findings and disposition
 
-The last pre-quiz advisor snapshot reported four `authenticated_security_definer_function_executable` warnings and five informational `rls_enabled_no_policy` findings. After revoking authenticated execution from `award_learning_xp`, the expected remaining SECURITY DEFINER warning count is three; the advisor has not yet been rerun after the latest migration.
+The latest advisor snapshot (22 December 2026) reports three `authenticated_security_definer_function_executable` warnings for `get_leaderboard`, `import_legacy_workspace`, and `save_user_workspace`. It also reports seven informational `rls_enabled_no_policy` findings: the original five closed tables plus the two new protected quiz tables. A separate WARN reports that Auth leaked-password protection is disabled.
 
 The four warnings are real and should remain visible until the API architecture changes. They are not being hidden by broad grants or weakened policies. The current RPCs are intentionally authenticated API endpoints, but privileged functions still carry additional review burden because they run with their owner's database privileges.
 
-The five no-policy informational findings are intentional under the current access model: those five tables are not directly exposed to the browser roles. Adding permissive policies merely to silence the advisor would widen access and would be the wrong fix.
+The seven no-policy informational findings are intentional under the current access model: all seven tables are granted only to `service_role`, not to `anon` or `authenticated`. Adding permissive policies merely to silence the advisor would widen access and would be the wrong fix.
+
+Leaked-password protection is a separate Auth configuration warning. The connected project tools do not expose mutation of this Auth setting; enable it in Supabase Dashboard under Authentication password-security settings before public signup.
 
 ## Known security limitation
 

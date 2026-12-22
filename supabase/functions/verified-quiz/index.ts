@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: bank, error: bankError } = await admin
         .from("verified_quiz_questions")
-        .select("id,prompt,options,correct_option")
+        .select("id,prompt,options")
         .eq("subject_id", subjectId)
         .eq("active", true);
       if (bankError) throw bankError;
