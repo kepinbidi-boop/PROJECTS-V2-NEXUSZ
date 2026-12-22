@@ -5368,6 +5368,10 @@ const DEEP_COURSE_BANK = {
                         '<div class="glass rounded-3xl p-8 text-center text-slate-300">Halaman tidak ditemukan.</div>';
                     this.bindDynamic();
                     if (this.view === 'summary') this.bindSummaryDynamic();
+                    if (this.view === 'subject') {
+                        const activeSubject = this.getSubject(this.subjectId);
+                        if (activeSubject) void this.loadLiveVisualsForSubject(activeSubject);
+                    }
                 },
 
                 bindDynamic() {
@@ -5495,6 +5499,21 @@ const DEEP_COURSE_BANK = {
                     document.getElementById('googleImageExploreBtn')?.addEventListener('click', () => {
                         const q = document.getElementById('exploreSearch')?.value.trim() || this.globalSearchQuery.trim();
                         this.googleSearch(q || 'materi pembelajaran Kelas X SMK', 'images');
+                    });
+                    document.querySelectorAll('[data-refresh-visuals]').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            const value = btn.dataset.refreshVisuals;
+                            const splitAt = value.lastIndexOf('-');
+                            const subjectId = value.slice(0, splitAt);
+                            const lessonIndex = Number(value.slice(splitAt + 1));
+                            const subject = this.getSubject(subjectId);
+                            const lesson = subject && this.getStudyDeck(subject)[lessonIndex];
+                            if (subject && lesson) {
+                                const query = this.getLiveVisualSearchQuery(subject, lesson).toLowerCase().trim();
+                                this.liveVisualCache?.delete(query);
+                                void this.loadLiveVisualForLesson(subject, lesson, lessonIndex);
+                            }
+                        });
                     });
 
                     const photoEdit = document.getElementById('profilePhotoEdit');
@@ -7539,8 +7558,167 @@ const DEEP_COURSE_BANK = {
 
                 getVisualRefs(subject, lesson) {
                     const generated = this.getGeneratedVisualRefs(subject, lesson) || [];
-                    // Tepat satu visual utama per materi. Tidak ada fallback ke gambar dari mapel lain.
                     return generated.slice(0, 1);
+                },
+
+                getLiveVisualSearchQuery(subject, lesson) {
+                    const aliases = {
+                        ppkn: 'civics Pancasila democracy',
+                        bindo: 'Indonesian language literature',
+                        binggris: 'English language learning',
+                        mtk: 'mathematics algebra geometry',
+                        sejarah: 'history historical sources',
+                        pabp: 'ethics character education',
+                        informatika: 'computer science programming',
+                        pipas: 'environmental science ecology',
+                        k3lh: 'occupational safety workshop',
+                        dle: 'electronics components circuit',
+                        alatukur: 'electronic measurement multimeter oscilloscope',
+                        psav: 'audio video electronics',
+                        mikro: 'microcontroller Arduino IoT'
+                    };
+                    const clean = value => String(value || '')
+                        .replace(/[<>\[\]{}]/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                    const points = (lesson?.points || []).slice(0, 2).join(' ');
+                    return clean([
+                        aliases[subject?.id] || subject?.title,
+                        lesson?.title,
+                        lesson?.summary,
+                        points
+                    ].filter(Boolean).join(' ')).slice(0, 190);
+                },
+
+                decodeCommonsText(value) {
+                    if (!value) return '';
+                    return new DOMParser().parseFromString(String(value), 'text/html')
+                        .body.textContent.replace(/\s+/g, ' ').trim().slice(0, 180);
+                },
+
+                isCommercialCommonsLicense(license) {
+                    const value = String(license || '').toLowerCase();
+                    if (!value || /non.?commercial|\bnc\b|no.?derivatives|\bnd\b/.test(value)) return false;
+                    return value.includes('public domain') || value.includes('cc0') ||
+                        /cc by(?:-sa)?\b/.test(value);
+                },
+
+                async searchCommonsVisuals(query) {
+                    const cacheKey = String(query || '').toLowerCase().trim();
+                    if (!cacheKey) return [];
+                    if (!this.liveVisualCache) this.liveVisualCache = new Map();
+                    if (this.liveVisualCache.has(cacheKey)) return this.liveVisualCache.get(cacheKey);
+
+                    const endpoint = new URL('https://commons.wikimedia.org/w/api.php');
+                    endpoint.search = new URLSearchParams({
+                        action: 'query',
+                        format: 'json',
+                        origin: '*',
+                        generator: 'search',
+                        gsrnamespace: '6',
+                        gsrsearch: cacheKey,
+                        gsrlimit: '5',
+                        prop: 'imageinfo',
+                        iiprop: 'url|extmetadata',
+                        iiurlwidth: '900'
+                    }).toString();
+
+                    const response = await fetch(endpoint.toString(), {
+                        method: 'GET',
+                        mode: 'cors',
+                        credentials: 'omit',
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (!response.ok) throw new Error('Commons HTTP ' + response.status);
+                    const payload = await response.json();
+                    const refs = Object.values(payload?.query?.pages || {}).map(page => {
+                        const info = page.imageinfo?.[0];
+                        const meta = info?.extmetadata || {};
+                        const license = this.decodeCommonsText(meta.LicenseShortName?.value || meta.UsageTerms?.value);
+                        const author = this.decodeCommonsText(meta.Artist?.value || meta.Author?.value || meta.Credit?.value);
+                        const image = info?.thumburl || info?.url;
+                        const sourceUrl = info?.descriptionurl;
+                        if (!image || !sourceUrl || !author ||
+                            !/^https:\/\/upload\.wikimedia\.org\//i.test(image) ||
+                            !/^https:\/\/commons\.wikimedia\.org\//i.test(sourceUrl) ||
+                            !this.isCommercialCommonsLicense(license)) return null;
+                        return {
+                            title: String(page.title || '').replace(/^File:/i, '').replace(/_/g, ' '),
+                            image,
+                            sourceUrl,
+                            author,
+                            license
+                        };
+                    }).filter(Boolean).slice(0, 3);
+                    this.liveVisualCache.set(cacheKey, refs);
+                    return refs;
+                },
+
+                renderLiveVisualGallery(refs) {
+                    if (!refs?.length) return '';
+                    return `
+                        <div class="space-y-3">
+                            <div class="section-kicker">Referensi gambar aktual • Wikimedia Commons</div>
+                            <div class="grid grid-cols-1 gap-3">
+                                ${refs.map(ref => `
+                                    <figure class="visual-ref">
+                                        <a href="${this.escapeHtml(ref.sourceUrl)}" target="_blank" rel="noopener noreferrer">
+                                            <img src="${this.escapeHtml(ref.image)}" loading="lazy" referrerpolicy="no-referrer"
+                                                alt="${this.escapeHtml(ref.title)}" class="ref-live"
+                                                onerror="this.dataset.failed='1';this.alt='Gambar sumber tidak dapat dimuat';">
+                                        </a>
+                                        <figcaption class="caption">
+                                            <div class="font-semibold text-slate-200 mb-1">${this.escapeHtml(ref.title)}</div>
+                                            <div>Pembuat: ${this.escapeHtml(ref.author)}</div>
+                                            <div>Lisensi: ${this.escapeHtml(ref.license)}</div>
+                                            <a class="search-ref-btn mt-3" href="${this.escapeHtml(ref.sourceUrl)}" target="_blank" rel="noopener noreferrer">
+                                                <i class="fa-solid fa-arrow-up-right-from-square"></i> Periksa halaman & lisensi
+                                            </a>
+                                        </figcaption>
+                                    </figure>
+                                `).join('')}
+                            </div>
+                            <p class="text-[10px] text-slate-500 leading-5">Hasil dicari berdasarkan judul dan isi materi. Periksa kembali halaman file dan syarat lisensi sebelum memakai ulang gambar.</p>
+                        </div>`;
+                },
+
+                async loadLiveVisualForLesson(subject, lesson, index) {
+                    const slotId = 'live-visuals-' + subject.id + '-' + index;
+                    const slot = document.getElementById(slotId);
+                    if (!slot) return;
+                    const query = this.getLiveVisualSearchQuery(subject, lesson);
+                    const key = query.toLowerCase().trim();
+                    const refreshButton = document.querySelector('[data-refresh-visuals="' + subject.id + '-' + index + '"]');
+                    if (refreshButton) refreshButton.disabled = true;
+                    try {
+                        const refs = await this.searchCommonsVisuals(query);
+                        const current = document.getElementById(slotId);
+                        if (!current || this.view !== 'subject' || this.subjectId !== subject.id) return;
+                        const fallback = this.visualReferenceCard(this.getVisualRefs(subject, lesson)[0], subject, lesson);
+                        current.innerHTML = refs.length
+                            ? this.renderLiveVisualGallery(refs) + fallback
+                            : fallback + '<p class="text-xs text-slate-500">Tidak ada hasil berlisensi yang cocok. Diagram topik internal ditampilkan sebagai fallback.</p>';
+                    } catch (error) {
+                        console.warn('Referensi visual Commons tidak tersedia:', error);
+                        const current = document.getElementById(slotId);
+                        if (current && !current.querySelector('[data-visual-error]')) {
+                            const message = document.createElement('p');
+                            message.dataset.visualError = '1';
+                            message.className = 'text-xs text-slate-500';
+                            message.textContent = 'Gambar online tidak dapat dimuat. Diagram topik internal tetap tersedia.';
+                            current.appendChild(message);
+                        }
+                    } finally {
+                        if (refreshButton) refreshButton.disabled = false;
+                    }
+                },
+
+                async loadLiveVisualsForSubject(subject) {
+                    if (!subject || this.view !== 'subject') return;
+                    const lessons = this.getStudyDeck(subject);
+                    await Promise.all(lessons.map((lesson, index) =>
+                        this.loadLiveVisualForLesson(subject, lesson, index)
+                    ));
                 },
 
                 visualReferenceCard(ref, subject, lesson) {
@@ -7658,8 +7836,11 @@ const DEEP_COURSE_BANK = {
                                                 </div>
                                             </div>
                                             <div class="space-y-3">
-                                                ${this.visualReferenceCard(mainRef, subject, b)}
-                                                <a class="search-ref-btn w-full justify-center" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${subject.title} ${b.title} diagram illustration`)}" target="_blank" rel="noopener"><i class="fa-solid fa-magnifying-glass"></i> Cari referensi gambar lain</a>
+                                                <div id="live-visuals-${subject.id}-${i}" class="space-y-3">
+                                                    ${this.visualReferenceCard(mainRef, subject, b)}
+                                                    <p data-visual-loading class="text-[10px] text-slate-500">Mencari gambar sesuai topik dari Wikimedia Commons…</p>
+                                                </div>
+                                                <button type="button" data-refresh-visuals="${subject.id}-${i}" class="search-ref-btn w-full justify-center"><i class="fa-solid fa-rotate"></i> Muat ulang referensi gambar</button>
                                             </div>
                                         </div>
 
