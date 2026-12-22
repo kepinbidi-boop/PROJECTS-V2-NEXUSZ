@@ -6940,7 +6940,7 @@ const DEEP_COURSE_BANK = {
                 },
 
                 async saveMusicToLibrary(file) {
-                    const db = await this.openRecoveryJournalDB();
+                    const db = await this.openMusicLibraryDB();
                     const id = `track-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
                     const tx = db.transaction('tracks', 'readwrite');
                     tx.objectStore('tracks').put({
@@ -6962,7 +6962,7 @@ const DEEP_COURSE_BANK = {
 
                 async listMusicLibrary() {
                     try {
-                        const db = await this.openRecoveryJournalDB();
+                        const db = await this.openMusicLibraryDB();
                         const items = await new Promise((resolve,reject)=>{
                             const req=db.transaction('tracks','readonly').objectStore('tracks').getAll();
                             req.onsuccess=()=>resolve(req.result||[]);
@@ -6977,7 +6977,7 @@ const DEEP_COURSE_BANK = {
                 },
 
                 async getMusicFromLibrary(id) {
-                    const db = await this.openRecoveryJournalDB();
+                    const db = await this.openMusicLibraryDB();
                     const item = await new Promise((resolve,reject)=>{
                         const req=db.transaction('tracks','readonly').objectStore('tracks').get(id);
                         req.onsuccess=()=>resolve(req.result||null);
@@ -6990,7 +6990,7 @@ const DEEP_COURSE_BANK = {
                 async deleteMusicFromLibrary(id) {
                     try {
                         if (this.state?.musicLibraryId === id) this.stopPersistentMusic();
-                        const db = await this.openRecoveryJournalDB();
+                        const db = await this.openMusicLibraryDB();
                         const tx=db.transaction('tracks','readwrite');
                         tx.objectStore('tracks').delete(id);
                         await new Promise((resolve,reject)=>{
@@ -7157,7 +7157,7 @@ const DEEP_COURSE_BANK = {
 
                 async saveMusicUrlToLibrary(url) {
                     try {
-                        const db=await this.openRecoveryJournalDB();
+                        const db=await this.openMusicLibraryDB();
                         const id=`url-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
                         const name=this.getYouTubeId(url) ? 'YouTube • '+url : url;
                         const tx=db.transaction('tracks','readwrite');
