@@ -61,7 +61,7 @@ async function refreshXpBoard(){
    const d=await api("leaderboard");
    if(!d.enabled||!d.leaderboard.length){root.innerHTML='<p class="muted">Belum ada teman yang memilih berbagi XP. Papan hanya terlihat untuk teman yang saling menerima.</p>';say("XP akun berhasil disinkronkan.");return;}
    const rows=d.leaderboard;
-   root.innerHTML=rows.map((r,i)=>'<div class="person"><div><strong>'+esc((i+1)+". "+r.display_name)+'</strong><small>'+esc(r.friend_tag)+'</small><small>'+Number(r.verified_xp||0).toLocaleString("id-ID")+' XP • diperbarui '+esc(r.xp_updated_at?new Date(r.xp_updated_at).toLocaleDateString("id-ID"):"belum")+'</small></div><span class="rank">'+(i===0?"★":"#"+(i+1))+'</span></div>').join("");
+   root.innerHTML=rows.map((r,i)=>'<div class="person"><div><strong>'+esc((i+1)+". "+r.display_name)+'</strong><small>'+esc(r.friend_tag)+'</small><small>'+Number(r.verified_xp||0).toLocaleString("id-ID")+' XP • diperbarui '+esc(r.xp_updated_at?new Date(r.xp_updated_at).toLocaleDateString("id-ID"):"belum")+'</small><small class="badges">'+(r.badges||[]).map(esc).join(" · ")+'</small></div><span class="rank">'+(i===0?"★":"#"+(i+1))+'</span></div>').join("");
    say("XP server berhasil disinkronkan. Papan hanya mencakup teman yang memilih berbagi.");
  }catch(e){root.innerHTML='<p class="muted">'+esc(e.message)+'</p>';say(e.message,true);}
 }
