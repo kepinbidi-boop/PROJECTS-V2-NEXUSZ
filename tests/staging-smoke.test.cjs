@@ -29,7 +29,8 @@ test('live staging serves the gateway, learning app, trust pages and required as
     '/online.js',
     '/community.html',
     '/community.css',
-    '/community.js'
+    '/community.js',
+    '/learning-enhancements.js'
   ];
 
   const results = await Promise.all(paths.map(async pathname => {
@@ -54,6 +55,8 @@ test('live staging serves the gateway, learning app, trust pages and required as
   assert.match(bodies.get('/terms.html'), /Ketentuan|Pengguna/);
   assert.match(bodies.get('/community.html'), /Ruang belajar teman/);
   assert.ok(bodies.get("/community.js").includes('api("me")'));
+  assert.match(bodies.get('/learning-enhancements.js'), /Penguatan Semester 2/);
+  assert.match(bodies.get('/learning-enhancements.js'), /Ensiklopedia Komponen Elektronika/);
 
   const missing = await read('/__e2e_route_that_does_not_exist__.html');
   assert.equal(missing.response.status, 404, 'unknown routes must not fall through to the homepage');
