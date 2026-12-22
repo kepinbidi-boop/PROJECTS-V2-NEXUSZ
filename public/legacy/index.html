@@ -571,6 +571,127 @@
                 isPlaying: false,
                 volume: 0.045,
 
+                async putRecoveryJournal(record) {
+                    const db = await this.openMusicLibraryDB();
+                    try {
+                        const tx = db.transaction('transactions', 'readwrite');
+                        tx.objectStore('transactions').put(record);
+                        await new Promise((resolve, reject) => {
+                            tx.oncomplete = resolve;
+                            tx.onerror = () => reject(tx.error || new Error('Gagal menulis jurnal pemulihan.'));
+                            tx.onabort = () => reject(tx.error || new Error('Penulisan jurnal pemulihan dibatalkan.'));
+                        });
+                    } finally {
+                        db.close();
+                    }
+                },
+
+                async readRecoveryJournal() {
+                    const db = await this.openMusicLibraryDB();
+                    try {
+                        return await new Promise((resolve, reject) => {
+                            const tx = db.transaction('transactions', 'readonly');
+                            const request = tx.objectStore('transactions').get('active-learning-state');
+                            request.onsuccess = () => resolve(request.result || null);
+                            request.onerror = () => reject(request.error || new Error('Gagal membaca jurnal pemulihan.'));
+                        });
+                    } finally {
+                        db.close();
+                    }
+                },
+
+                async deleteRecoveryJournal() {
+                    const db = await this.openMusicLibraryDB();
+                    try {
+                        const tx = db.transaction('transactions', 'readwrite');
+                        tx.objectStore('transactions').delete('active-learning-state');
+                        await new Promise((resolve, reject) => {
+                            tx.oncomplete = resolve;
+                            tx.onerror = () => reject(tx.error || new Error('Gagal menghapus jurnal pemulihan.'));
+                            tx.onabort = () => reject(tx.error || new Error('Penghapusan jurnal pemulihan dibatalkan.'));
+                        });
+                    } finally {
+                        db.close();
+                    }
+                },
+
+                async recoverPendingStateTransaction() {
+                    if (!window.indexedDB) return true;
+                    try {
+                        const journal = await this.readRecoveryJournal();
+                        if (!journal) return true;
+                        if (journal.version !== 1 || journal.id !== 'active-learning-state' ||
+                            !['prepared', 'committed'].includes(journal.status)) {
+                            throw new Error('Jurnal pemulihan tidak valid; data mentah dipertahankan.');
+                        }
+                        if (journal.status === 'prepared') {
+                            // The active LocalStorage write was not committed. Roll it back.
+                            if (journal.beforeRaw === null) localStorage.removeItem(STORAGE_KEY);
+                            else localStorage.setItem(STORAGE_KEY, journal.beforeRaw);
+                        }
+                        // A committed record keeps the new state; a prepared record restores old bytes.
+                        await this.deleteRecoveryJournal();
+                        this.transactionRecoveryFailed = false;
+                        return true;
+                    } catch (error) {
+                        this.transactionRecoveryFailed = true;
+                        this.loadFailed = true;
+                        console.error('Pemulihan transaksi gagal; penyimpanan dinonaktifkan:', error);
+                        this.toast('Pemulihan transaksi belum selesai. Data tidak akan diubah otomatis. Coba muat ulang atau ekspor data mentah.', 'danger');
+                        return false;
+                    }
+                },
+
+                async commitLearningStateTransaction(nextRaw, purpose = 'restore') {
+                    const beforeRaw = localStorage.getItem(STORAGE_KEY);
+                    const journal = {
+                        id: 'active-learning-state',
+                        version: 1,
+                        status: 'prepared',
+                        purpose,
+                        beforeRaw,
+                        createdAt: new Date().toISOString()
+                    };
+                    await this.putRecoveryJournal(journal);
+                    try {
+                        if (nextRaw === null) localStorage.removeItem(STORAGE_KEY);
+                        else localStorage.setItem(STORAGE_KEY, nextRaw);
+                        await this.putRecoveryJournal({ ...journal, status: 'committed' });
+                        await this.deleteRecoveryJournal();
+                        return true;
+                    } catch (error) {
+                        try {
+                            // Best-effort immediate rollback. If this fails, leave the
+                            // prepared journal so startup recovery can retry safely.
+                            if (beforeRaw === null) localStorage.removeItem(STORAGE_KEY);
+                            else localStorage.setItem(STORAGE_KEY, beforeRaw);
+                            await this.deleteRecoveryJournal();
+                        } catch (rollbackError) {
+                            this.transactionRecoveryFailed = true;
+                            throw new Error('Transaksi gagal dan rollback tertunda; jurnal dipertahankan. ' +
+                                (rollbackError.message || 'Kesalahan rollback.'));
+                        }
+                        throw error;
+                    }
+                },
+
+                async safeReset() {
+                    if (!confirm('Reset seluruh progres? Cadangan lengkap akan diunduh terlebih dahulu. Lanjutkan?')) return false;
+                    if (this.exportLearningData() !== true) {
+                        this.toast('Reset dibatalkan karena cadangan tidak berhasil dibuat. Data lokal tetap aman.', 'danger');
+                        return false;
+                    }
+                    try {
+                        await this.commitLearningStateTransaction(null, 'reset');
+                        location.reload();
+                        return true;
+                    } catch (error) {
+                        console.error('Reset aman gagal:', error);
+                        this.toast('Reset dibatalkan; data lama dipulihkan: ' + (error.message || 'kesalahan tidak diketahui'), 'danger');
+                        return false;
+                    }
+                },
+
                 async init() {
                     if (this.ctx) return;
                     try {
@@ -4830,8 +4951,8 @@ const DEEP_COURSE_BANK = {
                     summaryDraft: { title: '', text: '', result: '' }
                 },
 
-                init() {
-                    this.loadFailed = false;
+                async init() {
+                    this.loadFailed = this.transactionRecoveryFailed === true;
                     if (this.load() === false) {
                         // Fail closed and expose recovery controls on the actual V3 login view.
                         const loginPanel = document.getElementById('loginView');
@@ -5090,7 +5211,7 @@ const DEEP_COURSE_BANK = {
                 },
                 async importLearningData(file) {
                     if(!file)return;
-                    try{const parsed=JSON.parse(await file.text());if(parsed?.app!=='Nexus TAV'||parsed.backupVersion!==BACKUP_VERSION||!parsed.state||typeof parsed.state!=='object'||Array.isArray(parsed.state))throw new Error('Format/aplikasi/versi cadangan tidak didukung.');const backupState=parsed.state;const requiredObjects=['stats','profile','progress','notes','practiceAnswers','practiceReviews','favorites','studyLog','summaries','lessonDone','summaryDraft'];for(const key of requiredObjects){if(!backupState[key]||typeof backupState[key]!=='object'||(Array.isArray(backupState[key])!==['favorites','studyLog','summaries'].includes(key)))throw new Error(`Struktur cadangan tidak lengkap/invalid: ${key}.`);}const requiredStats=['totalStudySeconds','todayStudySeconds','focusSessions','goalMinutes','bestScore','quizAttempts','streak','totalLogins','xp'];for(const key of requiredStats){if(!Number.isFinite(backupState.stats[key])||backupState.stats[key]<0)throw new Error(`Statistik cadangan tidak valid: ${key}.`);}if(!Number.isFinite(backupState.stats.xp)||backupState.stats.xp<0)throw new Error('XP cadangan tidak valid.');if(!('user' in backupState)||!('gameState' in backupState)||!('summaryDraft' in backupState))throw new Error('Backup tidak memiliki field inti.');const candidate=JSON.parse(JSON.stringify(backupState));const serialized=JSON.stringify(candidate);JSON.parse(serialized);if(!confirm('Pulihkan seluruh data dari cadangan ini? Data saat ini akan diganti. Cadangan kondisi saat ini akan diunduh terlebih dahulu.'))return;if(this.loadFailed){if(this.exportRawRecovery()!==true)throw new Error('Ekspor data mentah gagal; pemulihan dibatalkan demi keamanan.');}else if(this.exportLearningData()!==true)throw new Error('Cadangan data saat ini gagal dibuat; pemulihan dibatalkan demi keamanan.');localStorage.setItem(STORAGE_KEY,serialized);this.state=candidate;this.toast('Data berhasil dipulihkan. Halaman akan dimuat ulang.','success');setTimeout(()=>location.reload(),700);}
+                    try{const parsed=JSON.parse(await file.text());if(parsed?.app!=='Nexus TAV'||parsed.backupVersion!==BACKUP_VERSION||!parsed.state||typeof parsed.state!=='object'||Array.isArray(parsed.state))throw new Error('Format/aplikasi/versi cadangan tidak didukung.');const backupState=parsed.state;const requiredObjects=['stats','profile','progress','notes','practiceAnswers','practiceReviews','favorites','studyLog','summaries','lessonDone','summaryDraft'];for(const key of requiredObjects){if(!backupState[key]||typeof backupState[key]!=='object'||(Array.isArray(backupState[key])!==['favorites','studyLog','summaries'].includes(key)))throw new Error(`Struktur cadangan tidak lengkap/invalid: ${key}.`);}const requiredStats=['totalStudySeconds','todayStudySeconds','focusSessions','goalMinutes','bestScore','quizAttempts','streak','totalLogins','xp'];for(const key of requiredStats){if(!Number.isFinite(backupState.stats[key])||backupState.stats[key]<0)throw new Error(`Statistik cadangan tidak valid: ${key}.`);}if(!Number.isFinite(backupState.stats.xp)||backupState.stats.xp<0)throw new Error('XP cadangan tidak valid.');if(!('user' in backupState)||!('gameState' in backupState)||!('summaryDraft' in backupState))throw new Error('Backup tidak memiliki field inti.');const candidate=JSON.parse(JSON.stringify(backupState));const serialized=JSON.stringify(candidate);JSON.parse(serialized);if(!confirm('Pulihkan seluruh data dari cadangan ini? Data saat ini akan diganti. Cadangan kondisi saat ini akan diunduh terlebih dahulu.'))return;if(this.loadFailed){if(this.exportRawRecovery()!==true)throw new Error('Ekspor data mentah gagal; pemulihan dibatalkan demi keamanan.');}else if(this.exportLearningData()!==true)throw new Error('Cadangan data saat ini gagal dibuat; pemulihan dibatalkan demi keamanan.');await this.commitLearningStateTransaction(serialized,'restore');this.state=candidate;this.toast('Data berhasil dipulihkan. Halaman akan dimuat ulang.','success');setTimeout(()=>location.reload(),700);}
                     catch(e){console.error('Pemulihan cadangan gagal:',e);this.toast(`Cadangan ditolak: ${e.message||'file tidak valid'}`,'danger');}
                 },
 
@@ -5677,10 +5798,7 @@ const DEEP_COURSE_BANK = {
                     });
                     document.getElementById('backupImportInput')?.addEventListener('change',event=>{this.importLearningData(event.target.files?.[0]);event.target.value='';});
                     document.getElementById('rawRecoveryExport')?.addEventListener('click',()=>this.exportRawRecovery());
-                    document.getElementById('resetLearningDataBtn')?.addEventListener('click',()=>{
-                        if(!confirm('Reset seluruh progres? Cadangan lengkap akan diunduh terlebih dahulu. Lanjutkan?'))return;
-                        if(this.exportLearningData()!==true){this.toast('Reset dibatalkan karena cadangan tidak berhasil dibuat. Data lokal tetap aman.','danger');return;}try{localStorage.removeItem(STORAGE_KEY);location.reload();}catch(e){console.error(e);this.toast('Reset gagal; data lokal tidak dihapus.','danger');}
-                    });
+                    document.getElementById('resetLearningDataBtn')?.addEventListener('click',()=>{ void this.safeReset(); });
                     const profileLogoutBtn = document.getElementById('profileLogoutBtn');
                     if (profileLogoutBtn) {
                         profileLogoutBtn.addEventListener('click', () => this.logout());
@@ -6782,13 +6900,16 @@ const DEEP_COURSE_BANK = {
                             reject(new Error('IndexedDB tidak didukung browser.'));
                             return;
                         }
-                        const req = indexedDB.open('nexus_tav_music_library_v1', 1);
+                        const req = indexedDB.open('nexus_tav_music_library_v1', 2);
                         req.onupgradeneeded = () => {
                             const db = req.result;
                             if (!db.objectStoreNames.contains('tracks')) {
                                 const store = db.createObjectStore('tracks', { keyPath: 'id' });
                                 store.createIndex('createdAt', 'createdAt');
                                 store.createIndex('name', 'name');
+                            }
+                            if (!db.objectStoreNames.contains('transactions')) {
+                                db.createObjectStore('transactions', { keyPath: 'id' });
                             }
                         };
                         req.onsuccess = () => resolve(req.result);
@@ -8445,7 +8566,14 @@ const DEEP_COURSE_BANK = {
                 };
             })();
 
-            app.init();
+            app.recoverPendingStateTransaction().then(() => {
+                // init() retains a fail-closed recovery state if journal replay failed.
+                void app.init();
+            }).catch(error => {
+                console.error('Startup transaction recovery failed:', error);
+                app.transactionRecoveryFailed = true;
+                void app.init();
+            });
             });
         })();
     </script>
