@@ -16,10 +16,10 @@ async function auth(request){
 async function rate(db,user,action,limit=20,windowSeconds=60){
   const now=Math.floor(Date.now()/1000),cut=now-windowSeconds;
   await db.prepare("DELETE FROM rate_limits WHERE created_at < ?").bind(cut-60).run();
-  const row=await db.prepare("SELECT COUNT(*) n FROM rate_limits WHERE user_id=? AND action=? AND created_at>?").bind(user,action,cut).first();
-  if(Number(row?.n||0)>=limit) return false;
-  await db.prepare("INSERT INTO rate_limits(user_id,action,created_at) VALUES(?,?,?)").bind(user,action,now).run();
-  return true;
+  // Enforce the limit in one write statement so concurrent requests cannot all
+  // pass a separate COUNT check before any of them inserts its rate row.
+  const result=await db.prepare("INSERT INTO rate_limits(user_id,action,created_at) SELECT ?,?,? WHERE (SELECT COUNT(*) FROM rate_limits WHERE user_id=? AND action=? AND created_at>?) < ?").bind(user,action,now,user,action,cut,limit).run();
+  return Number(result.meta?.changes||0)===1;
 }
 async function profile(db,user){
   let p=await db.prepare("SELECT user_id,friend_tag,display_name,discoverable,xp_public_to_friends,verified_xp,xp_updated_at FROM community_profiles WHERE user_id=?").bind(user.id).first();
@@ -138,7 +138,9 @@ async function social(request,env,url){
       const pair=[user.id,peer].sort().join(":");
       const conversation=await db.prepare("SELECT id FROM conversations WHERE pair_key=?").bind(pair).first();
       await db.prepare("UPDATE friend_requests SET status='declined',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(relation.id).run();
-      if(conversation) await db.prepare("DELETE FROM conversation_members WHERE conversation_id=?").bind(conversation.id).run();
+      // Removing a friend ends the conversation and lets FK cascades erase its
+      // messages and reports instead of retaining inaccessible chat data forever.
+      if(conversation) await db.prepare("DELETE FROM conversations WHERE id=?").bind(conversation.id).run();
       return json({ok:true,message:"Pertemanan dihapus. Akses chat dihentikan."});
     }
     if(path==="friends"&&method==="GET"){
@@ -170,13 +172,19 @@ async function social(request,env,url){
       return json({ok:true});
     }
     if(path==="block"&&method==="POST"){
+      if(!await rate(db,user.id,"block",10)) return json({ok:false,error:"Batas blokir tercapai. Coba lagi sebentar."},429);
       const b=await request.json(),target=String(b?.user_id||"");
-      if(!target||target===user.id) return json({ok:false,error:"Target blokir tidak valid."},400);
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target)||target===user.id) return json({ok:false,error:"Target blokir tidak valid."},400);
       await db.prepare("INSERT OR IGNORE INTO blocks(blocker_id,blocked_id) VALUES(?,?)").bind(user.id,target).run();
-      await db.prepare("UPDATE friend_requests SET status='declined' WHERE status IN ('pending','accepted') AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(user.id,target,target,user.id).run();
+      await db.prepare("UPDATE friend_requests SET status='declined',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE status IN ('pending','accepted') AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(user.id,target,target,user.id).run();
+      const pair=[user.id,target].sort().join(":");
+      // A block immediately closes the private conversation and deletes its
+      // message history through the configured ON DELETE CASCADE relationships.
+      await db.prepare("DELETE FROM conversations WHERE pair_key=?").bind(pair).run();
       return json({ok:true});
     }
     if(path==="report"&&method==="POST"){
+      if(!await rate(db,user.id,"report",5)) return json({ok:false,error:"Batas laporan tercapai. Coba lagi sebentar."},429);
       const b=await request.json(),message=String(b?.message_id||""),reason=String(b?.reason||"").trim().slice(0,300);
       const m=await db.prepare("SELECT conversation_id FROM messages WHERE id=?").bind(message).first();
       if(!m) return json({ok:false,error:"Pesan tidak ditemukan."},404);
