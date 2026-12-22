@@ -14,6 +14,9 @@ test('friend XP leaderboard is opt-in and restricted to accepted friends',()=>{
   assert.match(worker,/p\.xp_public_to_friends=1/);
   assert.match(worker,/r\.status='accepted'/);
   assert.match(worker,/verified_xp/);
+  assert.match(worker,/xpBadges/);
+  assert.match(worker,/5.000 XP/);
+  assert.match(ui,/r.badges/);
   assert.match(migration,/DEFAULT 0 CHECK \(xp_public_to_friends IN \(0,1\)\)/);
   assert.match(ui,/xp-visibility/);
   assert.match(ui,/sync-xp/);
