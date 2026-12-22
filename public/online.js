@@ -87,11 +87,11 @@
     $("useDeviceBtn").classList.toggle("hidden", !context.hasLocal);
     // A fresh workspace is safe only when this account has no existing cloud row.
     $("startFreshBtn")?.classList.toggle("hidden", !(context.freshAccount && !context.hasCloud && (context.hasLocal || context.raw)));
-    // Keep one clear exit action on the choice screen; the separate auth panel
-    // handles account creation after sign-out.
-    $("createAnotherAccountBtn")?.classList.add("hidden");
+    // Keep the explicit "create another account" action for an existing session,
+    // while the separate back button remains available on every choice screen.
+    $("createAnotherAccountBtn")?.classList.toggle("hidden", !currentUser);
     const backButton = $("cancelChoiceBtn");
-    if (backButton) backButton.textContent = currentUser ? "Keluar & kembali ke login" : "Kembali ke login";
+    if (backButton) backButton.textContent = "Kembali";
   }
 
   function showApp() {
@@ -627,7 +627,7 @@
         setWarning("Akun aktif. File musik dan foto profil tetap lokal pada setiap perangkat.");
       } else if (freshAccount && parsedLocal.raw) {
         showChoice(
-          "Akun baru berhasil dibuat",
+          "Akun baru siap — data perangkat lama ditemukan",
           "Akun ini belum memiliki workspace cloud. Browser ini masih menyimpan data dari sesi sebelumnya; itu adalah data perangkat, bukan data cloud akun baru. Pilih mulai bersih untuk mengarsipkannya tanpa menghapus file, atau impor progres lama secara sadar ke akun baru.",
           { hasCloud: false, hasLocal: Boolean(local), local, raw: parsedLocal.raw, freshAccount: true }
         );
@@ -963,7 +963,7 @@
           await bootAuthenticatedSession(data.session, { freshAccount: true });
         } else if (data.user?.id) {
           localStorage.setItem(NEW_ACCOUNT_MARKER_KEY, String(data.user.id));
-          setMessage(authMessage, "Permintaan pendaftaran diterima. Periksa email untuk konfirmasi. Setelah dikonfirmasi, masuk kembali untuk memisahkan data perangkat lama dari workspace akun baru.");
+          setMessage(authMessage, "Akun dibuat. Periksa email untuk konfirmasi, lalu masuk kembali. Data perangkat lama akan dipisahkan dari workspace akun baru.");
         } else {
           setMessage(authMessage, "Pendaftaran diproses. Periksa email untuk konfirmasi sebelum masuk.");
         }
