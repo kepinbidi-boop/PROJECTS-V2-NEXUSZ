@@ -589,6 +589,14 @@
         const close = html.lastIndexOf("</div>");
         return close >= 0 ? html.slice(0, close) + extraShortcuts + html.slice(close) : html + extraShortcuts;
       };
+    const baseProfileRender = app.renderProfile.bind(app);
+    app.renderProfile = function () {
+      const html = baseProfileRender.call(this);
+      const summary = this.state.stats?.verifiedQuizSummary || null;
+      const close = html.lastIndexOf("</div>");
+      const panel = '<section class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Konsistensi tervalidasi</div><h3 class="mt-1">Streak belajar dari server</h3></div><span class="source-badge">Rekap akun</span></div><p class="nexa-muted">Streak dihitung dari quiz yang benar-benar selesai dan tercatat di backend, bukan kunjungan halaman atau timer. Rekap membutuhkan koneksi akun.</p><div class="nexa-metrics mt-4"><div class="nexa-metric"><span>Streak saat ini</span><strong>' + Number(summary?.streakDays ?? this.state.stats?.serverVerifiedStreak ?? 0) + ' hari</strong></div><div class="nexa-metric"><span>Hari belajar terverifikasi (30 hari)</span><strong>' + Number(summary?.verifiedStudyDays30 || 0) + '</strong></div><div class="nexa-metric"><span>Quiz terverifikasi selesai</span><strong>' + Number(summary?.completedVerifiedAttempts || 0) + '</strong></div></div><div class="nexa-action-row"><button class="nexa-action primary" data-verified-summary><i class="fa-solid fa-cloud-arrow-down mr-2"></i>Perbarui rekap dari server</button><span class="nexa-muted">' + (summary?.latestVerifiedAt ? 'Terakhir diverifikasi: ' + h(new Date(summary.latestVerifiedAt).toLocaleString("id-ID")) : 'Belum mengambil rekap server di perangkat ini.') + '</span></div></section>';
+      return close >= 0 ? html.slice(0, close) + panel + html.slice(close) : html + panel;
+    };
     app.renderProfile = function () {
       const user = this.state.user || {};
       const total = Number(this.state.stats.totalStudySeconds || 0);
@@ -708,6 +716,13 @@
         if (view) {
           event.preventDefault();
           app.navigate(view.dataset.enhanceView);
+          return;
+        }
+        if (event.target.closest("[data-verified-summary]")) {
+          const requestId = crypto.randomUUID();
+          app._verifiedSummaryRequestId = requestId;
+          app.toast("Meminta rekap quiz terverifikasi dari server…", "info");
+          window.parent.postMessage({ type: "nexus-tav:verified-quiz-summary", requestId }, window.location.origin);
           return;
         }
         if (event.target.closest("#enhanceMusicOpen")) {
@@ -955,6 +970,25 @@
       headerProfile.setAttribute("aria-label", "Buka profil belajar");
       headerProfile.addEventListener("click", () => app.navigate("profile"));
       headerProfile.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); app.navigate("profile"); } });
+    }
+    if (!window.__nexaVerifiedSummaryBridge) {
+      window.__nexaVerifiedSummaryBridge = true;
+      window.addEventListener("message", event => {
+        if (event.origin !== location.origin || event.source !== window.parent) return;
+        const data = event.data;
+        if (!data || data.type !== "nexus-tav:verified-quiz-summary-result" ||
+            data.requestId !== app._verifiedSummaryRequestId) return;
+        app._verifiedSummaryRequestId = null;
+        if (!data.ok || !data.summary?.serverVerified) {
+          app.toast(data.error || "Rekap server tidak dapat dimuat.", "warn");
+          return;
+        }
+        app.state.stats.serverVerifiedStreak = Number(data.summary.streakDays || 0);
+        app.state.stats.verifiedQuizSummary = data.summary;
+        app.save();
+        app.render();
+        app.toast("Rekap quiz terverifikasi berhasil diperbarui.", "success");
+      });
     }
     // Replace fragile media URL handling with explicit, browser-friendly playback states.
     app.playMusicUrl = async function (rawUrl, options = {}) {
