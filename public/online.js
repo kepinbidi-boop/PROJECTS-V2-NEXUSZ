@@ -488,7 +488,27 @@
       lastSyncedWorkspaceJson = null;
       localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
       showApp();
-      frame.src = "/legacy/index.html";
+      // Force a fresh iframe navigation after clearing the old workspace.
+      // The query token prevents a stale document from being reused by mobile
+      // WebViews or an intermediary cache.
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          frame.removeEventListener("load", onLoad);
+          if (error) reject(error); else resolve();
+        };
+        const onLoad = () => finish();
+        const timer = setTimeout(() => finish(new Error("A nova sessão foi criada, mas a tela de aprendizagem ainda não carregou. Os dados antigos continuam no arquivo de segurança; recarregue a página para tentar novamente.")), 12000);
+        frame.addEventListener("load", onLoad, { once: true });
+        frame.src = "/legacy/index.html?fresh=" + Date.now();
+      });
+      const learningDocument = frame.contentDocument;
+      if (!learningDocument?.getElementById("loginView") && !learningDocument?.getElementById("appView")) {
+        throw new Error("A tela de aprendizagem retornou vazia. O arquivo antigo continua preservado; recarregue a página e tente novamente.");
+      }
       subscribeWorkspaceRealtime(currentUser.id);
       setSync("Workspace baru siap", "ok");
       setWarning("Akun baru memakai workspace cloud kosong. Data perangkat sebelumnya tetap tersimpan dalam arsip lokal; buka menu Apresiasi Developer untuk mengekspornya sebagai file cadangan.");
