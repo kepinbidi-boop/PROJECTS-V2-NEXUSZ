@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const html = fs.readFileSync('index.html', 'utf8');
+const html = fs.readFileSync('public/legacy/index.html', 'utf8');
 const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).at(-1);
 assert.ok(script, 'production script exists');
 const appStart = script.indexOf('const app = {');
@@ -34,11 +34,13 @@ function makeIndexedDB({ failOpen = false, failWrite = false, failRead = false, 
     close() {},
     transaction(storeName, mode) {
       let writeValue;
+      let deleteId;
       const tx = {
         error: null,
         objectStore() {
           return {
             put(value) { writeValue = value; writes++; return {}; },
+            delete(id) { deleteId = id; writes++; return {}; },
             get(id) {
               const req = {};
               queueMicrotask(() => {
@@ -54,6 +56,7 @@ function makeIndexedDB({ failOpen = false, failWrite = false, failRead = false, 
         if (mode === 'readwrite') {
           if (abortWrite) { tx.error = new Error('mock IDB abort'); tx.onabort?.(); return; }
           if (failWrite) { tx.error = new Error('mock IDB write failure'); tx.onerror?.(); return; }
+          if (deleteId) records.delete(deleteId);
           if (writeValue) records.set(writeValue.id, structuredClone(writeValue));
         }
         tx.oncomplete?.();
@@ -128,12 +131,12 @@ test('extracts and evaluates the actual app object from index.html', () => {
   assert.equal(typeof harness().app.load, 'function');
 });
 
-test('baseline production importLearningData restores valid current backup without a journal', async () => {
+test('production importLearningData commits valid backup through an IndexedDB journal', async () => {
   const h = harness();
   await h.app.importLearningData(fileOf(currentBackup));
   assert.equal(JSON.parse(h.raw).stats.xp, 99);
   assert.equal(h.app.state.progress.math, 91);
-  assert.equal(h.indexed.records.has('active-transaction'), false, 'baseline importer does not use IndexedDB journaling');
+  assert.equal(h.indexed.records.has('active-learning-state'), false, 'successful commit removes the recovery journal');
 });
 
 test('production importLearningData rejects invalid JSON without modifying active data', async () => {
@@ -184,11 +187,15 @@ test('production importLearningData with LocalStorage quota error leaves state o
   assert.equal(h.raw, before);
 });
 
-test('BLOCKED: production safeReset and its music-preservation behavior are not implemented', { skip: 'The current production app object has no safeReset() method; do not count this as passing.' }, async () => {
+test('production safeReset commits a reset while preserving music-library records', async () => {
   const h = harness();
   h.indexed.records.set('music-1', { id: 'music-1', name: 'music.mp3', blob: 'fixture' });
-  await h.app.safeReset();
-  assert.ok(h.indexed.records.has('music-1'));
+  h.app.exportLearningData = () => true;
+  const reset = await h.app.safeReset();
+  assert.equal(reset, true);
+  assert.equal(h.raw, null, 'reset clears only active learning state');
+  assert.ok(h.indexed.records.has('music-1'), 'music library data remains untouched');
+  assert.equal(h.indexed.records.has('active-learning-state'), false, 'successful reset removes its journal');
 });
 
 test('production load keeps malformed JSON raw bytes unchanged', () => {
@@ -234,10 +241,10 @@ test('raw recovery export reads and downloads exact persisted bytes, not app sta
   assert.ok(!method.includes('JSON.stringify(this.state)'), 'export must not serialize default/in-memory state');
 });
 
-test('reset handler currently exports then removes active key: destructive baseline detector', () => {
+test('reset handler delegates destructive work to the journaled safeReset method', () => {
   const handler = script.slice(script.indexOf("document.getElementById('resetLearningDataBtn')"), script.indexOf("const profileLogoutBtn", script.indexOf("document.getElementById('resetLearningDataBtn')")));
-  assert.match(handler, /this\.exportLearningData\(\)/);
-  assert.match(handler, /localStorage\.removeItem\(STORAGE_KEY\)/);
+  assert.match(handler, /this\.safeReset\(\)/);
+  assert.doesNotMatch(handler, /localStorage\.removeItem\(STORAGE_KEY\)/);
 });
 
 test('baseline importer accepts a partial backup and inherits omitted active fields', async () => {
@@ -268,21 +275,43 @@ test('baseline importer rejects legacy 2026.08 export instead of migrating it', 
   assert.equal(h.raw, before);
 });
 
-test('BLOCKED: transaction journal, startup rollback, and duplicate recovery are absent', { skip: 'The current production source has no recovery journal or startup recovery methods.' }, () => {
-  const body = script.slice(appStart, appEnd);
-  assert.match(body, /commitStorageTransaction/);
-  assert.match(body, /recoverInterruptedTransaction/);
+test('production startup recovery rolls back an interrupted prepared transaction', async () => {
+  const h = harness();
+  const before = JSON.stringify(baseState());
+  h.indexed.records.set('active-learning-state', {
+    id: 'active-learning-state', version: 1, status: 'prepared',
+    purpose: 'restore', beforeRaw: before, createdAt: new Date().toISOString()
+  });
+  h.setRaw(JSON.stringify(currentState));
+  assert.equal(await h.app.recoverPendingStateTransaction(), true);
+  assert.equal(h.raw, before, 'prepared transaction must restore the exact previous bytes');
+  assert.equal(h.indexed.records.has('active-learning-state'), false);
 });
 
-test('BLOCKED: rollback and finalization failure injection is unavailable in production', { skip: 'No production transaction/rollback layer exists to exercise.' }, () => {
-  const body = script.slice(appStart, appEnd);
-  assert.match(body, /rollback_required/);
+test('production startup recovery keeps committed transaction and removes its journal', async () => {
+  const h = harness();
+  const committed = JSON.stringify(currentState);
+  h.setRaw(committed);
+  h.indexed.records.set('active-learning-state', {
+    id: 'active-learning-state', version: 1, status: 'committed',
+    purpose: 'restore', beforeRaw: JSON.stringify(baseState()), createdAt: new Date().toISOString()
+  });
+  assert.equal(await h.app.recoverPendingStateTransaction(), true);
+  assert.equal(h.raw, committed, 'committed transaction must remain active');
+  assert.equal(h.indexed.records.has('active-learning-state'), false);
 });
 
-test('BLOCKED: actual IndexedDB transaction abort/recovery cannot be tested through current importer', { skip: 'Baseline importLearningData does not access IndexedDB.' }, async () => {
-  const h = harness({ idb: { failWrite: true, abortWrite: true } });
+test('production journal write failure aborts restore before touching LocalStorage', async () => {
+  const h = harness({ idb: { failWrite: true } });
+  const before = h.raw;
   await h.app.importLearningData(fileOf(currentBackup));
-  assert.equal(h.indexed.records.has('active-transaction'), true);
+  assert.equal(h.raw, before, 'no state change is allowed when journal persistence fails');
+});
+
+test('production startup fails closed when journal cannot be inspected', async () => {
+  const h = harness({ idb: { failOpen: true } });
+  assert.equal(await h.app.recoverPendingStateTransaction(), false);
+  assert.equal(h.app.transactionRecoveryFailed, true);
 });
 
 
