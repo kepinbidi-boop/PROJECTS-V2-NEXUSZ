@@ -779,6 +779,20 @@ test('browser smoke: fresh signup separates and archives an existing device work
     });
     assert.equal(archived.notes.important,'must remain recoverable','old progress must remain archived locally');
 
+    const frameDebug = await page.evaluate(() => {
+      const el = document.querySelector('#legacyFrame');
+      const doc = el?.contentDocument;
+      return {
+        src: el?.src || '',
+        readyState: doc?.readyState || '',
+        loginViewClass: doc?.getElementById('loginView')?.className || 'missing',
+        appViewClass: doc?.getElementById('appView')?.className || 'missing',
+        title: doc?.title || '',
+        bodyText: doc?.body?.innerText?.slice(0,240) || '',
+        raw: localStorage.getItem('nexus_tav_ultra_detail_v2')?.slice(0,100) || null
+      };
+    });
+    console.log('FRESH_WORKSPACE_FRAME_DEBUG', JSON.stringify(frameDebug));
     const frame = page.frameLocator('#legacyFrame');
     await frame.locator('#loginView').waitFor({state:'visible'});
     await frame.locator('#nameInput').fill('Fresh Learner');
