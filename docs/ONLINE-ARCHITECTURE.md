@@ -19,7 +19,7 @@
 - `xp_events` is append-only and separated from editable workspace JSON.
 - RPCs verify a registered identity, use locked `search_path`, apply ownership, optimistic revision and fixed allowed XP values. XP event UUIDs are idempotent and capped at 25 per user per database day.
 - The legacy compatibility bridge detects local XP deltas. A modified browser can imitate fixed activity reasons up to the daily cap. This is a rate/abuse guard, not quiz proof. Do not describe XP as anti-cheat.
-- A transaction smoke test is stored at `supabase/tests/nexus_online_transaction.test.sql`. It was executed against the active project: all 9 assertions passed, and the rollback check confirmed zero test user/workspace/XP rows remain.
+- A transaction smoke test is stored at `supabase/tests/nexus_online_transaction.test.sql`. It was executed against the active project: all 11 assertions passed, and the rollback check confirmed zero test user/workspace/XP rows remain.
 - Anonymous-auth users are rejected at restrictive RLS and RPC layers.
 
 ## Import/export and recovery
