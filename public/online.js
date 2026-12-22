@@ -436,7 +436,7 @@
     const context = choiceContext;
     if (!context?.freshAccount || !(context.local || context.raw)) return;
     const proceed = confirm(
-      "Akun baru akan dimulai dengan workspace cloud kosong. Progres lama pada perangkat ini akan dipindahkan ke arsip lokal dan diunduh sebagai cadangan. Progres lama tidak akan dihapus dari arsip. Lanjutkan?"
+      "Akun baru akan dimulai dengan workspace cloud kosong. Progres lama pada perangkat ini akan dipindahkan ke arsip lokal. Setelah masuk ke workspace baru, kamu bisa mengunduh arsip itu melalui menu Apresiasi Developer. Progres lama tidak dihapus dari arsip. Lanjutkan?"
     );
     if (!proceed) return;
 
@@ -446,9 +446,14 @@
         const archiveKey = DETACHED_DEVICE_BACKUP_PREFIX + stamp;
         // Archive first. If storage is full, stop without removing the original data.
         localStorage.setItem(archiveKey, context.raw);
-        // The archive remains in local storage and can be exported later from Apresiasi Developer.
-        localStorage.removeItem(KEY);
       }
+      // Unload the old learning app before removing its workspace. Otherwise its
+      // in-memory state can write the old progress back into LocalStorage.
+      await new Promise(resolve => {
+        frame.addEventListener("load", resolve, { once: true });
+        frame.src = "about:blank";
+      });
+      if (context.raw) localStorage.removeItem(KEY);
       revision = 0;
       serverXp = 0;
       lastLocalXp = 0;
@@ -459,7 +464,7 @@
       frame.src = "/legacy/index.html";
       subscribeWorkspaceRealtime(currentUser.id);
       setSync("Workspace baru siap", "ok");
-      setWarning("Akun baru memakai workspace cloud kosong. Data perangkat sebelumnya tetap tersimpan dalam arsip lokal dan file cadangan; buka menu Apresiasi Developer untuk mengekspor arsip tersebut.");
+      setWarning("Akun baru memakai workspace cloud kosong. Data perangkat sebelumnya tetap tersimpan dalam arsip lokal; buka menu Apresiasi Developer untuk mengekspornya sebagai file cadangan.");
     } catch (error) {
       console.error("Could not preserve the previous device workspace:", error);
       setMessage(choiceMessage, "Cadangan lokal tidak berhasil disimpan. Data lama tidak dihapus. Kosongkan ruang penyimpanan atau unduh cadangan melalui browser, lalu coba lagi.", true);
