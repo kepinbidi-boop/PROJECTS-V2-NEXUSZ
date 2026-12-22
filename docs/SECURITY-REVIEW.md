@@ -33,7 +33,7 @@ The first protected bank contains 52 questions from 13 existing subjects. This i
 ## Required before production
 
 1. Expand and maintain the protected question bank; add more questions and validate that all active subject IDs map correctly to the course catalog.
-2. Add atomic per-user daily attempt admission inside the database; the current Edge Function checks the daily attempt count before insert, so concurrent starts could race.
+2. Retain the database advisory-lock admission check for the 20 daily attempt limit and include it in release regression tests.
 3. Re-review the remaining three privileged RPCs and their grants. Do not switch them to `SECURITY INVOKER` blindly; the current browser role intentionally lacks direct write privileges on the underlying tables.
 4. Complete SMTP setup and test real email confirmation and password recovery with a non-owner test account.
 5. Complete real-account, multi-device, online/offline end-to-end tests, including a full verified quiz attempt.

@@ -60,10 +60,8 @@ begin
     raise exception 'Expected four seeded PPKn questions, got %', coalesce(jsonb_array_length(v_snapshot),0);
   end if;
 
-  insert into public.verified_quiz_attempts(
-    id,user_id,subject_id,question_snapshot,expires_at
-  ) values (
-    v_attempt,v_user,'ppkn',v_snapshot,now()+interval '30 minutes'
+  v_attempt := public.create_verified_quiz_attempt(
+    v_user,'ppkn',v_snapshot,now()+interval '30 minutes'
   );
 
   v_result := public.complete_verified_quiz_attempt(v_user,v_attempt,v_answers);
@@ -92,6 +90,38 @@ begin
       'public.complete_verified_quiz_attempt(uuid,uuid,jsonb)','EXECUTE'),
     'function execute is service_role only'
   );
+
+  insert into auth.users (
+    id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_anonymous
+  ) values (
+    'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    'authenticated', 'authenticated', 'nexus-quiz-limit@example.invalid', '',
+    now(), '{}'::jsonb, '{}'::jsonb, now(), now(), false
+  );
+
+  for i in 1..20 loop
+    perform public.create_verified_quiz_attempt(
+      'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      'ppkn',
+      v_snapshot,
+      now()+interval '20 minutes'
+    );
+  end loop;
+
+  begin
+    perform public.create_verified_quiz_attempt(
+      'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      'ppkn',
+      v_snapshot,
+      now()+interval '20 minutes'
+    );
+    insert into pg_temp.v3_verified_quiz_results values
+      ('daily quiz-start limit is atomic',false,'21st start unexpectedly succeeded');
+  exception when sqlstate 'P0001' then
+    insert into pg_temp.v3_verified_quiz_results values
+      ('daily quiz-start limit is atomic',true,'21st start rejected after 20 admitted attempts');
+  end;
 end
 $tests$;
 
