@@ -17,8 +17,10 @@ test('browser quiz UI does not check verified answers before submission', () => 
   assert.match(legacy, /if \(!qs\.verified && answered !== null/);
   assert.match(legacy, /Benar atau salah akan ditampilkan setelah semua jawaban diperiksa server/);
   assert.match(legacy, /nexus-tav:verified-quiz-submit/);
-  assert.match(edge, /correct_option/);
+  assert.match(migration, /correct_option/);
   assert.match(migration, /complete_verified_quiz_attempt/);
+  assert.match(edge, /select\("id,prompt,options"\)/);
+  assert.doesNotMatch(edge, /correct_option/);
 });
 
 test('browser-originated legacy XP is blocked in authenticated mode', () => {
