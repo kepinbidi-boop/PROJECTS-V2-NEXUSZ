@@ -24,6 +24,7 @@ jobs:
           node --check cloudflare/worker.js
           node --check cloudflare/worker-v3-social.js
           node --check public/community.js
+          node --check public/learning-enhancements.js
       - name: Install Playwright browser test runtime
         run: npm install --no-save --no-package-lock playwright@1.66.1
       - name: Install Chromium for browser smoke tests
@@ -64,4 +65,4 @@ jobs:
       - name: Run verified quiz client contract checks
         run: node --test tests/verified-quiz-client.test.cjs
       - name: Run brand, privacy, visual, game and media readiness checks
-        run: node --test tests/brand-monetization.test.cjs
+        run: node --test tests/brand-monetization.test.cjs tests/learning-enhancements.test.cjs
