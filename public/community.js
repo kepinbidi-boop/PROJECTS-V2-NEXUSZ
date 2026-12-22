@@ -12,17 +12,27 @@ function person(name,tag,id,actionLabel,action){
  const el=document.createElement("div");el.className="person";const info=document.createElement("div");info.innerHTML="<strong>"+esc(name)+"</strong><small>"+esc(tag)+"</small>";el.append(info);
  const btn=document.createElement("button");btn.textContent=actionLabel;btn.onclick=action;el.append(btn);return el;
 }
+function closeChat(message){
+ if(pollTimer)clearInterval(pollTimer);pollTimer=null;currentFriend=null;lastMessageId=null;lastMessageTime=null;
+ $("chatTitle").textContent="Pesan privat";$("messages").innerHTML='<p class="muted">'+esc(message||"Pilih teman untuk membuka chat.")+'</p>';
+ $("messageInput").disabled=true;$("sendBtn").disabled=true;$("reportBtn").disabled=true;$("blockBtn").disabled=true;
+}
 async function loadRequests(){
  const d=await api("requests");$("incoming").replaceChildren();$("outgoing").replaceChildren();
  if(!d.incoming.length)$("incoming").innerHTML='<p class="muted">Belum ada permintaan.</p>';
  for(const r of d.incoming){const e=person(r.display_name,r.friend_tag,r.requester_id,"Terima",async()=>{try{await api("respond","POST",{id:r.id,accept:true});await loadRequests();await loadFriends();say("Teman berhasil ditambahkan.");}catch(e){say(e.message,true);}});const b=document.createElement("button");b.className="secondary";b.textContent="Tolak";b.onclick=async()=>{try{await api("respond","POST",{id:r.id,accept:false});await loadRequests();say("Permintaan ditolak.");}catch(e){say(e.message,true);}};e.append(b);$("incoming").append(e);}
  if(!d.outgoing.length)$("outgoing").innerHTML='<p class="muted">Belum ada permintaan.</p>';
- for(const r of d.outgoing)$("outgoing").append(person(r.display_name,r.friend_tag,r.id,"Menunggu",()=>say("Permintaan masih menunggu jawaban.")));
+ for(const r of d.outgoing)$("outgoing").append(person(r.display_name,r.friend_tag,r.id,"Batalkan",async()=>{try{await api("cancel","POST",{id:r.id});await loadRequests();say("Permintaan teman dibatalkan.");}catch(e){say(e.message,true);}}));
 }
 async function loadFriends(){
  const d=await api("friends");$("friends").replaceChildren();
  if(!d.friends.length)$("friends").innerHTML='<p class="muted">Belum ada teman.</p>';
- for(const f of d.friends){const e=person(f.display_name,f.friend_tag,f.user_id,"Chat",()=>openChat(f));$("friends").append(e);}
+ for(const f of d.friends){
+   const e=person(f.display_name,f.friend_tag,f.user_id,"Chat",()=>openChat(f));
+   const remove=document.createElement("button");remove.className="secondary";remove.textContent="Hapus";
+   remove.onclick=async()=>{if(!confirm("Hapus "+f.display_name+" dari daftar teman? Akses percakapan akan dihentikan."))return;try{await api("remove","POST",{user_id:f.user_id});if(currentFriend?.user_id===f.user_id)closeChat("Pertemanan dihapus. Pilih teman lain untuk chat.");await loadFriends();await loadRequests();say("Pertemanan dihapus.");}catch(e){say(e.message,true);}};
+   e.append(remove);$("friends").append(e);
+ }
 }
 async function openChat(f){
  currentFriend=f;$("chatTitle").textContent="Chat • "+f.display_name;$("messageInput").disabled=false;$("sendBtn").disabled=false;$("reportBtn").disabled=false;$("blockBtn").disabled=false;
@@ -38,7 +48,7 @@ async function loadMessages(reset){
 $("searchBtn").onclick=async()=>{try{const d=await api("search?tag="+encodeURIComponent($("searchTag").value.trim().toUpperCase()));$("searchResult").replaceChildren();if(!d.profile){$("searchResult").textContent="Tag tidak ditemukan atau pemilik tidak mengaktifkan penemuan.";return;}const e=person(d.profile.display_name,d.profile.friend_tag,d.profile.user_id,"Tambah teman",async()=>{try{await api("request","POST",{tag:d.profile.friend_tag});say("Permintaan teman dikirim.");await loadRequests();}catch(x){say(x.message,true);}});$("searchResult").append(e);}catch(e){say(e.message,true);}};
 $("discoverable").onchange=async()=>{try{await api("discoverable","POST",{enabled:$("discoverable").checked});say($("discoverable").checked?"Tag dapat ditemukan dengan pencarian tepat.":"Tag kembali tersembunyi.");}catch(e){say(e.message,true);$("discoverable").checked=!$("discoverable").checked;}};
 $("sendForm").onsubmit=async e=>{e.preventDefault();if(!currentFriend)return;const body=$("messageInput").value.trim();if(!body)return;try{await api("send","POST",{conversation:currentFriend.conversation_id,body});$("messageInput").value="";await loadMessages(false);say("Pesan terkirim.");}catch(x){say(x.message,true);}};
-$("blockBtn").onclick=async()=>{if(!currentFriend||!confirm("Blokir teman ini? Pesan baru akan dihentikan."))return;try{await api("block","POST",{user_id:currentFriend.user_id});currentFriend=null;$("messageInput").disabled=true;$("sendBtn").disabled=true;$("reportBtn").disabled=true;$("blockBtn").disabled=true;if(pollTimer)clearInterval(pollTimer);await loadFriends();say("Teman diblokir.");}catch(e){say(e.message,true);}};
+$("blockBtn").onclick=async()=>{if(!currentFriend||!confirm("Blokir teman ini? Pesan baru akan dihentikan."))return;try{await api("block","POST",{user_id:currentFriend.user_id});currentFriend=null;$("messageInput").disabled=true;$("sendBtn").disabled=true;$("reportBtn").disabled=true;closeChat("Teman diblokir. Pilih teman lain untuk chat.");await loadFriends();say("Teman diblokir.");}catch(e){say(e.message,true);}};
 $("reportBtn").onclick=async()=>{const id=lastMessageId;if(!id){say("Belum ada pesan untuk dilaporkan.",true);return;}const reason=prompt("Alasan laporan (min. 3 karakter):");if(!reason)return;try{await api("report","POST",{message_id:id,reason});say("Laporan tersimpan untuk ditinjau.");}catch(e){say(e.message,true);}};
 async function start(){
  if(!window.supabase||!window.NEXUS_ONLINE_CONFIG){say("Library akun belum siap. Muat ulang halaman.",true);return;}
