@@ -264,7 +264,7 @@
   }
 
   async function bootAuthenticatedSession(session) {
-    if (activeSessionBoot) return;
+    if (passwordRecoveryMode || activeSessionBoot) return;
     activeSessionBoot = true;
     currentUser = session.user;
     setMessage(authMessage, "");
@@ -275,6 +275,9 @@
         readXpTotal(),
         Promise.resolve(parseLocal())
       ]);
+      // A password-recovery callback can arrive while the account bootstrap
+      // requests are in flight. Never let that bootstrap replace the recovery UI.
+      if (passwordRecoveryMode) return;
       serverXp = xpTotal;
       const local = localStateOrNull(parsedLocal);
 
@@ -707,7 +710,8 @@
         showAuth(error.message);
         return;
       }
-      if (data.session) bootAuthenticatedSession(data.session);
+      if (passwordRecoveryMode) showPasswordRecovery();
+      else if (data.session) bootAuthenticatedSession(data.session);
       else showAuth();
     }).catch(error => showAuth(error.message || "Gagal memeriksa sesi akun."));
   }
