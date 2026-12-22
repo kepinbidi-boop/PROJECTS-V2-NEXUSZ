@@ -19,6 +19,8 @@ test('public brand and creator credit use Pembelajaran AI / Narevv', () => {
   assert.match(about, /Narevv/);
   assert.match(legacy, /Winaxa/);
   assert.match(home, /Pembelajaran AI/);
+  assert.match(home, /tutor AI generatif belum aktif/);
+  assert.match(home, /mengekstrak kalimat informatif/);
   assert.doesNotMatch(legacy, /Desta Winaza/);
   // Legacy backup identifiers deliberately stay unchanged for existing exports.
   assert.match(legacy, /app:'Nexus TAV'/);

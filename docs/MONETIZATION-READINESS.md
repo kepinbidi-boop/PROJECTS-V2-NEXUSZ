@@ -7,6 +7,8 @@
 
 ## 1. Current reality
 
+The staging Worker serves the required legal/static routes and sets `X-Robots-Tag: noindex, nofollow` so the temporary `workers.dev` origin is not intended to appear in search results. When a production domain is chosen, the production Worker must remove that staging noindex header and publish correct canonical URLs, robots.txt, and sitemap.xml for the production hostname.
+
 The website has a public brand, About page, draft Privacy Policy, Terms, and Editorial Policy. It now has subject-specific Wikimedia Commons visual lookup with creator/license attribution, a grouped source page, a timed sprint game, and a Music Studio with local ambient audio and official YouTube embeds.
 
 These improvements do not make the site automatically eligible for advertising. The learning content, private quiz bank, source links, operator/contact details, user consent workflow, and production hosting still need review.

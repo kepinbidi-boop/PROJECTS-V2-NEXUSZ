@@ -55,3 +55,5 @@ button:not(:disabled):active{transform:scale(.98)}
 .noscript{padding:30px;text-align:center}
 .gateway-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:0 18px 26px;color:#7f93ad;font-size:11px}.gateway-footer a{color:#9fc5ff;text-decoration:underline;text-underline-offset:3px}.gateway-footer a:hover{color:#fff}
 @media(max-width:700px){.cloud-controls{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between}.cloud-controls .bar-btn{flex:1;min-width:0}.auth-card,.choice-card{padding:25px 20px;border-radius:22px}.online-bar{height:auto;min-height:58px;padding:9px 10px;flex-wrap:wrap}.bar-right{width:100%;justify-content:space-between;gap:6px}.account-label{display:none}.bar-btn{padding:8px 9px;font-size:9px}.sync-status{font-size:9px}}
+
+.ai-disclosure{margin:18px 0 0;padding:11px 13px;border:1px solid rgba(148,163,184,.13);border-radius:14px;background:rgba(148,163,184,.045);color:#9aabc1;font-size:11px;line-height:1.65}
