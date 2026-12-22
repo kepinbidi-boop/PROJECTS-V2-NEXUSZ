@@ -75,6 +75,14 @@
     return xp;
   }
 
+  function retainPendingAfterFailure(alreadyRetained, queue, failedIndex) {
+    if (!Array.isArray(alreadyRetained) || !Array.isArray(queue) ||
+        !Number.isInteger(failedIndex) || failedIndex < 0 || failedIndex > queue.length) {
+      throw new Error("Keadaan antrean XP tidak valid.");
+    }
+    return [...alreadyRetained, ...queue.slice(failedIndex)];
+  }
+
   function hasMeaningfulLegacyData(state) {
     if (!state || typeof state !== "object") return false;
     const stats = state.stats || {};
@@ -107,6 +115,7 @@
     mergeForDevice,
     legacyXpReason,
     legacyImportXp,
+    retainPendingAfterFailure,
     hasMeaningfulLegacyData
   });
 });

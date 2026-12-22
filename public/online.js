@@ -326,10 +326,7 @@
         p_reason: event.reason
       });
       if (error) {
-        const retryQueue = [
-          ...remaining,
-          ...queue.slice(index).filter(item => item.userId !== currentUser.id)
-        ];
+        const retryQueue = Core.retainPendingAfterFailure(remaining, queue, index);
         writePending(retryQueue);
         throw error;
       }
@@ -357,9 +354,11 @@
     // XP is accepted only from the exact V2 addXP activity message. Direct
     // LocalStorage edits never become XP awards.
     let xpFlush = { dailyCapReached: false };
+    let xpSyncFailed = false;
     try {
       xpFlush = await flushXpQueue();
     } catch (error) {
+      xpSyncFailed = true;
       console.error("XP sync queued:", error);
       setSync("XP menunggu jaringan", "error");
       setWarning("Aktivitas XP tersimpan dalam antrean lokal. Jangan hapus data situs sebelum sinkronisasi selesai.");
@@ -377,7 +376,9 @@
     try {
       await saveWorkspace(parsed.state, revision);
       setSync("Tersinkron", "ok");
-      if (xpFlush.dailyCapReached) {
+      if (xpSyncFailed) {
+        setWarning("Workspace tersinkron, tetapi sebagian XP masih menunggu jaringan. Event yang belum terkirim tetap berada di antrean perangkat.");
+      } else if (xpFlush.dailyCapReached) {
         setWarning("Batas 25 aktivitas XP harian sudah tercapai. XP latihan berikutnya tidak ditambahkan ke saldo hari ini.");
       } else if (rejectedLocalXpChange) {
         setWarning("Perubahan XP lokal tanpa catatan aktivitas latihan ditolak. Saldo akun tetap mengikuti ledger server.");

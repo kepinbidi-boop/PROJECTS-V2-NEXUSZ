@@ -111,3 +111,21 @@ test('legacy states with only study time, favorites or game stats are still impo
   assert.equal(Core.hasMeaningfulLegacyData({ favorites: ['math'] }), true);
   assert.equal(Core.hasMeaningfulLegacyData({ gameStats: { played: 1 } }), true);
 });
+
+
+test('XP retry keeps the failed event and every later queued event', () => {
+  const earlierOtherAccount = [{ id: 'other-1', userId: 'user-b' }];
+  const queue = [
+    { id: 'done-1', userId: 'user-a' },
+    { id: 'failed-1', userId: 'user-a' },
+    { id: 'later-1', userId: 'user-a' },
+    { id: 'other-2', userId: 'user-b' }
+  ];
+  const retry = Core.retainPendingAfterFailure(earlierOtherAccount, queue, 1);
+  assert.deepEqual(retry.map(item => item.id), ['other-1', 'failed-1', 'later-1', 'other-2']);
+});
+
+test('XP retry helper rejects invalid queue offsets', () => {
+  assert.throws(() => Core.retainPendingAfterFailure([], [], -1), /antrean/i);
+  assert.throws(() => Core.retainPendingAfterFailure({}, [], 0), /antrean/i);
+});
