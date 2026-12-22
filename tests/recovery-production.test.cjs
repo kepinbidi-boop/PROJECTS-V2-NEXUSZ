@@ -284,3 +284,31 @@ test('BLOCKED: actual IndexedDB transaction abort/recovery cannot be tested thro
   await h.app.importLearningData(fileOf(currentBackup));
   assert.equal(h.indexed.records.has('active-transaction'), true);
 });
+
+
+test('failed startup exposes recovery controls on the actual login view', () => {
+  const initStart = script.indexOf('                init() {', appStart);
+  const guardStart = script.indexOf('if (this.load() === false)', initStart);
+  const guardEnd = script.indexOf('if (!this.state.practiceAnswers)', guardStart);
+  const guard = script.slice(guardStart, guardEnd);
+  assert.match(guard, /getElementById\('loginView'\)/);
+  assert.match(guard, /getElementById\('appView'\)/);
+  assert.match(guard, /startupRawRecoveryExport/);
+  assert.match(guard, /startupBackupImportInput/);
+  assert.match(guard, /this\.exportRawRecovery\(\)/);
+  assert.match(guard, /this\.importLearningData\(file\)/);
+  assert.match(guard, /loginForm\.classList\.add\('hidden'\)/);
+});
+
+test('raw recovery export reports success and failed-load restore requires raw export first', () => {
+  const body = script.slice(appStart, appEnd);
+  const rawStart = body.indexOf('exportRawRecovery()');
+  const rawEnd = body.indexOf('async importLearningData(file)', rawStart);
+  const rawMethod = body.slice(rawStart, rawEnd);
+  assert.match(rawMethod, /return true/);
+  assert.match(rawMethod, /return false/);
+  const importStart = body.indexOf('async importLearningData(file)');
+  const importEnd = body.indexOf('showLogin()', importStart);
+  const importer = body.slice(importStart, importEnd);
+  assert.match(importer, /if\(this\.loadFailed\).*?this\.exportRawRecovery\(\)!==true/s);
+});
