@@ -292,7 +292,73 @@
     const baseRender = app.render.bind(app);
     const baseNavigate = app.navigate.bind(app);
     const generalSubjects = S2;
-    const tavCategory = baseGetAll().map(s => s.category).find(c => c && c.id === "tav");
+    const initialSubjects = baseGetAll();
+    const tavCategory = initialSubjects.map(s => s.category).find(c => c && c.id === "tav");
+    const officialBase = "https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/";
+    const phaseESources = {
+      ppkn: { label: "Pendidikan Pancasila — Fase E (CP/ATP)", url: officialBase + "sd-sma/pendidikan-pancasila/fase-e/" },
+      bindo: { label: "Bahasa Indonesia — Fase E (CP/ATP)", url: officialBase + "sd-sma/bahasa-indonesia/fase-e/" },
+      binggris: { label: "Bahasa Inggris — Fase E (CP/ATP)", url: officialBase + "sd-sma/bahasa-inggris/fase-e/" },
+      mtk: { label: "Matematika — Fase E (CP/ATP)", url: officialBase + "sd-sma/matematika/fase-e/" },
+      sejarah: { label: "Sejarah — Fase E (CP/ATP)", url: officialBase + "sd-sma/sejarah/fase-e/" },
+      informatika: { label: "Informatika — Fase E (CP/ATP)", url: officialBase + "sd-sma/informatika/fase-e/" },
+      pipas: { label: "Projek IPAS SMK — Fase E", url: officialBase + "smk/projek-ilmu-pengetahuan-alam-dan-sosial/" },
+      k3lh: { label: "Dasar-dasar Teknik Elektronika SMK — Fase E", url: officialBase + "smk/dasar-dasar-teknik-elektronika/" },
+      dle: { label: "Dasar-dasar Teknik Elektronika SMK — Fase E", url: officialBase + "smk/dasar-dasar-teknik-elektronika/" },
+      alatukur: { label: "Dasar-dasar Teknik Elektronika SMK — Fase E", url: officialBase + "smk/dasar-dasar-teknik-elektronika/" },
+      psav: { label: "Teknik Audio Video SMK — Fase F, kelas XI–XII", url: officialBase + "smk/teknik-audio-video/" },
+      mikro: { label: "Teknik Audio Video SMK — Fase F, kelas XI–XII", url: officialBase + "smk/teknik-audio-video/" }
+    };
+    initialSubjects.forEach((viewSubject) => {
+      const subject = viewSubject.category?.subjects?.find(item => item.id === viewSubject.id) || viewSubject;
+      const source = phaseESources[subject.id];
+      if (!source) return;
+      const kept = (subject.sources || []).filter(item => !/Fase F/i.test(item.label || ""));
+      subject.sources = [source, ...kept.filter(item => item.url !== source.url)].slice(0, 6);
+      if (["psav","mikro"].includes(subject.id)) {
+        subject.curriculumMeta = {
+          ...(subject.curriculumMeta || {}),
+          phaseLabel: "Fase F • Konsentrasi Teknik Audio Video • XI–XII",
+          phaseNotice: "Materi lanjutan konsentrasi; bukan fondasi Fase E kelas X."
+        };
+      } else {
+        subject.curriculumMeta = {
+          ...(subject.curriculumMeta || {}),
+          phaseLabel: "Fase E • Kelas X SMK",
+          phaseNotice: "Urutan materi Semester 1/2 mengikuti ATP sekolah."
+        };
+      }
+    });
+    const specificSemesterSources = {
+      "s2-ppkn": phaseESources.ppkn,
+      "s2-bindo": phaseESources.bindo,
+      "s2-binggris": phaseESources.binggris,
+      "s2-mtk": phaseESources.mtk,
+      "s2-sejarah": phaseESources.sejarah,
+      "s2-informatika": phaseESources.informatika,
+      "s2-pipas": phaseESources.pipas,
+      "tav-s2-fase-e": phaseESources.dle
+    };
+    generalSubjects.forEach((subject) => {
+      const source = specificSemesterSources[subject.id];
+      if (source) subject.sources = [source, ...sourceMap.filter(item => item.url !== source.url)];
+    });
+    const pabp = generalSubjects.find(subject => subject.id === "s2-pabp");
+    if (pabp) pabp.sources = [
+      { label: "Portal CP & ATP Pendidikan Agama dan Budi Pekerti — pilih mata pelajaran sesuai agama", url: officialBase },
+      { label: "Buku dan sumber belajar SIBI", url: "https://buku.kemdikbud.go.id/" }
+    ];
+    encyclopedia.sources = [
+      phaseESources.dle,
+      { label: "Texas Instruments — Datasheet dan referensi komponen", url: "https://www.ti.com/" },
+      { label: "onsemi — Datasheet dan referensi komponen", url: "https://www.onsemi.com/" },
+      { label: "Microchip — Datasheet dan dokumentasi", url: "https://www.microchip.com/" }
+    ];
+    tavSemester2.sources = [
+      phaseESources.dle,
+      { label: "Teknik Audio Video SMK — Fase F kelas XI–XII", url: phaseESources.psav.url },
+      { label: "Keselamatan listrik — OSHA", url: "https://www.osha.gov/electrical" }
+    ];
     const addOnce = (category, item) => {
       if (category && !category.subjects.some(s => s.id === item.id)) category.subjects.push(item);
     };
