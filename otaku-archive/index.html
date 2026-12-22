@@ -86,7 +86,7 @@ const KITSU="https://kitsu.io/api/edge";
 const SUPABASE_URL="https://lhcuosjclpsabtbkphsv.supabase.co";
 const SUPABASE_KEY="sb_publishable_3vhpWzR9aOt6keP069pSOA_KzgZ2NNv";
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
-let authUser=null,cloudHydrating=false,cloudTimer=null,assistantConversationId=null,assistantMessages=[],assistantSending=false,pendingConfirmAction=null;
+let authUser=null,authReady=false,cloudHydrating=false,cloudTimer=null,cloudSyncInFlight=false,cloudSyncPending=false,hydrationToken=0,assistantConversationId=null,assistantMessages=[],assistantSending=false,pendingConfirmAction=null;
 const state={page:"home",catalog:[],query:"",category:"anime",filter:"all",selected:null,loading:false,searchTimer:null};
 const blankData=()=>({version:1,profile:{name:"Narevv",bio:"Collecting stories, one episode at a time.",joined:new Date().toISOString()},library:[],reviews:[],diary:[],lists:[]});
 function loadDataFromKey(key){try{const raw=localStorage.getItem(key);if(!raw)return blankData();const d=JSON.parse(raw);return {...blankData(),...d,profile:{...blankData().profile,...(d.profile||{})},library:Array.isArray(d.library)?d.library:[],reviews:Array.isArray(d.reviews)?d.reviews:[],diary:Array.isArray(d.diary)?d.diary:[],lists:Array.isArray(d.lists)?d.lists:[]};}catch(e){console.warn("Local archive could not be read",e);return blankData();}}
@@ -104,6 +104,9 @@ function mergeById(remote,local){const map=new Map();for(const item of remote||[
 function scheduleCloudSync(){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>syncToCloud().catch(error=>{console.error("Cloud sync failed",error);setCloudStatus("Cloud sync failed: "+(error.message||"unknown error"));}),900);}
 async function syncToCloud(){
  if(!authUser||cloudHydrating)return;
+ if(cloudSyncInFlight){cloudSyncPending=true;return;}
+ cloudSyncInFlight=true;
+ try{
  setCloudStatus("Syncing archive…");
  const uid=authUser.id;
  const profileResult=await supabase.from("profiles").upsert({id:uid,display_name:data.profile.name||"Narevv",bio:data.profile.bio||"",updated_at:data.profile.updatedAt||new Date().toISOString()},{onConflict:"id"});
@@ -131,9 +134,14 @@ async function syncToCloud(){
  }
  if(listItemRows.length){const result=await supabase.from("custom_list_items").upsert(listItemRows,{onConflict:"user_id,client_id"});if(result.error)throw result.error;}
  setCloudStatus("Cloud sync is up to date");
+ }finally{
+  cloudSyncInFlight=false;
+  if(cloudSyncPending){cloudSyncPending=false;scheduleCloudSync();}
+ }
 }
 async function hydrateCloud(){
  if(!authUser)return;
+ const runToken=++hydrationToken;
  cloudHydrating=true;setCloudStatus("Loading cloud archive…");
  const uid=authUser.id;
  const guestSnapshot=data;
@@ -150,6 +158,7 @@ async function hydrateCloud(){
    supabase.from("custom_lists").select("*").eq("user_id",uid).order("created_at",{ascending:false}),
    supabase.from("custom_list_items").select("*").eq("user_id",uid).order("sort_order")
   ]);
+  if(runToken!==hydrationToken||authUser?.id!==uid)return;
   for(const result of results)if(result.error)throw result.error;
   const [profileRows,libraryRows,reviewRows,diaryRows,listRows,listItemRows]=results.map(result=>result.data);
   if(profileRows){const localChanged=Date.parse(data.profile.updatedAt||"")>Date.parse(profileRows.updated_at||"");if(!localChanged)data.profile={...data.profile,name:profileRows.display_name||data.profile.name,bio:profileRows.bio||"",updatedAt:profileRows.updated_at};}
@@ -177,7 +186,7 @@ async function hydrateCloud(){
   if(hadLocal)await syncToCloud();
   if(migrateGuest){localStorage.setItem(migrationKey(uid),"1");localStorage.removeItem(STORE_KEY);}
   updateAuthButton();render();toast("Cloud archive loaded.");
- }catch(error){cloudHydrating=false;console.error("Cloud hydration failed",error);setCloudStatus("Cloud sync unavailable");toast("Cloud sync error: "+(error.message||"unknown error"));}
+ }catch(error){if(runToken!==hydrationToken)return;cloudHydrating=false;if(migrateGuest)data=guestSnapshot;console.error("Cloud hydration failed",error);setCloudStatus("Cloud sync unavailable");render();toast("Cloud sync error: "+(error.message||"unknown error"));}
 }
 function openAuthModal(mode){
  const signup=mode==="signup";
@@ -315,7 +324,7 @@ function assistantPage(){
  return pageHeader("ARCHIVE COMPANION","Archive Assistant","A thoughtful AI companion for the stories you collect.")+'<div class="panel"><div class="panel-title"><h3>✧ Archive Assistant</h3><span class="chip">GPT-6 Luna · 20 requests / 24h</span></div><div class="assistant-messages" id="assistantMessages">'+history+'</div><div class="field"><label for="assistantInput">Your message</label><textarea id="assistantInput" maxlength="4000" placeholder="Ask about your library, compare two series, or request spoiler-aware recommendations…"></textarea></div><div class="assistant-actions"><button class="button secondary small" id="assistantNewChat">New chat</button><button class="button" id="assistantSend" '+(assistantSending?"disabled":"")+'>'+(assistantSending?"Thinking…":"Send message")+'</button></div><p class="source-note">Privacy: your message and up to 30 recent library titles (type, status, score, progress) are sent to the AI provider. Your reviews and diary are not sent as context. Chat history is stored privately under your account. AI usage is limited to 20 requests per 24 hours.</p></div>';
 }
 function profilePage(){return pageHeader("YOUR IDENTITY","Profile","A small corner that represents your taste and your archive.")+(authUser?'<div class="panel section"><div class="panel-title"><h3>☁ Cloud account</h3><span class="chip">Signed in</span></div><p class="source-note">Your library, reviews, diary, lists, and profile sync to your private account. Changes save automatically.</p><button class="button secondary small" id="profileSignOut">Sign out</button></div>':'<div class="panel section"><div class="panel-title"><h3>☁ Cloud account</h3><span class="chip">Local only</span></div><p class="source-note">Your archive is saved on this device. Sign in or create an account to enable private cloud sync and access your library on other devices.</p><button class="button small" id="profileSignIn">Sign in / Create account</button></div>')+'<div class="profile-hero"><div class="profile-avatar">'+esc(initials(data.profile.name))+'</div><div><h2>'+esc(data.profile.name)+'</h2><p>'+esc(data.profile.bio)+'</p><p style="margin-top:7px;font-size:10px">Member since '+formatDate(data.profile.joined)+'</p></div></div><div class="panel section"><div class="panel-title"><h3>Profile settings</h3></div><div class="field"><label for="profileName">Display name</label><input id="profileName" maxlength="30" value="'+esc(data.profile.name)+'"></div><div class="field"><label for="profileBio">Bio</label><textarea id="profileBio" maxlength="160">'+esc(data.profile.bio)+'</textarea></div><button class="button small" id="saveProfile">Save profile</button></div><div class="panel section"><div class="panel-title"><h3>Data & privacy</h3></div><p class="source-note">Export a backup at any time. Signed-in records are stored in your private cloud account; account-wide deletion is not enabled yet.</p><button class="button secondary small" id="exportFromProfile">Export backup</button>'+(authUser?"":' <button class="button ghost small" id="clearData">Clear guest archive</button>')+'</div>';}
-function render(){document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===state.page));const root=document.getElementById("content");const pages={home:homePage,discover:discoverPage,library:libraryPage,diary:diaryPage,reviews:reviewsPage,lists:listsPage,statistics:statisticsPage,assistant:assistantPage,profile:profilePage};root.innerHTML=(pages[state.page]||homePage)();document.getElementById("topName").textContent=data.profile.name;document.getElementById("topAvatar").textContent=initials(data.profile.name);}
+function render(){const root=document.getElementById("content");if(!authReady){root.innerHTML='<div class="panel" style="margin:30px auto;max-width:560px"><div class="eyebrow">OTAKU ARCHIVE</div><h2 style="font:800 22px Manrope">Restoring your archive…</h2><p class="source-note">Checking the saved session before showing account data.</p></div>';return;}document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===state.page));const pages={home:homePage,discover:discoverPage,library:libraryPage,diary:diaryPage,reviews:reviewsPage,lists:listsPage,statistics:statisticsPage,assistant:assistantPage,profile:profilePage};root.innerHTML=(pages[state.page]||homePage)();document.getElementById("topName").textContent=data.profile.name;document.getElementById("topAvatar").textContent=initials(data.profile.name);}
 function goto(page){state.page=page;render();window.scrollTo({top:0,behavior:"smooth"});if(page==="discover"&&!state.catalog.length)loadTrending();if(page==="assistant"&&authUser)loadAssistantHistory();}
 function findLocal(id){return data.library.find(m=>m.id===id)||state.catalog.find(m=>m.id===id);}
 function openDetails(id){const m=findLocal(id);if(!m)return;state.selected=m;const saved=data.library.some(x=>x.id===m.id);openModal(mediaTitle(m),'<div class="detail-layout"><div>'+poster(m)+'</div><div><h3>'+esc(mediaTitle(m))+'</h3><div class="media-sub" style="justify-content:flex-start;gap:12px"><span>'+esc((m.type||"anime").toUpperCase())+'</span><span>★ '+esc(m.rating||"—")+'</span><span>'+esc(m.year||"—")+'</span></div><p>'+esc(m.synopsis||"No synopsis available.")+'</p><div class="hero-meta"><span class="chip">Source: '+esc(m.provider||"Manual")+'</span>'+(m.episodes?'<span class="chip">'+esc(m.episodes)+' episodes</span>':"")+(m.chapters?'<span class="chip">'+esc(m.chapters)+' chapters</span>':"")+'</div>'+(m.url?'<a class="source-note" target="_blank" rel="noopener" href="'+esc(m.url)+'">View source ↗</a>':"")+'</div></div><div class="modal-actions"><button class="button secondary" data-action="close-modal">Close</button>'+(saved?'<button class="button" data-action="update-selected">Update progress</button>':'<button class="button" data-action="save-selected">＋ Add to library</button>')+'</div>');}
@@ -369,8 +378,8 @@ if(state.loading){results.innerHTML='<div class="source-note">Searching catalogu
 results.innerHTML=state.catalog.slice(0,6).map(m=>'<article class="media-card" data-catalog-add="'+esc(m.id)+'"><div class="poster">'+poster(m)+'</div><div class="media-info"><div class="media-title">'+esc(mediaTitle(m))+'</div><div class="media-sub"><span>'+esc(m.type)+'</span><span class="rating">'+(m.rating?"★ "+esc(m.rating):"")+'</span></div></div></article>').join("") || '<div class="source-note">No result yet. Try another title or add it manually.</div>';
 }
 render();updateAuthButton();
-supabase.auth.onAuthStateChange((event,session)=>{authUser=session?.user||null;updateAuthButton();if(event==="SIGNED_OUT"){cloudHydrating=false;assistantConversationId=null;assistantMessages=[];data=loadData();render();}});
-supabase.auth.getSession().then(({data:sessionData})=>{authUser=sessionData.session?.user||null;updateAuthButton();if(authUser)hydrateCloud();}).catch(error=>console.error("Auth session lookup failed",error));
+supabase.auth.onAuthStateChange((event,session)=>{authUser=session?.user||null;updateAuthButton();if(event==="SIGNED_OUT"){hydrationToken++;authReady=true;cloudHydrating=false;assistantConversationId=null;assistantMessages=[];data=loadData();render();}});
+supabase.auth.getSession().then(async({data:sessionData})=>{authUser=sessionData.session?.user||null;authReady=true;updateAuthButton();if(authUser)await hydrateCloud();else render();}).catch(error=>{authUser=null;authReady=true;updateAuthButton();console.error("Auth session lookup failed",error);render();});
 loadTrending();
 if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 })();
