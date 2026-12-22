@@ -420,7 +420,13 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
     );
 
     await page.locator('#refreshCloudBtn').click();
-    await page.waitForFunction(() => document.getElementById('syncStatus')?.textContent.includes('Cloud tersambung'), null, { timeout: 20000 });
+    await page.waitForFunction(() => {
+      const status = document.getElementById('syncStatus')?.textContent || '';
+      const warning = document.getElementById('syncWarning')?.textContent || '';
+      return status.includes('Cloud tersambung') || warning.includes('Gagal memuat ulang cloud') || warning.includes('Belum ada workspace cloud');
+    }, null, { timeout: 20000 });
+    const refreshOutcome = await page.evaluate(() => ({ status: document.getElementById('syncStatus')?.textContent || '', warning: document.getElementById('syncWarning')?.textContent || '' }));
+    assert.ok(refreshOutcome.status.includes('Cloud tersambung'), 'manual cloud refresh failed: ' + JSON.stringify(refreshOutcome));
     const refreshSnapshot = await page.evaluate(() => ({
       raw: localStorage.getItem('nexus_tav_ultra_detail_v2'),
       cloud: window.__backend.workspace,
