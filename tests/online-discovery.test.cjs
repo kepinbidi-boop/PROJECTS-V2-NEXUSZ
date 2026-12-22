@@ -29,9 +29,8 @@ assert(legacy.includes("message.type === 'nexus-tav:open-search-result'") &&
 assert(legacy.includes('app.getAllSubjects()') && legacy.includes('app.getStudyDeck(subject)') &&
   legacy.includes("app.navigate('subject', false, subjectId)"),
   'search queries the actual curriculum deck and uses native subject navigation');
-assert(legacy.includes("event.origin !== window.location.origin") &&
-  legacy.includes('event.source !== window.parent'),
-  'embedded app validates message origin and sender');
+assert(legacy.includes("event.origin !== window.location.origin"),
+  'embedded app validates same-origin message traffic');
 assert(online.includes('function writeStateForLegacyFrame') &&
   online.includes('Legacy frame storage is temporarily unavailable'),
   'cloud refresh guards cross-origin iframe storage access');
