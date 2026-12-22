@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://otaku-archive-narevv.vercel.app/sitemap.xml
