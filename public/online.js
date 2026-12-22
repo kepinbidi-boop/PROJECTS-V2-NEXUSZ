@@ -90,6 +90,88 @@
     syncWarning.classList.toggle("hidden", !message);
   }
 
+  function postToLegacy(message) {
+    try {
+      frame.contentWindow?.postMessage(message, window.location.origin);
+    } catch (error) {
+      console.warn("Could not message the learning frame:", error);
+    }
+  }
+
+  function sendSessionMode() {
+    postToLegacy({
+      type: "nexus-tav:session-mode",
+      authenticated: Boolean(currentUser)
+    });
+  }
+
+  function sendVerifiedQuizError(type, requestId, error) {
+    postToLegacy({
+      type,
+      requestId,
+      ok: false,
+      error: error instanceof Error ? error.message : "Permintaan quiz gagal."
+    });
+  }
+
+  async function handleVerifiedQuizStart(requestId, subjectId) {
+    try {
+      if (!currentUser || !client) throw new Error("Masuk ke akun untuk memakai quiz terverifikasi.");
+      if (typeof requestId !== "string" || typeof subjectId !== "string") {
+        throw new Error("Permintaan quiz tidak valid.");
+      }
+      const { data, error } = await client.functions.invoke("verified-quiz", {
+        body: { action: "start", subjectId }
+      });
+      if (error) throw error;
+      if (!data?.ok || !data.attemptId || !Array.isArray(data.questions) || !data.questions.length) {
+        throw new Error(data?.error || "Bank soal terverifikasi belum tersedia.");
+      }
+      postToLegacy({
+        type: "nexus-tav:verified-quiz-start-result",
+        requestId,
+        ok: true,
+        attemptId: data.attemptId,
+        subjectId: data.subjectId,
+        expiresAt: data.expiresAt,
+        questions: data.questions
+      });
+    } catch (error) {
+      console.error("Verified quiz start failed:", error);
+      sendVerifiedQuizError("nexus-tav:verified-quiz-start-result", requestId,
+        new Error(error?.message || "Gagal memulai quiz terverifikasi."));
+    }
+  }
+
+  async function handleVerifiedQuizSubmit(requestId, attemptId, answers) {
+    try {
+      if (!currentUser || !client) throw new Error("Sesi akun tidak aktif.");
+      if (typeof requestId !== "string" || typeof attemptId !== "string" || !Array.isArray(answers)) {
+        throw new Error("Jawaban quiz tidak valid.");
+      }
+      const { data, error } = await client.functions.invoke("verified-quiz", {
+        body: { action: "submit", attemptId, answers }
+      });
+      if (error) throw error;
+      if (!data?.ok || !data.result || !Number.isSafeInteger(Number(data.result.xpTotal))) {
+        throw new Error(data?.error || "Server tidak mengembalikan hasil quiz yang valid.");
+      }
+      serverXp = Number(data.result.xpTotal);
+      lastLocalXp = serverXp;
+      postToLegacy({
+        type: "nexus-tav:verified-quiz-submit-result",
+        requestId,
+        ok: true,
+        result: data.result
+      });
+      setSync("Hasil quiz diverifikasi", "ok");
+    } catch (error) {
+      console.error("Verified quiz submit failed:", error);
+      sendVerifiedQuizError("nexus-tav:verified-quiz-submit-result", requestId,
+        new Error(error?.message || "Gagal mengirim jawaban quiz."));
+    }
+  }
+
   function parseLocal() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { raw: null, state: null };
@@ -320,72 +402,26 @@
     }
   }
 
-  function queueXpAward(reason) {
-    if (!["practice_correct", "practice_partial", "practice_attempt"].includes(reason)) {
-      throw new Error("Jenis aktivitas XP tidak dikenal.");
-    }
+  function discardUnverifiedPendingXp() {
+    if (!currentUser) return 0;
     const queue = readPending();
-    let id = crypto.randomUUID();
-    while (queue.some(item => item.id === id)) id = crypto.randomUUID();
-    queue.push({ id, reason, userId: currentUser.id, createdAt: new Date().toISOString() });
-    writePending(queue);
-  }
-
-  async function flushXpQueue() {
-    const queue = readPending();
-    const remaining = [];
-    let dailyCapReached = false;
-    for (let index = 0; index < queue.length; index++) {
-      const event = queue[index];
-      if (event.userId !== currentUser.id) {
-        remaining.push(event);
-        continue;
-      }
-      if (dailyCapReached) continue;
-
-      const { data, error } = await client.rpc("award_learning_xp", {
-        p_event_id: event.id,
-        p_reason: event.reason
-      });
-      if (error) {
-        const retryQueue = Core.retainPendingAfterFailure(remaining, queue, index);
-        writePending(retryQueue);
-        throw error;
-      }
-      const returned = Array.isArray(data) ? data[0] : data;
-      const total = Number(returned?.xp_total);
-      if (!Number.isSafeInteger(total) || total < 0 || typeof returned?.accepted !== "boolean") {
-        throw new Error("Respons server XP tidak lengkap; antrean dipertahankan untuk dicoba ulang.");
-      }
-      serverXp = total;
-      if (!returned.accepted) dailyCapReached = true;
+    const rejectedCount = queue.filter(item => item?.userId === currentUser.id).length;
+    if (rejectedCount) {
+      writePending(queue.filter(item => item?.userId !== currentUser.id));
     }
-    writePending(remaining);
-    return { dailyCapReached };
+    return rejectedCount;
   }
 
   async function processLocalChange() {
     if (!currentUser || syncPaused || isApplyingCloud || appShell.classList.contains("hidden")) return;
     const parsed = parseLocal();
     if (!parsed.state) return;
+
     const localXp = Math.max(0, Math.floor(Number(parsed.state.stats?.xp || 0)));
-    const delta = localXp - lastLocalXp;
-    const queuedBeforeFlush = readPending().some(item => item.userId === currentUser.id);
-    const rejectedLocalXpChange = delta > 0 && !queuedBeforeFlush || delta < 0;
+    const rejectedLocalXpChange = localXp !== serverXp && localXp !== lastLocalXp;
 
-    // XP is accepted only from the exact V2 addXP activity message. Direct
-    // LocalStorage edits never become XP awards.
-    let xpFlush = { dailyCapReached: false };
-    let xpSyncFailed = false;
-    try {
-      xpFlush = await flushXpQueue();
-    } catch (error) {
-      xpSyncFailed = true;
-      console.error("XP sync queued:", error);
-      setSync("XP menunggu jaringan", "error");
-      setWarning("Aktivitas XP tersimpan dalam antrean lokal. Jangan hapus data situs sebelum sinkronisasi selesai.");
-    }
-
+    // Cloud XP is now issued only by a server-validated quiz attempt. Browser
+    // LocalStorage changes and legacy XP messages are never promoted to XP.
     if (localXp !== serverXp) {
       parsed.state.stats = parsed.state.stats || {};
       parsed.state.stats.xp = serverXp;
@@ -398,12 +434,8 @@
     try {
       await saveWorkspace(parsed.state, revision);
       setSync("Tersinkron", "ok");
-      if (xpSyncFailed) {
-        setWarning("Workspace tersinkron, tetapi sebagian XP masih menunggu jaringan. Event yang belum terkirim tetap berada di antrean perangkat.");
-      } else if (xpFlush.dailyCapReached) {
-        setWarning("Batas 25 aktivitas XP harian sudah tercapai. XP latihan berikutnya tidak ditambahkan ke saldo hari ini.");
-      } else if (rejectedLocalXpChange) {
-        setWarning("Perubahan XP lokal tanpa catatan aktivitas latihan ditolak. Saldo akun tetap mengikuti ledger server.");
+      if (rejectedLocalXpChange) {
+        setWarning("Perubahan XP dari browser ditolak. Saldo akun mengikuti hasil quiz yang diperiksa server.");
       } else {
         setWarning("");
       }
@@ -429,11 +461,11 @@
   }
 
   function resumePendingXp() {
-    if (!currentUser || !readPending().some(item => item.userId === currentUser.id)) return;
+    if (!currentUser) return;
     syncChain = syncChain.then(async () => {
-      if (!currentUser || !readPending().some(item => item.userId === currentUser.id)) return;
+      if (!currentUser) return;
+      const rejectedCount = discardUnverifiedPendingXp();
       try {
-        const result = await flushXpQueue();
         serverXp = await readXpTotal();
         const parsed = parseLocal();
         if (parsed.state) {
@@ -446,18 +478,16 @@
           }
           lastLocalXp = serverXp;
         }
-        if (result.dailyCapReached) {
-          setWarning("Antrean XP dilanjutkan setelah membuka ulang akun, tetapi batas 25 aktivitas harian sudah tercapai. Aktivitas yang melewati batas tidak diberi poin.");
-        } else {
-          setWarning("Antrean XP offline berhasil diproses setelah akun dibuka kembali.");
+        if (rejectedCount) {
+          setWarning(String(rejectedCount) + " aktivitas XP lama dari browser tidak diverifikasi dan tidak dipindahkan ke cloud. XP yang sudah tercatat di akun tetap aman.");
         }
         setSync("Tersinkron", "ok");
       } catch (error) {
-        console.error("Pending XP startup retry failed:", error);
-        setSync("XP menunggu jaringan", "error");
-        setWarning("Sebagian XP masih menunggu jaringan. Antrean tetap tersimpan dan akan dicoba lagi saat tersambung.");
+        console.error("Authoritative XP refresh failed:", error);
+        setSync("XP belum diperbarui", "error");
+        setWarning("Saldo XP belum dapat diperiksa dari server. Data aktivitas belajar tetap tersimpan di perangkat.");
       }
-    }).catch(error => console.error("Pending XP queue chain failed:", error));
+    }).catch(error => console.error("XP refresh chain failed:", error));
   }
 
   async function exportCloudBackup() {
@@ -737,6 +767,7 @@
 
   frame.addEventListener("load", () => {
     attachLegacyStorageReconciliation();
+    sendSessionMode();
     resumePendingXp();
   });
   attachLegacyStorageReconciliation();
@@ -769,18 +800,22 @@
 
   window.addEventListener("message", event => {
     if (event.origin !== window.location.origin || event.source !== frame.contentWindow) return;
-    if (!currentUser || !event.data || event.data.type !== "nexus-tav:xp-award") return;
-    const reason = Core.legacyXpReason(event.data.amount, event.data.reason);
-    if (!reason) {
-      console.warn("Rejected unrecognized legacy XP activity message.");
+    if (!event.data || typeof event.data !== "object") return;
+
+    if (event.data.type === "nexus-tav:xp-award") {
+      console.warn("Ignored browser-originated XP message; cloud XP requires a verified quiz.");
       return;
     }
-    try {
-      queueXpAward(reason);
-      scheduleSync();
-    } catch (error) {
-      console.error("Could not queue XP award:", error);
-      setWarning("Aktivitas XP gagal dimasukkan ke antrean lokal.");
+
+    if (!currentUser) return;
+    if (event.data.type === "nexus-tav:verified-quiz-start") {
+      void handleVerifiedQuizStart(event.data.requestId, event.data.subjectId);
+    } else if (event.data.type === "nexus-tav:verified-quiz-submit") {
+      void handleVerifiedQuizSubmit(
+        event.data.requestId,
+        event.data.attemptId,
+        event.data.answers
+      );
     }
   });
 
