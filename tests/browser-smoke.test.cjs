@@ -118,6 +118,29 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     await learningFrame.locator('#pageTitle').waitFor({ state: 'visible' });
     assert.equal((await learningFrame.locator('#pageTitle').innerText()).trim(), 'Dashboard');
 
+    // Search is performed by the embedded curriculum app and a result must
+    // navigate to its exact lesson card, not merely display a matching title.
+    await page.locator('#onlineLessonQuery').waitFor({ state: 'visible' });
+    await page.locator('#onlineLessonQuery').fill('Hukum Ohm');
+    await page.locator('#onlineLessonSearchBtn').click();
+    const firstSearchResult = page.locator('#onlineLessonResults a[data-subject][data-lesson]').first();
+    await firstSearchResult.waitFor({ state: 'visible', timeout: 10000 });
+    const selectedLesson = await firstSearchResult.evaluate(link => ({
+      subject: link.dataset.subject,
+      lesson: link.dataset.lesson
+    }));
+    await firstSearchResult.click();
+    await page.getByText(/Materi berhasil dibuka:/).waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(selectedLesson.subject, 'dle', 'Hukum Ohm should resolve to the Dasar Listrik & Elektronika subject');
+    assert.ok(Number.isInteger(Number(selectedLesson.lesson)), 'lesson search should return a numeric lesson index');
+    await learningFrame.locator('#pageTitle').waitFor({ state: 'visible' });
+    await learningFrame.getByRole('heading', { name: /Hukum Ohm/ }).waitFor({ state: 'visible' });
+    assert.equal(
+      await learningFrame.locator('#lesson-dle-' + selectedLesson.lesson).count(),
+      1,
+      'selected search result should open and target the matching lesson card'
+    );
+
     const savedName = await page.evaluate(() => {
       const raw = localStorage.getItem('nexus_tav_ultra_detail_v2');
       return raw ? JSON.parse(raw)?.user?.name : null;
