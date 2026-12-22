@@ -179,7 +179,10 @@
       if (typeof requestId !== "string" || requestId.length > 100) throw new Error("Permintaan rekap tidak valid.");
       const { data, error } = await client.functions.invoke("verified-quiz", { body: { action: "summary" } });
       if (error) throw error;
-      if (!data?.ok || !data.summary?.serverVerified) throw new Error(data?.error || "Rekap terverifikasi belum tersedia.");
+      if (!data?.ok || !data.summary?.serverVerified) {
+        if (data?.error === "unsupported_action") throw new Error("Rekap streak server sudah ditambahkan ke branch pengembangan, tetapi belum diaktifkan pada versi Edge Function Supabase yang sedang melayani akun. Fitur ini belum live.");
+        throw new Error(data?.error || "Rekap terverifikasi belum tersedia.");
+      }
       postToLegacy({ type: "nexus-tav:verified-quiz-summary-result", requestId, ok: true, summary: data.summary });
     } catch (error) {
       postToLegacy({ type: "nexus-tav:verified-quiz-summary-result", requestId, ok: false, error: error?.message || "Gagal memuat rekap terverifikasi." });
