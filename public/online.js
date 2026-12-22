@@ -28,6 +28,9 @@
   let isApplyingCloud = false;
   let activeSessionBoot = false;
   let ignoredGatewayStorageEventValue = null;
+  let workspaceChannel = null;
+  let lastSyncedWorkspaceJson = null;
+  let syncInFlight = false;
 
   function setMessage(el, message, isError = false) {
     if (!el) return;
@@ -332,6 +335,9 @@
     const serialized = JSON.stringify(state);
     writeStateForLegacyFrame(serialized);
     lastLocalXp = Number(state.stats?.xp || 0);
+    try { lastSyncedWorkspaceJson = JSON.stringify(Core.sanitizeForCloud(state)); }
+    catch (error) { lastSyncedWorkspaceJson = null; console.warn("Could not record cloud sync baseline:", error); }
+    syncPaused = false;
     frame.src = "/legacy/index.html";
     showApp();
     setSync("Cloud tersambung", "ok");
@@ -412,10 +418,103 @@
     }
   }
 
+
+  async function applyRealtimeWorkspaceChange(payload, userId) {
+    const incomingRevision = Number(payload?.new?.revision || 0);
+    if (!currentUser || currentUser.id !== userId || !incomingRevision || incomingRevision <= revision) return;
+
+    if (appShell.classList.contains("hidden") || !choicePanel.classList.contains("hidden") ||
+        pendingTimer !== null || syncInFlight || syncPaused) {
+      syncPaused = true;
+      setSync("Perubahan cloud tersedia", "error");
+      setWarning("Workspace berubah dari perangkat lain. Data lokal dipertahankan; gunakan Muat cloud setelah memastikan cadangan lokal tersimpan.");
+      return;
+    }
+
+    let local = null;
+    try {
+      local = parseLocal().state;
+      const localClean = local ? JSON.stringify(Core.sanitizeForCloud(local)) : null;
+      if (lastSyncedWorkspaceJson !== null && localClean !== lastSyncedWorkspaceJson) {
+        syncPaused = true;
+        setSync("Konflik sinkronisasi", "error");
+        setWarning("Perangkat ini memiliki perubahan lokal yang belum tersinkron. Tidak ada data yang ditimpa. Ekspor cadangan lokal, lalu pilih Muat cloud untuk menyelesaikan konflik.");
+        return;
+      }
+      if (lastSyncedWorkspaceJson === null && local && Core.hasMeaningfulLegacyData(local)) {
+        syncPaused = true;
+        setSync("Konflik sinkronisasi", "error");
+        setWarning("Data lokal belum memiliki basis sinkronisasi. Perubahan dari perangkat lain ditahan agar progres perangkat ini tidak hilang.");
+        return;
+      }
+    } catch (error) {
+      syncPaused = true;
+      setSync("Data lokal perlu diperiksa", "error");
+      setWarning("Data lokal tidak dapat dibandingkan dengan cloud. Sinkronisasi real-time dihentikan untuk melindungi progres.");
+      return;
+    }
+
+    try {
+      const latest = await readWorkspace();
+      if (!currentUser || currentUser.id !== userId || !latest || Number(latest.revision) <= revision) return;
+      if (pendingTimer !== null || syncInFlight || syncPaused) {
+        syncPaused = true;
+        setSync("Konflik sinkronisasi", "error");
+        setWarning("Ada perubahan lokal saat pembaruan cloud dimuat. Gunakan Muat cloud setelah mengekspor cadangan.");
+        return;
+      }
+      const xpTotal = await readXpTotal();
+      if (!currentUser || currentUser.id !== userId) return;
+      serverXp = xpTotal;
+      revision = Number(latest.revision);
+      applyToLegacy(makeDeviceState(latest.state, local));
+      setSync("Tersinkron • real-time", "ok");
+      setWarning("Perubahan dari perangkat lain berhasil diterapkan.");
+    } catch (error) {
+      console.error("Realtime workspace update failed:", error);
+      setSync("Realtime tertunda", "error");
+      setWarning("Perubahan cloud terdeteksi, tetapi gagal dimuat. Gunakan tombol Muat cloud untuk mencoba kembali.");
+    }
+  }
+
+  function subscribeWorkspaceRealtime(userId) {
+    if (!client || !userId) return;
+    if (workspaceChannel) {
+      client.removeChannel(workspaceChannel).catch(() => {});
+      workspaceChannel = null;
+    }
+    workspaceChannel = client
+      .channel("workspace-live-" + userId)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "user_workspaces",
+        filter: "user_id=eq." + userId
+      }, payload => {
+        void applyRealtimeWorkspaceChange(payload, userId);
+      })
+      .subscribe(status => {
+        if (status === "SUBSCRIBED") {
+          if (!appShell.classList.contains("hidden")) setSync("Cloud tersambung • real-time", "ok");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setWarning("Sinkronisasi otomatis antarperangkat sedang terputus. Penyimpanan cloud tetap dapat dicoba; gunakan Muat cloud untuk pembaruan manual.");
+        }
+      });
+  }
+
+  function unsubscribeWorkspaceRealtime() {
+    if (workspaceChannel && client) {
+      client.removeChannel(workspaceChannel).catch(error => console.warn("Realtime channel cleanup failed:", error));
+    }
+    workspaceChannel = null;
+    lastSyncedWorkspaceJson = null;
+  }
+
   async function bootAuthenticatedSession(session) {
     if (passwordRecoveryMode || activeSessionBoot) return;
     activeSessionBoot = true;
     currentUser = session.user;
+    subscribeWorkspaceRealtime(currentUser.id);
     setMessage(authMessage, "");
     setSync("Memuat workspace");
     try {
@@ -480,10 +579,12 @@
   }
 
   async function processLocalChange() {
-    if (!currentUser || syncPaused || isApplyingCloud || appShell.classList.contains("hidden")) return;
+    if (!currentUser || syncPaused || isApplyingCloud || syncInFlight || appShell.classList.contains("hidden")) return;
     const parsed = parseLocal();
     if (!parsed.state) return;
+    syncInFlight = true;
 
+    try {
     const localXp = Math.max(0, Math.floor(Number(parsed.state.stats?.xp || 0)));
     const rejectedLocalXpChange = localXp !== serverXp && localXp !== lastLocalXp;
 
@@ -498,8 +599,8 @@
     }
     lastLocalXp = serverXp;
 
-    try {
       await saveWorkspace(parsed.state, revision);
+      lastSyncedWorkspaceJson = JSON.stringify(Core.sanitizeForCloud(parsed.state));
       setSync("Tersinkron", "ok");
       if (rejectedLocalXpChange) {
         setWarning("Perubahan XP dari browser ditolak. Saldo akun mengikuti hasil quiz yang diperiksa server.");
@@ -516,6 +617,9 @@
         setWarning("Belum berhasil menyimpan perubahan ke cloud. Progres lokal tetap ada dan akan dicoba kembali saat ada perubahan berikutnya.");
       }
       console.error("Workspace sync failed:", error);
+    }
+    } finally {
+      syncInFlight = false;
     }
   }
 
@@ -686,6 +790,7 @@
     revision = 0;
     serverXp = 0;
     syncPaused = false;
+    unsubscribeWorkspaceRealtime();
     showAuth("Anda telah keluar dari akun.");
     setSync("Tidak terhubung");
   }
@@ -819,6 +924,10 @@
         showPasswordRecovery();
       } else if (event === "SIGNED_OUT") {
         currentUser = null;
+        revision = 0;
+        serverXp = 0;
+        syncPaused = false;
+        unsubscribeWorkspaceRealtime();
         showAuth("Sesi akun telah berakhir.");
       } else if (event === "SIGNED_IN" && session && !passwordRecoveryMode && !activeSessionBoot && !currentUser) {
         setTimeout(() => bootAuthenticatedSession(session), 0);
