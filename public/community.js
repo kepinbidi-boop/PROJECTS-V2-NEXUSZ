@@ -52,6 +52,21 @@ $("discoverable").onchange=async()=>{try{await api("discoverable","POST",{enable
 $("sendForm").onsubmit=async e=>{e.preventDefault();if(!currentFriend)return;const body=$("messageInput").value.trim();if(!body)return;try{await api("send","POST",{conversation:currentFriend.conversation_id,body});$("messageInput").value="";await loadMessages(false);say("Pesan terkirim.");}catch(x){say(x.message,true);}};
 $("blockBtn").onclick=async()=>{if(!currentFriend||!confirm("Blokir teman ini? Pesan baru akan dihentikan."))return;try{await api("block","POST",{user_id:currentFriend.user_id});currentFriend=null;$("messageInput").disabled=true;$("sendBtn").disabled=true;$("reportBtn").disabled=true;closeChat("Teman diblokir. Pilih teman lain untuk chat.");await loadFriends();say("Teman diblokir.");}catch(e){say(e.message,true);}};
 $("reportBtn").onclick=async()=>{const id=lastMessageId;if(!id){say("Belum ada pesan untuk dilaporkan.",true);return;}const reason=prompt("Alasan laporan (min. 3 karakter):");if(!reason)return;try{await api("report","POST",{message_id:id,reason});say("Laporan tersimpan untuk ditinjau.");}catch(e){say(e.message,true);}};
+async function refreshXpBoard(){
+ const root=$("xpBoard");root.replaceChildren();
+ if(!$("xpShare").checked){root.innerHTML='<p class="muted">Berbagi XP mati. Aktifkan opsi di atas jika ingin ikut papan privat.</p>';return;}
+ try{
+   say("Memuat XP terverifikasi dari server…");
+   const own=await api("sync-xp","POST",{});
+   const d=await api("leaderboard");
+   if(!d.enabled||!d.leaderboard.length){root.innerHTML='<p class="muted">Belum ada teman yang memilih berbagi XP. Papan hanya terlihat untuk teman yang saling menerima.</p>';say("XP akun berhasil disinkronkan.");return;}
+   const rows=d.leaderboard;
+   root.innerHTML=rows.map((r,i)=>'<div class="person"><div><strong>'+esc((i+1)+". "+r.display_name)+'</strong><small>'+esc(r.friend_tag)+'</small><small>'+Number(r.verified_xp||0).toLocaleString("id-ID")+' XP • diperbarui '+esc(r.xp_updated_at?new Date(r.xp_updated_at).toLocaleDateString("id-ID"):"belum")+'</small></div><span class="rank">'+(i===0?"★":"#"+(i+1))+'</span></div>').join("");
+   say("XP server berhasil disinkronkan. Papan hanya mencakup teman yang memilih berbagi.");
+ }catch(e){root.innerHTML='<p class="muted">'+esc(e.message)+'</p>';say(e.message,true);}
+}
+$("xpShare").onchange=async()=>{try{await api("xp-visibility","POST",{enabled:$("xpShare").checked});say($("xpShare").checked?"Berbagi XP aktif untuk teman yang diterima.":"Berbagi XP dimatikan.");if(!$("xpShare").checked)$("xpBoard").innerHTML='<p class="muted">Berbagi XP mati. Papan privat tidak menampilkan XP kamu.</p>';}catch(e){say(e.message,true);$("xpShare").checked=!$("xpShare").checked;}};
+$("xpRefresh").onclick=refreshXpBoard;
 async function start(){
  if(!window.supabase||!window.NEXUS_ONLINE_CONFIG){say("Library akun belum siap. Muat ulang halaman.",true);return;}
  client=window.supabase.createClient(window.NEXUS_ONLINE_CONFIG.supabaseUrl,window.NEXUS_ONLINE_CONFIG.supabasePublishableKey);
