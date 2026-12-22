@@ -91,7 +91,7 @@
     // while the separate back button remains available on every choice screen.
     $("createAnotherAccountBtn")?.classList.toggle("hidden", !currentUser);
     const backButton = $("cancelChoiceBtn");
-    if (backButton) backButton.textContent = "Kembali";
+    if (backButton) backButton.textContent = "Kembali ke login";
   }
 
   function showApp() {
