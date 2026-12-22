@@ -456,6 +456,7 @@
     if (!currentUser || syncPaused || isApplyingCloud) return;
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(() => {
+      pendingTimer = null;
       syncChain = syncChain.then(processLocalChange).catch(error => console.error(error));
     }, 900);
   }
@@ -567,9 +568,22 @@
 
   async function refreshFromCloud() {
     if (!currentUser) return;
-    try {
+
+    // A manual cloud refresh must not race a debounced or in-flight local save.
+    // Cancel a save that has not started, then queue the refresh after any save
+    // already running. This prevents applying an older cloud snapshot over a
+    // newer write that completed while the read request was in flight.
+    if (pendingTimer !== null) {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+
+    const refreshTask = syncChain.then(async () => {
+      if (!currentUser) return;
+      const refreshUserId = currentUser.id;
       const parsed = parseLocal();
       const [cloud, xpTotal] = await Promise.all([readWorkspace(), readXpTotal()]);
+      if (!currentUser || currentUser.id !== refreshUserId) return;
       if (!cloud) {
         setWarning("Belum ada workspace cloud untuk akun ini.");
         return;
@@ -580,6 +594,14 @@
       syncPaused = false;
       applyToLegacy(makeDeviceState(cloud.state, parsed.state));
       setWarning("Workspace cloud dimuat ulang. Data lokal sebelumnya telah diunduh sebagai cadangan.");
+    });
+
+    syncChain = refreshTask.catch(error => {
+      console.error("Queued cloud refresh failed:", error);
+    });
+
+    try {
+      await refreshTask;
     } catch (error) {
       setWarning("Gagal memuat ulang cloud: " + (error.message || "kesalahan tidak diketahui"));
     }
