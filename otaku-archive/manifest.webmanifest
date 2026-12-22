@@ -1,0 +1,11 @@
+{
+  "name": "Otaku Archive",
+  "short_name": "Otaku Archive",
+  "description": "Your story, your archive.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0b13",
+  "theme_color": "#10101c",
+  "icons": []
+}
