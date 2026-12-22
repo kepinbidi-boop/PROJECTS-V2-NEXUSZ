@@ -29,7 +29,8 @@
 
 ## Community privacy and evidence lifecycle
 - Presence is a temporary online indicator; stale rows older than 24 hours are removed during heartbeat processing. Friends are displayed online only within the five-minute activity window.
-- Per-user rate-limit checks use a single conditional insert rather than a count-then-insert race. Block and report endpoints have dedicated limits.
+- Per-user rate-limit checks use a single conditional insert rather than a count-then-insert race. Heartbeat (10/min), friend-tag search (30/min), block (10/min) and report (5/min) endpoints have dedicated limits.
+- Community JSON responses and CORS preflight allow only the staging site origin; CORS is an additional browser boundary, not a replacement for token authentication.
 - Blocking or removing a friend closes both users' chat access. Unreported conversations are deleted using D1 foreign-key cascades; conversations containing reports are retained for review but their participant memberships are removed so neither side can continue accessing the chat.
 - D1 synthetic tests checked both lifecycle paths and verified cleanup of test rows. They do not replace two-account tests or a moderator workflow.
 - A moderator queue, responsible review owner, report retention period and account deletion flow are still launch blockers.
@@ -41,8 +42,8 @@
 - Music blobs in IndexedDB store `nexus_tav_music_library_v1/tracks` and profile photos remain device-local in this release.
 
 ## Hosting and launch gates
-- Cloudflare Worker version 39 serves 100% staging traffic; all 17 named public routes are present in the native Static Assets manifest.
-- Version 39 combines the no-redirect root fix with atomic community rate limiting, throttled block/report actions, 24-hour stale-presence cleanup, deletion of unreported conversations, and retention of reported evidence while both participants' access is revoked.
+- Cloudflare Worker version 40 serves 100% staging traffic; all 17 named public routes are present in the native Static Assets manifest.
+- Version 40 combines the no-redirect root fix with atomic community rate limiting for heartbeat and tag search as well as block/report actions, same-origin CORS preflight, 24-hour stale-presence cleanup, deletion of unreported conversations, and retention of reported evidence while both participants' access is revoked.
 - Static headers include CSP, nosniff, referrer policy, frame protection and noindex; these are materialized from the tracked `cloudflare/_headers` module.
 - The Worker runs first for `/` and `/api/community/*`; static asset requests are served directly.
 - Configure Supabase Auth Site URL/Redirect URLs and custom SMTP for `https://nexus-tav-v3.nexus-tav-online.workers.dev/`; see `docs/AUTH-SETUP.md`.
