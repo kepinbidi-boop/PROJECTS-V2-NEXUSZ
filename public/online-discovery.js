@@ -21,7 +21,7 @@
     host.className = "rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 my-3";
     host.innerHTML = '<label for="onlineLessonQuery" class="font-semibold text-white"><i class="fa-solid fa-book-open text-sky-300 mr-2"></i>Cari materi di website</label><p class="text-xs text-slate-400 mt-1">Cari mapel, judul pelajaran, ringkasan, dan kata kunci dari materi yang tersedia. Pencarian lokal tetap dapat dipakai tanpa internet.</p><div class="music-url-row mt-3"><input id="onlineLessonQuery" class="music-url-input" placeholder="Contoh: hukum Ohm, eksponen, pencemaran..." autocomplete="off"><button id="onlineLessonSearchBtn" class="search-ref-btn"><i class="fa-solid fa-magnifying-glass"></i> Cari materi</button></div><div id="onlineLessonResults" class="mt-3 text-sm text-slate-300" aria-live="polite"></div>';
     const parent = frame.parentElement;
-    if (parent?.parentNode) parent.parentNode.insertBefore(host, parent);
+    if (parent) parent.insertBefore(host, frame);
     const run = () => {
       const query = safeTopic(host.querySelector("#onlineLessonQuery").value);
       const output = host.querySelector("#onlineLessonResults");
