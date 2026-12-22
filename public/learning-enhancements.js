@@ -589,7 +589,6 @@
         const close = html.lastIndexOf("</div>");
         return close >= 0 ? html.slice(0, close) + extraShortcuts + html.slice(close) : html + extraShortcuts;
       };
-    const baseProfileRender = app.renderProfile.bind(app);
     app.renderProfile = function () {
       const html = baseProfileRender.call(this);
       const summary = this.state.stats?.verifiedQuizSummary || null;
@@ -642,6 +641,7 @@
       '</div>';
     };
 
+    const baseProfileRender = app.renderProfile.bind(app);
     const oldRenderSubject = app.renderSubject.bind(app);
     app.renderSubject = function (subject) {
       const html = oldRenderSubject(subject);
