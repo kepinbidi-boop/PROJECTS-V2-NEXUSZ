@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const legacy = fs.readFileSync('public/legacy/index.html', 'utf8');
-const scripts = [...legacy.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]);
+const scripts = [...legacy.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 const script = scripts.at(-1);
 
 assert.ok(script, 'legacy learning application script exists');
