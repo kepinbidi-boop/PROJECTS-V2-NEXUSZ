@@ -6,6 +6,7 @@ const parent = fs.readFileSync('public/online.js', 'utf8');
 const legacy = fs.readFileSync('public/legacy/index.html', 'utf8');
 const edge = fs.readFileSync('supabase/functions/verified-quiz/index.ts', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/202612220007_verified_quiz_attempts.sql', 'utf8');
+const dailyXpMigration = fs.readFileSync('supabase/migrations/202612220009_subject_daily_xp_limit.sql', 'utf8');
 
 test('authenticated quiz starts through the server attempt endpoint', () => {
   assert.match(parent, /functions\.invoke\("verified-quiz"/);
@@ -35,4 +36,11 @@ test('protected attempt tables are not directly exposed to browser roles', () =>
   assert.match(migration, /revoke all on public\.verified_quiz_attempts from public, anon, authenticated/);
   assert.match(edge, /auth\.getUser\(token\)/);
   assert.match(edge, /user\.is_anonymous/);
+});
+
+test('verified quiz XP cannot be farmed by repeating one subject per day', () => {
+  assert.match(dailyXpMigration, /prior\\.subject_id = v_attempt\\.subject_id/);
+  assert.match(dailyXpMigration, /xpAlreadyEarnedForSubject/);
+  assert.match(legacy, /result\\.xpAlreadyEarnedForSubject/);
+  assert.match(dailyXpMigration, /pg_advisory_xact_lock/);
 });

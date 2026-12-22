@@ -28,7 +28,7 @@ Leaked-password protection is a separate Auth configuration warning. The connect
 
 Cloud quiz XP now follows a server-validated attempt flow. The browser receives a question snapshot without the correct option, submits one choice per question, and receives correctness and explanations only after submission. The completion transaction locks the attempt, validates one-time submission and expiry, checks the protected answer key, applies the XP tier, and writes the XP ledger. The old browser-callable award RPC is no longer executable by student sessions.
 
-The first protected bank contains 52 questions from 13 existing subjects. This is a meaningful security improvement, not proof against all abuse: the question bank is small, students can still attempt the available quiz under the daily attempt and XP caps, and real-user online/offline and multi-device behavior still needs acceptance testing.
+The first protected bank contains 52 questions from 13 existing subjects. XP is now awarded only once per subject per UTC day; repeat attempts remain available for practice and explanation review but award no additional XP. A user can still earn from other subjects, within the overall daily XP and attempt caps. This is a meaningful security improvement, not proof against all abuse: the question bank is small, and real-user online/offline and multi-device behavior still needs acceptance testing.
 
 ## Required before production
 

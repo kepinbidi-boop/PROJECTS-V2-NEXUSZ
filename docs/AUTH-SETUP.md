@@ -13,7 +13,7 @@ Set:
 
 The app passes the current origin as `emailRedirectTo` during sign-up and uses the same origin as `redirectTo` for password recovery. The redirect allowlist must include the staging origin before confirmation or recovery links can reliably return to Nexus TAV.
 
-When a student is signed in, the subject quiz in the legacy learning frame requests a server-issued attempt from the `verified-quiz` Edge Function. The returned questions do not include the answer key. The browser submits all selected options once; the server checks them against the protected database bank, returns the review, and awards XP through the database ledger. Local practice and local-mode quizzes do not award cloud XP.
+When a student is signed in, the subject quiz in the legacy learning frame requests a server-issued attempt from the `verified-quiz` Edge Function. The returned questions do not include the answer key. The browser submits all selected options once; the server checks them against the protected database bank, returns the review, and awards XP through the database ledger. XP is awarded only once per subject per UTC day. Students may retake a quiz for practice and review, but repeated attempts on that subject do not add more XP. Local practice and local-mode quizzes do not award cloud XP.
 
 The forgot-password flow is available on the login card. A student enters their email, requests a reset link, opens the email, and sets a new password on the returned Nexus TAV page. The app handles Supabase's `PASSWORD_RECOVERY` event and updates the password through `auth.updateUser()`. The redirect URL must remain allowlisted.
 
@@ -54,7 +54,7 @@ When a production domain is selected, add that exact HTTPS origin and its requir
 - Profile photos and music files remain device-local.
 - The protected server quiz bank currently contains 52 questions across 13 subjects. Subjects without an active seeded bank cannot start a verified cloud quiz.
 - Legacy achievements are recomputed from synced study statistics; there is not yet a separate server-issued achievement ledger.
-- The XP bridge is capped and idempotent but still trusts event types coming from the V2 browser. It is not anti-cheat.
+- Cloud XP is awarded only by a server-validated quiz attempt, with at most one award per subject per UTC day and a 25-event total daily cap. The question bank is still small, and the full real-account attempt/submit flow has not yet been acceptance-tested.
 
 ## Credential handling
 
