@@ -5588,7 +5588,7 @@ const DEEP_COURSE_BANK = {
                         btn.addEventListener('click', () => this.toggleFavorite(btn.dataset.toggleFav));
                     });
                     document.querySelectorAll('[data-open-game]').forEach(btn => {
-                        btn.addEventListener('click', () => this.startGame());
+                        btn.addEventListener('click', () => this.startGame(btn.dataset.gameMode || 'challenge'));
                     });
                     document.querySelectorAll('[data-back-dashboard]').forEach(btn => {
                         btn.addEventListener('click', () => {
@@ -5934,7 +5934,9 @@ const DEEP_COURSE_BANK = {
                     }
                 },
 
-                startGame() {
+                startGame(mode = 'challenge') {
+                    if (this.gameTimerInterval) clearInterval(this.gameTimerInterval);
+                    if (this.gameAdvanceTimer) clearTimeout(this.gameAdvanceTimer);
                     const pool = this.getAllSubjects().flatMap(subject => this.getQuizBank(subject).map(q => ({
                         ...q,
                         subjectTitle: subject.title
@@ -5943,17 +5945,32 @@ const DEEP_COURSE_BANK = {
                         this.toast('Belum ada soal game yang tersedia.', 'warn');
                         return;
                     }
-                    const questions = this.buildRandomQuestionSet(pool, Math.min(7, pool.length)).map(q => ({ ...q }));
+                    const sprint = mode === 'sprint';
+                    const questions = this.buildRandomQuestionSet(pool, Math.min(sprint ? 20 : 7, pool.length)).map(q => ({ ...q }));
                     this.gameState = {
+                        mode: sprint ? 'sprint' : 'challenge',
                         index: 0,
                         score: 0,
                         answers: new Array(questions.length).fill(null),
                         questions,
                         finished: false,
+                        timeLeft: sprint ? 60 : null,
                         startedAt: new Date().toISOString()
                     };
                     this.view = 'game';
                     this.render();
+                    if (sprint) {
+                        this.gameTimerInterval = setInterval(() => {
+                            if (!this.gameState || this.gameState.finished) {
+                                clearInterval(this.gameTimerInterval);
+                                return;
+                            }
+                            this.gameState.timeLeft = Math.max(0, this.gameState.timeLeft - 1);
+                            const clock = document.getElementById('gameTimer');
+                            if (clock) clock.textContent = this.gameState.timeLeft + ' dtk';
+                            if (this.gameState.timeLeft <= 0) this.finishGame();
+                        }, 1000);
+                    }
                     this.save();
                 },
 
@@ -5965,10 +5982,13 @@ const DEEP_COURSE_BANK = {
                                     <div class="inline-flex items-center gap-2 text-xs font-semibold chip rounded-full px-3 py-1.5">
                                         <i class="fa-solid fa-gamepad"></i> Game Edukasi
                                     </div>
-                                    <h2 class="title-font text-3xl font-extrabold text-white mt-4">Tantangan Cepat</h2>
-                                    <p class="text-slate-300 mt-3 leading-7">Mainkan kuis acak dari seluruh mapel. Setiap selesai, kamu akan melihat skor, jawaban benar, dan pembahasan singkat.</p>
-                                    <button data-open-game class="mt-5 rounded-2xl px-5 py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold transition">Mulai Game</button>
-                                    <button data-back-dashboard class="mt-5 ml-3 rounded-2xl px-5 py-3 bg-white/5 hover:bg-white/10 text-slate-200 font-semibold transition">Kembali</button>
+                                    <h2 class="title-font text-3xl font-extrabold text-white mt-4">Pilih mode permainan</h2>
+                                    <p class="text-slate-300 mt-3 leading-7">Gunakan game untuk mengulang konsep dari semua mapel. Skor game hanya untuk statistik belajar dan tidak menambah XP cloud.</p>
+                                    <div class="grid md:grid-cols-2 gap-3 mt-5">
+                                        <button data-open-game data-game-mode="challenge" class="rounded-2xl p-5 text-left bg-brand-600 hover:bg-brand-500 text-white font-semibold transition"><i class="fa-solid fa-brain text-xl mb-3"></i><div>Tantangan</div><div class="text-xs text-blue-100 mt-1">7 soal • tanpa batas waktu</div></button>
+                                        <button data-open-game data-game-mode="sprint" class="rounded-2xl p-5 text-left bg-violet-600 hover:bg-violet-500 text-white font-semibold transition"><i class="fa-solid fa-stopwatch text-xl mb-3"></i><div>Sprint 60 detik</div><div class="text-xs text-violet-100 mt-1">Maksimal 20 soal • lanjut otomatis</div></button>
+                                    </div>
+                                    <button data-back-dashboard class="mt-5 rounded-2xl px-5 py-3 bg-white/5 hover:bg-white/10 text-slate-200 font-semibold transition">Kembali</button>
                                 </section>
                             </div>
                         `;
@@ -6010,8 +6030,9 @@ const DEEP_COURSE_BANK = {
                     return `
                         <div class="space-y-6 pb-24">
                             <section class="glass rounded-[28px] p-5 md:p-6">
-                                <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
-                                    <span>Game ${gs.index + 1} dari ${gs.questions.length}</span>
+                                <div class="flex items-center justify-between gap-3 text-xs text-slate-400 mb-3">
+                                    <span>${gs.mode === 'sprint' ? 'Sprint • ' : 'Tantangan • '}${gs.index + 1} dari ${gs.questions.length}</span>
+                                    ${gs.mode === 'sprint' ? '<span id="gameTimer" class="rounded-full px-3 py-1 bg-rose-500/15 border border-rose-500/25 text-rose-200 font-bold tabular-nums">' + gs.timeLeft + ' dtk</span>' : ''}
                                     <span class="text-brand-300">${this.escapeHtml(q.subjectTitle || 'Campuran')}</span>
                                 </div>
                                 <div class="text-lg font-semibold text-white mb-5">${this.escapeHtml(q.q)}</div>
@@ -6031,11 +6052,11 @@ const DEEP_COURSE_BANK = {
                                     </div>
                                 ` : ''}
                                 <div class="flex items-center justify-between mt-6 pt-5 border-t border-slate-800">
-                                    <button data-game-prev class="px-4 py-2 rounded-2xl bg-white/5 text-slate-300 text-sm hover:bg-white/10 transition ${gs.index === 0 ? 'opacity-50 cursor-not-allowed' : ''}" ${gs.index === 0 ? 'disabled' : ''}>← Sebelumnya</button>
-                                    ${gs.index === gs.questions.length - 1 ?
+                                    ${gs.mode === 'sprint' ? '<p class="text-xs text-slate-500">Pilih jawaban untuk lanjut otomatis.</p>' : '<button data-game-prev class="px-4 py-2 rounded-2xl bg-white/5 text-slate-300 text-sm hover:bg-white/10 transition ' + (gs.index === 0 ? 'opacity-50 cursor-not-allowed' : '') + '" ' + (gs.index === 0 ? 'disabled' : '') + '>← Sebelumnya</button>'}
+                                    ${gs.mode === 'sprint' ? '' : (gs.index === gs.questions.length - 1 ?
                                         `<button data-game-finish class="px-4 py-2 rounded-2xl bg-emerald-600 text-white text-sm hover:bg-emerald-500 transition">Selesai ✓</button>` :
                                         `<button data-game-next class="px-4 py-2 rounded-2xl bg-brand-600 text-white text-sm hover:bg-brand-500 transition">Selanjutnya →</button>`
-                                    }
+                                    )}
                                 </div>
                             </section>
                         </div>
@@ -6070,11 +6091,14 @@ const DEEP_COURSE_BANK = {
                         }
                         if (e.target.closest('[data-game-restart]')) {
                             e.preventDefault();
-                            this.startGame();
+                            this.startGame(this.gameState?.mode || 'challenge');
                             return;
                         }
                         if (e.target.closest('[data-back-dashboard]')) {
                             e.preventDefault();
+                            if (this.gameTimerInterval) clearInterval(this.gameTimerInterval);
+                            if (this.gameAdvanceTimer) clearTimeout(this.gameAdvanceTimer);
+                            this.gameState = null;
                             this.view = 'dashboard';
                             this.render();
                             this.save();
@@ -6083,9 +6107,21 @@ const DEEP_COURSE_BANK = {
                 },
 
                 answerGame(idx) {
-                    if (!this.gameState || this.gameState.finished) return;
-                    this.gameState.answers[this.gameState.index] = idx;
+                    const game = this.gameState;
+                    if (!game || game.finished || game.answers[game.index] !== null) return;
+                    game.answers[game.index] = idx;
                     this.renderGameInPlace();
+                    if (game.mode === 'sprint') {
+                        if (this.gameAdvanceTimer) clearTimeout(this.gameAdvanceTimer);
+                        this.gameAdvanceTimer = setTimeout(() => {
+                            if (this.gameState !== game || game.finished) return;
+                            if (game.index >= game.questions.length - 1) this.finishGame();
+                            else {
+                                game.index++;
+                                this.renderGameInPlace();
+                            }
+                        }, 450);
+                    }
                 },
 
                 prevGame() {
@@ -6109,6 +6145,8 @@ const DEEP_COURSE_BANK = {
 
                 finishGame() {
                     if (!this.gameState || this.gameState.finished) return;
+                    if (this.gameTimerInterval) clearInterval(this.gameTimerInterval);
+                    if (this.gameAdvanceTimer) clearTimeout(this.gameAdvanceTimer);
                     const score = this.gameState.questions.reduce((acc, q, i) => acc + (this.gameState.answers[i] === q.answer ? 1 : 0), 0);
                     this.gameState.score = score;
                     this.gameState.finished = true;
