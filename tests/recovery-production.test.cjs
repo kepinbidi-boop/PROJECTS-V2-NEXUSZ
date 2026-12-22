@@ -312,3 +312,18 @@ test('raw recovery export reports success and failed-load restore requires raw e
   const importer = body.slice(importStart, importEnd);
   assert.match(importer, /if\(this\.loadFailed\).*?this\.exportRawRecovery\(\)!==true/s);
 });
+
+
+test('production importer rejects invalid state container types before restore', async () => {
+  const invalidStates = [
+    { ...currentState, user: 'not-an-object' },
+    { ...currentState, gameState: [] },
+    { ...currentState, gameStats: null }
+  ];
+  for (const state of invalidStates) {
+    const h = harness();
+    const before = h.raw;
+    await h.app.importLearningData(fileOf({ ...currentBackup, state }));
+    assert.equal(h.raw, before, 'invalid state types must not replace active storage');
+  }
+});
