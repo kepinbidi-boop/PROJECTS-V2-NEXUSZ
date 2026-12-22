@@ -47,14 +47,11 @@ begin
     insert into pg_temp.v3_test_results values ('legacy import is one-time', true, 'duplicate import rejected');
   end;
 
-  select xp_total into v_xp
-  from public.award_learning_xp('44444444-4444-4444-8444-444444444444'::uuid,'practice_correct');
-  insert into pg_temp.v3_test_results values ('fixed XP award amount', v_xp = 18, 'xp='||v_xp);
-
-  select xp_total into v_xp
-  from public.award_learning_xp('44444444-4444-4444-8444-444444444444'::uuid,'practice_correct');
-  select count(*) into v_count from public.xp_events where user_id = auth.uid() and event_id='44444444-4444-4444-8444-444444444444';
-  insert into pg_temp.v3_test_results values ('XP event is idempotent', v_xp = 18 and v_count = 1, 'xp='||v_xp||', matching events='||v_count);
+  select coalesce(sum(points),0)::bigint into v_xp
+  from public.xp_events where user_id = auth.uid();
+  insert into pg_temp.v3_test_results values
+    ('browser XP RPC is revoked', not has_function_privilege('authenticated','public.award_learning_xp(uuid,text)','EXECUTE') and v_xp = 10,
+     'legacy XP remains='||v_xp||', browser execute='||has_function_privilege('authenticated','public.award_learning_xp(uuid,text)','EXECUTE'));
 
   select revision into v_revision
   from public.save_user_workspace(
@@ -98,12 +95,10 @@ begin
   select count(*) into v_count from public.user_workspaces;
   insert into pg_temp.v3_test_results values ('anonymous-auth workspace read blocked', v_count = 0, 'visible rows='||v_count);
 
-  begin
-    perform * from public.award_learning_xp('55555555-5555-4555-8555-555555555555'::uuid,'practice_correct');
-    insert into pg_temp.v3_test_results values ('anonymous-auth XP award blocked', false, 'anonymous RPC unexpectedly succeeded');
-  exception when sqlstate '28000' then
-    insert into pg_temp.v3_test_results values ('anonymous-auth XP award blocked', true, 'registered account required');
-  end;
+  insert into pg_temp.v3_test_results values
+    ('anonymous-auth browser cannot execute XP RPC',
+     not has_function_privilege('authenticated','public.award_learning_xp(uuid,text)','EXECUTE'),
+     'verified quiz now awards XP through the trusted server function');
 end
 $tests$;
 

@@ -23,3 +23,19 @@ jobs:
           node --check public/online.js
       - name: Run online adapter and V2 recovery tests
         run: node --test tests/online-core.test.cjs tests/recovery-production.test.cjs tests/recovery-load-regression.test.cjs
+
+      - name: Validate embedded V2 learning application script
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('public/legacy/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+            .map(match => match[1])
+            .filter(source => source.trim());
+          if (!scripts.length) throw new Error('No inline application scripts found');
+          scripts.forEach((source, index) => new vm.Script(source, { filename: 'legacy-inline-' + index + '.js' }));
+          console.log('Validated ' + scripts.length + ' embedded scripts');
+          NODE
+      - name: Run verified quiz client contract checks
+        run: node --test tests/verified-quiz-client.test.cjs

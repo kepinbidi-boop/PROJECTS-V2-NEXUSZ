@@ -8,7 +8,7 @@
 
 The live project was inspected directly on 22 December 2026.
 
-- The four application RPCs `award_learning_xp`, `get_leaderboard`, `import_legacy_workspace`, and `save_user_workspace` are `SECURITY DEFINER`, use an empty `search_path`, and are executable by `authenticated`.
+- `get_leaderboard`, `import_legacy_workspace`, and `save_user_workspace` remain `SECURITY DEFINER`, use an empty `search_path`, and are executable by `authenticated`. The former browser-facing `award_learning_xp` function is now revoked from `public`, `anon`, and `authenticated`; only `service_role` retains execution.
 - Direct execute checks returned **false** for both `anon` and `PUBLIC`; **true** for `authenticated`. These four endpoints are intentionally called by the signed-in V3 client, so revoking authenticated execution without replacing the API would break cloud sync, migration, leaderboard, or XP.
 - Each function checks `auth.uid()` and rejects anonymous Auth users. The workspace functions scope records to that identity and validate the payload type and size. XP reasons are allowlisted and deduplicated; daily awards are capped. The leaderboard uses fixed branches rather than dynamic SQL.
 - Five tables flagged by the Supabase advisor (`profiles`, `user_stats`, `achievements`, `user_achievements`, `leaderboard_events`) have RLS enabled and no policies. The role-grant audit showed **service_role only** on those tables; neither `anon` nor `authenticated` has direct table privileges. This is deliberate: profile and leaderboard reads are mediated by the controlled RPC, not direct table access.
@@ -16,7 +16,7 @@ The live project was inspected directly on 22 December 2026.
 
 ## Advisor findings and disposition
 
-The advisor currently reports four `authenticated_security_definer_function_executable` warnings and five informational `rls_enabled_no_policy` findings.
+The last pre-quiz advisor snapshot reported four `authenticated_security_definer_function_executable` warnings and five informational `rls_enabled_no_policy` findings. After revoking authenticated execution from `award_learning_xp`, the expected remaining SECURITY DEFINER warning count is three; the advisor has not yet been rerun after the latest migration.
 
 The four warnings are real and should remain visible until the API architecture changes. They are not being hidden by broad grants or weakened policies. The current RPCs are intentionally authenticated API endpoints, but privileged functions still carry additional review burden because they run with their owner's database privileges.
 
@@ -24,14 +24,17 @@ The five no-policy informational findings are intentional under the current acce
 
 ## Known security limitation
 
-The XP award endpoint still accepts one of three allowlisted activity reasons from an authenticated client. A modified client can call the RPC directly; the allowlist, idempotency key, and 25-event daily cap reduce abuse but do **not** prove that a quiz answer was correct. XP must not be treated as anti-cheat or a high-stakes academic record yet.
+Cloud quiz XP now follows a server-validated attempt flow. The browser receives a question snapshot without the correct option, submits one choice per question, and receives correctness and explanations only after submission. The completion transaction locks the attempt, validates one-time submission and expiry, checks the protected answer key, applies the XP tier, and writes the XP ledger. The old browser-callable award RPC is no longer executable by student sessions.
+
+The first protected bank contains 52 questions from 13 existing subjects. This is a meaningful security improvement, not proof against all abuse: the question bank is small, students can still attempt the available quiz under the daily attempt and XP caps, and real-user online/offline and multi-device behavior still needs acceptance testing.
 
 ## Required before production
 
-1. Replace client-originated XP awards with server-issued practice attempts and server-side answer validation, or move the operation behind a trusted Edge Function that validates the authenticated user and attempt.
-2. Re-review the four privileged functions and their grants when that replacement is ready. Do not switch them to `SECURITY INVOKER` blindly; the current browser role intentionally lacks direct write privileges on the underlying tables.
-3. Complete SMTP setup and test real email confirmation and password recovery with a non-owner test account.
-4. Complete real-account, multi-device, online/offline end-to-end tests.
-5. Migrate the staging Worker from the GitHub Raw proxy to Workers Static Assets before production.
+1. Expand and maintain the protected question bank; add more questions and validate that all active subject IDs map correctly to the course catalog.
+2. Add atomic per-user daily attempt admission inside the database; the current Edge Function checks the daily attempt count before insert, so concurrent starts could race.
+3. Re-review the remaining three privileged RPCs and their grants. Do not switch them to `SECURITY INVOKER` blindly; the current browser role intentionally lacks direct write privileges on the underlying tables.
+4. Complete SMTP setup and test real email confirmation and password recovery with a non-owner test account.
+5. Complete real-account, multi-device, online/offline end-to-end tests, including a full verified quiz attempt.
+6. Migrate the staging Worker from the GitHub Raw proxy to Workers Static Assets before production.
 
 This document records a point-in-time review. Re-run Supabase security advisors after every database change.
