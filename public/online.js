@@ -308,7 +308,15 @@
       // Write through the iframe's own Storage object. The iframe will not
       // receive a storage event for its own write, so it cannot race its
       // explicit reload by first reloading an old in-memory V2 state.
-      const legacyStorage = frame.contentWindow?.localStorage;
+      let legacyStorage = null;
+      try {
+        // Access can briefly throw while the iframe is navigating or showing a
+        // cross-origin document. The parent origin remains the canonical store;
+        // applyToLegacy reloads the iframe onto the same-origin learning page.
+        legacyStorage = frame.contentWindow?.localStorage || null;
+      } catch (error) {
+        console.warn("Legacy frame storage is temporarily unavailable; using gateway storage:", error);
+      }
       if (legacyStorage) {
         ignoredGatewayStorageEventValue = serialized;
         legacyStorage.setItem(KEY, serialized);
