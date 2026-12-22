@@ -232,6 +232,11 @@ const SECURITY_HEADERS = {
 async function fetchWithSecurityHeaders(request, env) {
   const response = await handle(request, env);
   const headers = new Headers(response.headers);
+  // Worker-first root routing rewrites "/" to "/index.html". Preserve a
+  // browser-readable MIME type even if the assets binding omits it.
+  if (!headers.has("Content-Type") && new URL(request.url).pathname === "/") {
+    headers.set("Content-Type", "text/html; charset=utf-8");
+  }
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
   return new Response(response.body, {
     status: response.status,
