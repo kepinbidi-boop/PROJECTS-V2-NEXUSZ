@@ -15,7 +15,7 @@ test('corrupt-state recovery targets the actual V3 login and app elements', () =
   assert.match(legacy, /id="loginView"/);
   assert.match(legacy, /id="appView"/);
 
-  const initStart = script.indexOf('                init() {', appStart);
+  const initStart = script.indexOf('                async init() {', appStart);
   const guardStart = script.indexOf('if (this.load() === false)', initStart);
   const guardEnd = script.indexOf('if (!this.state.practiceAnswers)', guardStart);
   assert.ok(initStart >= 0 && guardStart > initStart && guardEnd > guardStart, 'startup guard exists');
@@ -33,7 +33,7 @@ test('corrupt-state recovery targets the actual V3 login and app elements', () =
 });
 
 test('recovery UI keeps the corrupted-data stop fail-closed before normal app initialization', () => {
-  const initStart = script.indexOf('                init() {', appStart);
+  const initStart = script.indexOf('                async init() {', appStart);
   const initBody = script.slice(initStart, script.indexOf('                attach() {', initStart));
   const failedLoadBranch = initBody.slice(
     initBody.indexOf('if (this.load() === false)'),
@@ -67,7 +67,7 @@ test('corrupt-state restore requires raw export; normal restore still requires a
 
 
 test('startup recovery dynamically reveals safe controls and wires export/import actions', async () => {
-  const initStart = script.indexOf('                init() {', appStart);
+  const initStart = script.indexOf('                async init() {', appStart);
   const attachStart = script.indexOf('                attach() {', initStart);
   assert.ok(initStart >= 0 && attachStart > initStart, 'production init method can be isolated');
   const initMethod = script.slice(initStart, attachStart).trim();
@@ -125,7 +125,7 @@ test('startup recovery dynamically reveals safe controls and wires export/import
     async importLearningData(file) { importedFiles.push(file); }
   });
 
-  assert.equal(app.init(), false, 'failed load stops normal application startup');
+  assert.equal(await app.init(), false, 'failed load stops normal application startup');
   assert.equal(loginPanel.classList.contains('hidden'), false, 'login view remains visible');
   assert.equal(appPanel.classList.contains('hidden'), true, 'learning app is hidden');
   assert.equal(loginForm.classList.contains('hidden'), true, 'normal login is disabled');
