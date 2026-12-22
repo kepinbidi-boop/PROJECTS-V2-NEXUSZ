@@ -22,7 +22,7 @@ jobs:
           node --check public/online-core.js
           node --check public/online.js
       - name: Run online adapter and V2 recovery tests
-        run: node --test tests/online-core.test.cjs tests/recovery-production.test.cjs tests/recovery-load-regression.test.cjs
+        run: node --test tests/online-core.test.cjs tests/recovery-production.test.cjs tests/recovery-load-regression.test.cjs tests/v3-legacy-recovery-ui.test.cjs
 
       - name: Validate embedded V2 learning application script
         run: |
