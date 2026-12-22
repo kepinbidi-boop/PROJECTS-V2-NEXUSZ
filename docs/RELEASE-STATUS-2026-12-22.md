@@ -13,14 +13,14 @@
 - Search enhancement for local curriculum content, on-demand Wikimedia image discovery and a YouTube search shortcut using the official player path.
 - Music URL playback supports HTTPS direct audio and official YouTube embed; local audio stays in IndexedDB.
 - Expanded Semester 2 materials, TAV Fase E enrichment and component encyclopedia.
-- Community code includes opt-in exact friend lookup, requests, friend-only presence, text chat, atomic per-user rate limits, throttled block/report actions, 24-hour presence metadata cleanup, and report-aware chat closure: unreported conversations are deleted while reported evidence is retained with member access revoked; it remains beta and is not approved for public access to minors.
+- Community code includes opt-in exact friend lookup, requests, friend-only presence, text chat, atomic per-user rate limits for heartbeat (10/min), friend-tag search (30/min), block (10/min) and report (5/min), same-origin CORS preflight, 24-hour presence metadata cleanup, and report-aware chat closure: unreported conversations are deleted while reported evidence is retained with member access revoked; it remains beta and is not approved for public access to minors.
 
-## Staging state — 2026-12-22 10:05 UTC
+## Staging state — 2026-12-22 10:08 UTC
 - URL: https://nexus-tav-v3.nexus-tav-online.workers.dev/
 - Community: https://nexus-tav-v3.nexus-tav-online.workers.dev/community.html
 - Worker: `nexus-tav-v3`
-- Active Worker version: `39` (`4ad57861-deaf-454c-8c9c-1413baf99652`).
-- Latest deployment: `13a9cff6-7b0f-4a03-9581-b7fe713e70e2`, serving 100% traffic.
+- Active Worker version: `40` (`bf61d96c-93a4-4e31-b93b-aa072e888661`).
+- Latest deployment: `8ab180b6-a5a6-469f-a6a3-ac1300d176a2`, serving 100% traffic.
 - All 17 named public website routes are included in the native Cloudflare Static Assets manifest: the gateway, legacy learning app, learning modules, search/discovery, legal/trust pages and community beta.
 - `ASSETS` and D1 `COMMUNITY_DB` bindings are both present.
 - Worker-first routing covers `/` and `/api/community/*`; the root handler maps to `/index.html`.
@@ -31,7 +31,9 @@
 ## CI and acceptance status
 - CI run #280 passed all steps after the root redirect-loop fix on version 35, including live staging, recovery, discovery, quiz and brand/privacy checks.
 - CI run #281 passed all steps after version 38 restored the source-controlled `_headers` module.
-- CI run #288 for commit `548069d4d46cab8dd2fe72a65e0e64aacd5a1ea4` passed all steps on Worker version 39: local browser E2E (4/4), live staging endpoints, workspace recovery, discovery/curriculum navigation, verified quiz, and brand/privacy/game/media checks.
+- CI run #288 for commit `548069d4d46cab8dd2fe72a65e0e64aacd5a1ea4` passed all steps on Worker version 39.
+- CI run #293 for commit `bee76e97dff9aae324faec3d1bf2c3f4b12f2165` passed all steps on Worker version 40: local browser E2E (4/4), live staging endpoints, workspace recovery, discovery/curriculum navigation, verified quiz, and brand/privacy/game/media checks.
+- Community contract checks cover auth gating, atomic rate limits, search/heartbeat throttles, presence expiry, report-aware deletion and same-origin preflight configuration.
 - D1 synthetic lifecycle checks confirmed unreported chat deletion cascades to members/messages, reported evidence survives member-access revocation, and all synthetic test rows were removed afterward. This is a database-behavior test, not a real two-account social acceptance test.
 - Real signup/login, two-account Realtime sync, offline retry, backup restore and Android WebView playback still require controlled acceptance tests.
 
