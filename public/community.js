@@ -72,7 +72,7 @@ async function start(){
  client=window.supabase.createClient(window.NEXUS_ONLINE_CONFIG.supabaseUrl,window.NEXUS_ONLINE_CONFIG.supabasePublishableKey);
  const {data,error}=await client.auth.getSession();if(error||!data.session){say("Masuk dulu ke Pembelajaran AI, lalu buka Komunitas.",true);return;}
  user=data.session.user;token=data.session.access_token;
- const d=await api("me");$("myTag").textContent=d.profile.friend_tag;$("discoverable").checked=Boolean(d.profile.discoverable);root.classList.remove("hidden");say("Akun terhubung. Tag privat secara default.");
+ const d=await api("me");$("myTag").textContent=d.profile.friend_tag;$("discoverable").checked=Boolean(d.profile.discoverable);$("xpShare").checked=Boolean(d.profile.xp_public_to_friends);root.classList.remove("hidden");say("Akun terhubung. Tag privat secara default.");
  const presence=await api("heartbeat","POST",{});
  await loadRequests();renderFriends(presence);
  if(presenceTimer)clearInterval(presenceTimer);
