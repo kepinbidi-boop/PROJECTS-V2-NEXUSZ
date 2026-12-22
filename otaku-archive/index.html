@@ -42,7 +42,7 @@
   <header class="topbar">
     <div class="mobile-brand">✦ OTAKU ARCHIVE</div>
     <div class="search-wrap"><span class="search-glyph">⌕</span><input id="globalSearch" aria-label="Search anime, manga, and light novels" placeholder="Search anime, manga, light novels..."><span class="search-hint">Enter ↵</span></div>
-    <div class="top-actions"><button class="icon-btn" id="backupBtn" title="Export your data">⇩</button><button class="icon-btn" id="importBtn" title="Import backup">⇧</button><button class="user-pill" data-page="profile"><span class="avatar" id="topAvatar">N</span><span class="user-name" id="topName">Narevv</span></button></div>
+    <div class="top-actions"><button class="icon-btn" id="authBtn" title="Sign in to enable cloud sync">♙</button><button class="icon-btn" id="backupBtn" title="Export your data">⇩</button><button class="icon-btn" id="importBtn" title="Import backup">⇧</button><button class="user-pill" data-page="profile"><span class="avatar" id="topAvatar">N</span><span class="user-name" id="topName">Narevv</span></button></div>
   </header>
   <div class="content" id="content"></div>
 </main>
@@ -67,7 +67,90 @@ const state={page:"home",catalog:[],query:"",category:"anime",filter:"all",selec
 const blankData=()=>({version:1,profile:{name:"Narevv",bio:"Collecting stories, one episode at a time.",joined:new Date().toISOString()},library:[],reviews:[],diary:[],lists:[]});
 function loadData(){try{const raw=localStorage.getItem(STORE_KEY);if(!raw)return blankData();const d=JSON.parse(raw);return { ...blankData(),...d,profile:{...blankData().profile,...(d.profile||{})},library:Array.isArray(d.library)?d.library:[],reviews:Array.isArray(d.reviews)?d.reviews:[],diary:Array.isArray(d.diary)?d.diary:[],lists:Array.isArray(d.lists)?d.lists:[]};}catch(e){console.warn("Local archive could not be read",e);return blankData();}}
 let data=loadData();
-function save(){try{localStorage.setItem(STORE_KEY,JSON.stringify(data));return true;}catch(e){toast("Penyimpanan penuh atau diblokir browser.");return false;}}
+function save(){try{localStorage.setItem(STORE_KEY,JSON.stringify(data));if(authUser&&!cloudHydrating)scheduleCloudSync();return true;}catch(e){toast("Penyimpanan penuh atau diblokir browser.");return false;}}
+
+function setCloudStatus(message){const b=document.getElementById("authBtn");if(b)b.title=message;}
+function updateAuthButton(){const b=document.getElementById("authBtn");if(!b)return;b.textContent=authUser?"☁":"♙";b.title=authUser?"Signed in — cloud sync enabled":"Sign in to sync across devices";b.style.color=authUser?"#78dfb0":"#d6c4fa";}
+function dbMediaType(type){return ["anime","manga","light_novel","novel"].includes(type)?type:"anime";}
+function appMediaType(type){return type==="light_novel"?"light_novel":type==="novel"?"novel":type==="manga"?"manga":"anime";}
+function mergeById(remote,local){const map=new Map();for(const x of remote||[])map.set(x.id,x);for(const x of local||[])if(!map.has(x.id))map.set(x.id,x);return Array.from(map.values());}
+function scheduleCloudSync(){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>syncToCloud().catch(error=>{console.error("Cloud sync failed",error);setCloudStatus("Cloud sync failed: "+(error.message||"unknown error"));}),900);}
+async function syncToCloud(){
+ if(!authUser||cloudHydrating)return;
+ setCloudStatus("Syncing archive…");
+ const uid=authUser.id;
+ const profileResult=await supabase.from("profiles").upsert({id:uid,display_name:data.profile.name||"Narevv",bio:data.profile.bio||""},{onConflict:"id"});
+ if(profileResult.error)throw profileResult.error;
+ const libraryRows=data.library.map(item=>({user_id:uid,client_id:String(item.id),provider:["kitsu","google-books","open-library","manual"].includes(item.provider)?item.provider:"manual",external_id:String(item.externalId||item.id),media_type:dbMediaType(item.type),title:item.title,alternate_title:item.altTitle||null,cover_url:safeImage(item.cover||"")||null,synopsis:item.synopsis||null,status:item.status||"planned",progress:Number(item.progress||0),total:item.total?Number(item.total):null,score:item.rating?Number(item.rating):null,metadata:{year:item.year||"",episodes:item.episodes||null,chapters:item.chapters||null,url:item.url||"",type:item.type||"anime"}}));
+ const idMap=new Map();
+ if(libraryRows.length){const result=await supabase.from("user_library").upsert(libraryRows,{onConflict:"user_id,client_id"}).select("id,client_id");if(result.error)throw result.error;for(const row of result.data||[])idMap.set(row.client_id,row.id);}
+ const reviews=data.reviews.map(item=>({user_id:uid,client_id:String(item.id),library_id:idMap.get(String(item.mediaId||""))||null,media_title:item.title,media_type:dbMediaType(item.type),score:Number(item.rating),body:item.body,spoiler:false,created_at:item.date||new Date().toISOString()}));
+ if(reviews.length){const result=await supabase.from("reviews").upsert(reviews,{onConflict:"user_id,client_id"});if(result.error)throw result.error;}
+ const diary=data.diary.map(item=>({user_id:uid,client_id:String(item.id),library_id:idMap.get(String(item.mediaId||""))||null,media_title:item.title,note:item.note||"",progress_value:Number.isFinite(Number(item.progress))?Number(item.progress):null,entry_date:item.date||new Date().toISOString()}));
+ if(diary.length){const result=await supabase.from("diary_entries").upsert(diary,{onConflict:"user_id,client_id"});if(result.error)throw result.error;}
+ const lists=data.lists.map(item=>({user_id:uid,client_id:String(item.id),name:item.name,description:item.description||"",visibility:"private"}));
+ if(lists.length){const result=await supabase.from("custom_lists").upsert(lists,{onConflict:"user_id,client_id"});if(result.error)throw result.error;}
+ setCloudStatus("Cloud sync is up to date");
+}
+async function hydrateCloud(){
+ if(!authUser)return;
+ cloudHydrating=true;setCloudStatus("Loading cloud archive…");
+ try{
+  const uid=authUser.id;
+  const results=await Promise.all([
+   supabase.from("profiles").select("*").eq("id",uid).maybeSingle(),
+   supabase.from("user_library").select("*").eq("user_id",uid).order("updated_at",{ascending:false}),
+   supabase.from("reviews").select("*").eq("user_id",uid).order("created_at",{ascending:false}),
+   supabase.from("diary_entries").select("*").eq("user_id",uid).order("entry_date",{ascending:false}),
+   supabase.from("custom_lists").select("*").eq("user_id",uid).order("created_at",{ascending:false}),
+   supabase.from("custom_list_items").select("*").eq("user_id",uid).order("sort_order")
+  ]);
+  for(const result of results)if(result.error)throw result.error;
+  const [profileRows,libraryRows,reviewRows,diaryRows,listRows,listItemRows]=results.map(result=>result.data);
+  if(profileRows)data.profile={...data.profile,name:profileRows.display_name||data.profile.name,bio:profileRows.bio||""};
+  const cloudLibrary=(libraryRows||[]).map(row=>{const meta=row.metadata||{};return {id:row.client_id,externalId:row.external_id,provider:row.provider,type:appMediaType(row.media_type),title:row.title,altTitle:row.alternate_title||"",cover:row.cover_url||"",synopsis:row.synopsis||"",status:row.status,progress:row.progress,total:row.total||meta.episodes||meta.chapters||0,rating:row.score||null,year:meta.year||"",episodes:meta.episodes||null,chapters:meta.chapters||null,url:meta.url||"",addedAt:row.added_at,updatedAt:row.updated_at,_dbId:row.id};});
+  const cloudReviews=(reviewRows||[]).map(row=>({id:row.client_id,title:row.media_title,rating:Number(row.score),body:row.body,type:appMediaType(row.media_type),date:row.created_at,mediaId:cloudLibrary.find(item=>item._dbId===row.library_id)?.id||""}));
+  const cloudDiary=(diaryRows||[]).map(row=>({id:row.client_id,title:row.media_title,note:row.note,date:row.entry_date,progress:row.progress_value,mediaId:cloudLibrary.find(item=>item._dbId===row.library_id)?.id||""}));
+  const itemsByList=new Map();for(const item of listItemRows||[]){const values=itemsByList.get(item.list_id)||[];values.push(item.media_title);itemsByList.set(item.list_id,values);}
+  const cloudLists=(listRows||[]).map(row=>({id:row.client_id,name:row.name,description:row.description,items:itemsByList.get(row.id)||[],createdAt:row.created_at}));
+  const hadLocal=data.library.length+data.reviews.length+data.diary.length+data.lists.length>0;
+  data.library=mergeById(cloudLibrary,data.library);
+  data.reviews=mergeById(cloudReviews,data.reviews);
+  data.diary=mergeById(cloudDiary,data.diary);
+  data.lists=mergeById(cloudLists,data.lists);
+  const profile=await supabase.from("profiles").upsert({id:uid,display_name:data.profile.name||"Narevv",bio:data.profile.bio||""},{onConflict:"id"});
+  if(profile.error)throw profile.error;
+  localStorage.setItem(STORE_KEY,JSON.stringify(data));
+  cloudHydrating=false;
+  if(hadLocal)await syncToCloud();
+  updateAuthButton();render();toast("Cloud archive loaded.");
+ }catch(error){cloudHydrating=false;console.error("Cloud hydration failed",error);setCloudStatus("Cloud sync unavailable");toast("Cloud sync error: "+(error.message||"unknown error"));}
+}
+function openAuthModal(mode){
+ const signup=mode==="signup";
+ openModal(signup?"Create your account":"Welcome back",'<p class="source-note">Sign in to sync your library, reviews, and diary across devices. Your archive remains private by default.</p><div class="field"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></div><div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" minlength="8" autocomplete="'+(signup?"new-password":"current-password")+'" placeholder="At least 8 characters"></div>'+(signup?'<div class="field"><label for="authDisplayName">Display name</label><input id="authDisplayName" maxlength="30" placeholder="Your archive name"></div>':"")+'<div class="source-note" id="authMessage"></div><div class="modal-actions"><button class="button secondary" data-action="close-modal">Cancel</button><button class="button" id="authSubmit" data-mode="'+mode+'">'+(signup?"Create account":"Sign in")+'</button></div><p class="source-note" style="text-align:center;margin-top:14px">'+(signup?'Already have an account? <button class="muted-link" data-auth-mode="login">Sign in</button>':'New here? <button class="muted-link" data-auth-mode="signup">Create account</button>')+'</p>');
+}
+async function submitAuth(mode){
+ const email=document.getElementById("authEmail")?.value.trim();
+ const password=document.getElementById("authPassword")?.value;
+ const message=document.getElementById("authMessage");
+ if(!email||!password||password.length<8){message.textContent="Enter a valid email and a password of at least 8 characters.";return;}
+ const button=document.getElementById("authSubmit");button.disabled=true;button.textContent="Please wait…";
+ try{
+  if(mode==="signup"){
+   const name=document.getElementById("authDisplayName")?.value.trim()||"Narevv";
+   const result=await supabase.auth.signUp({email,password,options:{data:{display_name:name}}});
+   if(result.error)throw result.error;
+   if(result.data.session){authUser=result.data.user;data.profile.name=name;await hydrateCloud();closeModal();toast("Account created.");}
+   else{message.textContent="Account created. Check your email for a confirmation link, then return and sign in.";button.disabled=false;button.textContent="Create account";}
+  }else{
+   const result=await supabase.auth.signInWithPassword({email,password});
+   if(result.error)throw result.error;
+   authUser=result.data.user;await hydrateCloud();closeModal();toast("Signed in.");
+  }
+ }catch(error){message.textContent=error.message||"Authentication failed.";button.disabled=false;button.textContent=mode==="signup"?"Create account":"Sign in";}
+}
+
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function plain(v){const d=document.createElement("div");d.innerHTML=String(v||"");return (d.textContent||d.innerText||"").replace(/\s+/g," ").trim();}
 function formatDate(v){try{return new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"short",year:"numeric"}).format(new Date(v));}catch(e){return "Recently";}}
@@ -121,6 +204,8 @@ function importData(file){const reader=new FileReader();reader.onload=()=>{try{c
 function clearData(){if(!confirm("Clear all local archive data? Export a backup first if needed."))return;data=blankData();save();render();toast("Local archive cleared.");}
 function handleAction(action,el){if(action==="open-search")openAddModal("anime");if(action==="close-modal")closeModal();if(action==="save-selected")saveSelected();if(action==="update-selected"&&state.selected){closeModal();logProgress(state.selected.id);}if(action==="new-diary")newDiary();if(action==="new-review")reviewModal("");if(action==="new-list")newList();if(action==="load-trending"){state.query="";loadTrending();}if(action==="discover")goto("discover");}
 document.addEventListener("click",e=>{const page=e.target.closest("[data-page]");if(page){goto(page.dataset.page);return;}const add=e.target.closest("[data-add]");if(add){openAddModal(add.dataset.add);return;}const action=e.target.closest("[data-action]");if(action){handleAction(action.dataset.action,action);return;}const cat=e.target.closest("[data-category]");if(cat){state.category=cat.dataset.category;state.query="";loadTrending();return;}const filt=e.target.closest("[data-filter]");if(filt){state.filter=filt.dataset.filter;render();return;}const open=e.target.closest("[data-open]");if(open){openDetails(open.dataset.open);return;}const prog=e.target.closest("[data-progress]");if(prog){logProgress(prog.dataset.progress);return;}const rev=e.target.closest("[data-review]");if(rev){reviewModal(rev.dataset.review);return;}const saveP=e.target.closest("[data-save-progress]");if(saveP){saveProgress(saveP.dataset.saveProgress);return;}const saveR=e.target.closest("[data-save-review]");if(saveR){saveReview(saveR.dataset.saveReview);return;}const saveL=e.target.closest("[data-open-list]");if(saveL){const l=data.lists.find(x=>x.id===saveL.dataset.openList);if(l)openModal(l.name,"<p>"+esc(l.description)+"</p>"+(l.items||[]).map(id=>{const m=findLocal(id);return m?"<p>"+esc(m.title)+"</p>":"";}).join(""));return;}const delR=e.target.closest("[data-delete-review]");if(delR){if(confirm("Delete this review?")){data.reviews=data.reviews.filter(x=>x.id!==delR.dataset.deleteReview);save();render();}return;}const delL=e.target.closest("[data-delete-list]");if(delL){if(confirm("Delete this collection?")){data.lists=data.lists.filter(x=>x.id!==delL.dataset.deleteList);save();render();}return;}const editR=e.target.closest("[data-edit-review]");if(editR){reviewModal(editR.dataset.editReview);return; }});
+document.getElementById("authBtn").addEventListener("click",()=>authUser?supabase.auth.signOut().then(()=>{authUser=null;updateAuthButton();render();toast("Signed out.");}):openAuthModal("login"));
+document.addEventListener("click",e=>{const mode=e.target.closest("[data-auth-mode]");if(mode){openAuthModal(mode.dataset.authMode);return;}if(e.target.id==="authSubmit")submitAuth(e.target.dataset.mode);});
 document.getElementById("closeModal").addEventListener("click",closeModal);document.getElementById("modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")closeModal();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();document.getElementById("globalSearch").focus();}});
 document.getElementById("globalSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){state.query=e.target.value.trim();state.category="anime";goto("discover");searchCatalog(state.query,"anime");}});
@@ -135,7 +220,10 @@ if(!results)return;
 if(state.loading){results.innerHTML='<div class="source-note">Searching catalogue…</div>';return;}
 results.innerHTML=state.catalog.slice(0,6).map(m=>'<article class="media-card" data-catalog-add="'+esc(m.id)+'"><div class="poster">'+poster(m)+'</div><div class="media-info"><div class="media-title">'+esc(mediaTitle(m))+'</div><div class="media-sub"><span>'+esc(m.type)+'</span><span class="rating">'+(m.rating?"★ "+esc(m.rating):"")+'</span></div></div></article>').join("") || '<div class="source-note">No result yet. Try another title or add it manually.</div>';
 }
-render();loadTrending();
+render();updateAuthButton();
+supabase.auth.onAuthStateChange((_event,session)=>{authUser=session?.user||null;updateAuthButton();if(authUser)setTimeout(()=>hydrateCloud(),0);else render();});
+supabase.auth.getSession().then(({data:sessionData})=>{authUser=sessionData.session?.user||null;updateAuthButton();if(authUser)hydrateCloud();}).catch(error=>console.error("Auth session lookup failed",error));
+loadTrending();
 if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 })();
 </script>
