@@ -494,3 +494,104 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local music library', {
+  timeout: 150000
+}, async () => {
+  const { server, origin } = await startStaticServer();
+  let browser;
+  const pageErrors = [];
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) return route.continue();
+      if (url.hostname === 'cdn.tailwindcss.com') {
+        return route.fulfill({status:200,contentType:'application/javascript',body:'window.tailwind=window.tailwind||{config:{}};const s=document.createElement("style");s.textContent=".hidden{display:none!important}";document.head.appendChild(s);'});
+      }
+      if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase-js')) {
+        return route.fulfill({status:200,contentType:'application/javascript',body:'/* Supabase omitted in local test. */'});
+      }
+      if (['fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'].includes(url.hostname)) {
+        return route.fulfill({status:200,contentType:'text/css',body:''});
+      }
+      return route.abort();
+    });
+
+    await page.goto(origin + '/', {waitUntil:'domcontentloaded'});
+    await page.locator('#localModeBtn').click();
+    const frame=page.frameLocator('#legacyFrame');
+    await frame.locator('#loginView').waitFor({state:'visible'});
+    await frame.locator('#nameInput').fill('Curriculum Learner');
+    await frame.locator('#classInput').fill('X TE 1');
+    await frame.locator('#absenInput').fill('8');
+    await frame.locator('#loginForm button[type="submit"]').click();
+    await frame.locator('#appView:not(.hidden)').waitFor({state:'visible'});
+    await frame.locator('#content').getByText('Halo, Curriculum Learner.').waitFor({state:'visible'});
+
+    await frame.locator('#mobileMoreBtn').click();
+    await frame.locator('#mobileMoreMenu [data-view="semester2"]').click();
+    await frame.locator('#content').getByText('Penguatan Semester 2').waitFor({state:'visible'});
+    await frame.locator('#content').getByText('Matematika • Semester 2').waitFor({state:'visible'});
+    await frame.locator('#content [data-open-subject="s2-mtk"]').click();
+    await frame.locator('#content').getByText('Fase E • Kelas X SMK').waitFor({state:'visible'});
+    await frame.locator('#content').getByText('Persamaan Linear dan Pertidaksamaan').waitFor({state:'visible'});
+
+    await frame.locator('[data-view="tav"]').last().click();
+    await frame.locator('#content').getByText('Jalur Dasar Elektronika dan TAV').waitFor({state:'visible'});
+    await frame.locator('#content [data-open-subject="ensiklopedia-komponen"]').click();
+    await frame.locator('#content').getByText('Ensiklopedia Komponen Elektronika').waitFor({state:'visible'});
+    await frame.locator('#content').getByText('Kapasitor Elektrolit').waitFor({state:'visible'});
+    
+    await frame.locator('#mobileMoreBtn').click();
+    await frame.locator('#mobileMoreMenu [data-view="profile"]').click();
+    await frame.locator('#content').getByText('Profil belajar').waitFor({state:'visible'});
+    await frame.locator('#content [data-edit-profile="name"]').click();
+    await frame.locator('#nexaProfileFieldValue').fill('Learner Updated');
+    await frame.locator('#nexaProfileEditDialog button[type="submit"]').click();
+    await frame.locator('#content').getByText('Learner Updated').waitFor({state:'visible'});
+
+    // Generate a valid short PCM WAV in memory to test local-file and IndexedDB paths
+    // without downloading copyrighted audio or depending on network services.
+    const sampleRate=8000, seconds=4, samples=sampleRate*seconds;
+    const pcm=Buffer.alloc(samples*2);
+    for(let i=0;i<samples;i++) pcm.writeInt16LE(Math.round(Math.sin(2*Math.PI*440*i/sampleRate)*5000),i*2);
+    const wavHeader=Buffer.alloc(44);
+    wavHeader.write('RIFF',0); wavHeader.writeUInt32LE(36+pcm.length,4);
+    wavHeader.write('WAVE',8); wavHeader.write('fmt ',12); wavHeader.writeUInt32LE(16,16);
+    wavHeader.writeUInt16LE(1,20); wavHeader.writeUInt16LE(1,22); wavHeader.writeUInt32LE(sampleRate,24);
+    wavHeader.writeUInt32LE(sampleRate*2,28); wavHeader.writeUInt16LE(2,32); wavHeader.writeUInt16LE(16,34);
+    wavHeader.write('data',36); wavHeader.writeUInt32LE(pcm.length,40);
+    const wav=Buffer.concat([wavHeader,pcm]);
+
+    await frame.locator('[data-view="dashboard"]').first().click();
+    await frame.locator('#enhanceMusicOpen').click();
+    await frame.locator('#musicStudioOverlay').waitFor({state:'visible'});
+    await frame.locator('#localMusicFile').setInputFiles({name:'test-tone.wav',mimeType:'audio/wav',buffer:wav});
+    await frame.locator('#musicLibraryList').getByText('test-tone.wav').waitFor({state:'visible',timeout:20000});
+    await frame.locator('#musicDockTrack').getByText('test-tone.wav').waitFor({state:'visible'});
+    assert.equal(await frame.locator('#persistentLocalAudio').evaluate(el=>el.src.startsWith('blob:')), true,
+      'selected local audio should be attached to the persistent player');
+    await frame.locator('#musicStudioClose').click();
+
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('#localModeBtn').click();
+    const restored=page.frameLocator('#legacyFrame');
+    await restored.locator('#appView:not(.hidden)').waitFor({state:'visible'});
+    await restored.locator('#musicDockTrack').getByText('test-tone.wav').waitFor({state:'visible',timeout:20000});
+    assert.equal(await restored.locator('#persistentLocalAudio').evaluate(el=>el.paused), true,
+      'restored music should wait for a user gesture rather than autoplay');
+    await restored.locator('#musicDockPlay').click();
+    await restored.locator('#persistentLocalAudio').waitFor({state:'attached'});
+    await restored.locator('#persistentLocalAudio').evaluate(async el => {
+      if (el.paused) await el.play();
+    });
+    assert.deepEqual(pageErrors, [], 'new curriculum, profile and music flows should not emit uncaught errors');
+  } finally {
+    if(browser) await browser.close();
+    await new Promise(resolve=>server.close(resolve));
+  }
+});
