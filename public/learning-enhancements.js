@@ -434,8 +434,8 @@
       if (streak >= 3) {
         achievements.unshift({
           icon: "fa-fire",
-          title: "Streak Kuis Terverifikasi",
-          desc: "Menyelesaikan kuis terverifikasi selama " + streak + " hari berturut-turut.",
+          title: "Konsistensi Kuis",
+          desc: "Memiliki catatan kuis yang ditandai terverifikasi server selama " + streak + " hari berturut-turut.",
           tone: "rose",
           earned: true,
           rank: 1,
@@ -474,7 +474,7 @@
           '<div class="nexa-metric"><span><i class="fa-solid fa-circle-question mr-1"></i> Quiz selesai</span><strong>' + Number(this.state.stats.quizAttempts || 0) + '</strong></div>' +
           '<div class="nexa-metric"><span><i class="fa-solid fa-medal mr-1"></i> Pencapaian</span><strong>' + achievements.length + '</strong></div>' +
           '<div class="nexa-metric"><span><i class="fa-solid fa-book-open mr-1"></i> Mata pelajaran</span><strong>' + subjects.length + '</strong></div>' +
-          '<div class="nexa-metric"><span><i class="fa-solid fa-fire mr-1"></i> Streak kuis tervalidasi</span><strong>' + verifiedStreak + ' hari</strong><span>Zona waktu Asia/Jakarta</span></div>' +
+          '<div class="nexa-metric"><span><i class="fa-solid fa-fire mr-1"></i> Streak kuis tercatat</span><strong>' + verifiedStreak + ' hari</strong><span>Zona waktu Asia/Jakarta</span></div>' +
         '</section>' +
         '<section class="nexa-grid-two">' +
           '<div class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Rekomendasi</div><h3 class="mt-1">Lanjutkan belajar</h3></div><button class="nexa-action" data-enhance-view="semester2">Materi terbaru</button></div>' +
@@ -525,7 +525,7 @@
           '<div class="nexa-metric"><span>Quiz selesai</span><strong>' + Number(this.state.stats.quizAttempts || 0) + '</strong></div>' +
           '<div class="nexa-metric"><span>Sesi fokus</span><strong>' + Number(this.state.stats.focusSessions || 0) + '</strong></div>' +
           '<div class="nexa-metric"><span>Catatan</span><strong>' + notes + '</strong></div>' +
-          '<div class="nexa-metric"><span>Streak kuis terverifikasi</span><strong>' + verifiedStreak + ' hari</strong></div>' +
+          '<div class="nexa-metric"><span>Streak kuis tercatat</span><strong>' + verifiedStreak + ' hari</strong></div>' +
         '</section>' +
         '<section class="nexa-grid-two">' +
           '<div class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Kebiasaan belajar</div><h3 class="mt-1">Target hari ini</h3></div><span class="text-sky-300 font-bold text-sm">' + pct + '%</span></div><div class="nexa-progress"><i style="width:' + pct + '%"></i></div><p class="nexa-muted mt-3">' + Math.floor(today/60) + ' dari ' + target + ' menit.</p><div class="nexa-action-row"><button class="nexa-action" id="editDailyGoal">Ubah target</button><button class="nexa-action" id="startFocusFromDashboard">Mulai fokus</button></div></div>' +
