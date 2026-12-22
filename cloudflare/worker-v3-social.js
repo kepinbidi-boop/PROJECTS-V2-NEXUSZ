@@ -1,0 +1,159 @@
+// Pembelajaran AI V3 staging: pinned asset proxy + free D1 community API.
+const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/28b9d96dd2e112258d2d1da6a15ae0bb95b4d1e6";
+const ASSETS = Object.freeze({
+  "/": "/public/index.html", "/index.html": "/public/index.html",
+  "/online.css": "/public/online.css", "/config.js": "/public/config.js",
+  "/online-core.js": "/public/online-core.js", "/online.js": "/public/online.js",
+  "/legacy/index.html": "/public/legacy/index.html", "/about.html": "/public/about.html",
+  "/privacy.html": "/public/privacy.html", "/terms.html": "/public/terms.html",
+  "/editorial.html": "/public/editorial.html", "/legal.css": "/public/legal.css",
+  "/favicon.svg": "/public/favicon.svg"
+});
+const TYPES = {html:"text/html; charset=utf-8",css:"text/css; charset=utf-8",js:"application/javascript; charset=utf-8",svg:"image/svg+xml"};
+const CSP = ["default-src 'self'","script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.tailwindcss.com","style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com","font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com","img-src 'self' data: blob: https:","media-src 'self' data: blob: https:","connect-src 'self' https: wss:","frame-src 'self' https:","worker-src 'self' blob:","object-src 'none'","base-uri 'self'","form-action 'self' https:","frame-ancestors 'self'"].join("; ");
+const SUPABASE_URL = "https://fxvbvyhxtprfxwgocnnn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_RlvFkykEZqlTmmwmcsRNPQ_xV5ieVjl";
+const json = (data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
+const uid = ()=>crypto.randomUUID();
+const cleanName = (v)=>String(v||"Pelajar").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,32)||"Pelajar";
+async function auth(request){
+  const token=request.headers.get("Authorization")||"";
+  if(!/^Bearer\s+\S+/.test(token)) return null;
+  const r=await fetch(SUPABASE_URL+"/auth/v1/user",{headers:{apikey:SUPABASE_KEY,Authorization:token}});
+  if(!r.ok) return null;
+  const u=await r.json();
+  return typeof u.id==="string"&&u.id?u:null;
+}
+async function rate(db,user,action,limit=20,windowSeconds=60){
+  const now=Math.floor(Date.now()/1000),cut=now-windowSeconds;
+  await db.prepare("DELETE FROM rate_limits WHERE created_at < ?").bind(cut-60).run();
+  const row=await db.prepare("SELECT COUNT(*) n FROM rate_limits WHERE user_id=? AND action=? AND created_at>?").bind(user,action,cut).first();
+  if(Number(row?.n||0)>=limit) return false;
+  await db.prepare("INSERT INTO rate_limits(user_id,action,created_at) VALUES(?,?,?)").bind(user,action,now).run();
+  return true;
+}
+async function profile(db,user){
+  let p=await db.prepare("SELECT user_id,friend_tag,display_name,discoverable FROM community_profiles WHERE user_id=?").bind(user.id).first();
+  if(!p){
+    let tag;
+    for(let i=0;i<5;i++){
+      tag="PAI-"+crypto.randomUUID().replace(/-/g,"").slice(0,7).toUpperCase();
+      try{await db.prepare("INSERT INTO community_profiles(user_id,friend_tag,display_name,discoverable) VALUES(?,?,?,0)").bind(user.id,tag,cleanName(user.user_metadata?.display_name||user.user_metadata?.name)).run();break;}
+      catch(e){if(i===4)throw e;}
+    }
+    p=await db.prepare("SELECT user_id,friend_tag,display_name,discoverable FROM community_profiles WHERE user_id=?").bind(user.id).first();
+  }
+  return p;
+}
+async function social(request,env,url){
+  if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
+  const user=await auth(request); if(!user) return json({ok:false,error:"Login akun diperlukan."},401);
+  const db=env.COMMUNITY_DB;
+  if(!db) return json({ok:false,error:"Community DB belum terhubung."},503);
+  const path=url.pathname.replace(/^\/api\/community\/?/,"");
+  const method=request.method;
+  try{
+    if(path==="me"&&method==="GET") return json({ok:true,profile:await profile(db,user)});
+    if(path==="search"&&method==="GET"){
+      const tag=String(url.searchParams.get("tag")||"").trim().toUpperCase();
+      if(!/^PAI-[A-F0-9]{7}$/.test(tag)) return json({ok:false,error:"Format tag tidak valid."},400);
+      const p=await db.prepare("SELECT user_id,friend_tag,display_name FROM community_profiles WHERE friend_tag=? AND discoverable=1 AND user_id<>?").bind(tag,user.id).first();
+      return json({ok:true,profile:p||null});
+    }
+    if(path==="discoverable"&&method==="POST"){
+      if(!await rate(db,user.id,"settings",8)) return json({ok:false,error:"Terlalu banyak percobaan."},429);
+      const body=await request.json(); const enabled=body?.enabled===true?1:0;
+      await profile(db,user);
+      await db.prepare("UPDATE community_profiles SET discoverable=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=?").bind(enabled,user.id).run();
+      return json({ok:true,discoverable:Boolean(enabled)});
+    }
+    if(path==="request"&&method==="POST"){
+      if(!await rate(db,user.id,"friend_request",5)) return json({ok:false,error:"Batas permintaan teman per menit tercapai."},429);
+      const body=await request.json(); const tag=String(body?.tag||"").trim().toUpperCase();
+      if(!/^PAI-[A-F0-9]{7}$/.test(tag)) return json({ok:false,error:"Tag teman tidak valid."},400);
+      const target=await db.prepare("SELECT user_id FROM community_profiles WHERE friend_tag=? AND discoverable=1").bind(tag).first();
+      if(!target||target.user_id===user.id) return json({ok:false,error:"Tag tidak ditemukan atau tidak dapat ditambahkan."},404);
+      const blocked=await db.prepare("SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)").bind(user.id,target.user_id,target.user_id,user.id).first();
+      if(blocked) return json({ok:false,error:"Permintaan tidak dapat dilakukan."},403);
+      const prior=await db.prepare("SELECT id,status FROM friend_requests WHERE (requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)").bind(user.id,target.user_id,target.user_id,user.id).first();
+      if(prior?.status==="accepted") return json({ok:false,error:"Kalian sudah berteman."},409);
+      if(prior?.status==="pending") return json({ok:false,error:"Permintaan teman sudah ada."},409);
+      if(prior) await db.prepare("UPDATE friend_requests SET requester_id=?,recipient_id=?,status='pending',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(user.id,target.user_id,prior.id).run();
+      else await db.prepare("INSERT INTO friend_requests(id,requester_id,recipient_id) VALUES(?,?,?)").bind(uid(),user.id,target.user_id).run();
+      return json({ok:true,message:"Permintaan teman dikirim."});
+    }
+    if(path==="requests"&&method==="GET"){
+      const rows=await db.prepare("SELECT r.id,r.requester_id,r.recipient_id,r.status,r.created_at,p.friend_tag,p.display_name FROM friend_requests r JOIN community_profiles p ON p.user_id=r.requester_id WHERE r.recipient_id=? AND r.status='pending' ORDER BY r.created_at DESC LIMIT 30").bind(user.id).all();
+      const sent=await db.prepare("SELECT r.id,r.status,r.created_at,p.friend_tag,p.display_name FROM friend_requests r JOIN community_profiles p ON p.user_id=r.recipient_id WHERE r.requester_id=? AND r.status='pending' ORDER BY r.created_at DESC LIMIT 30").bind(user.id).all();
+      return json({ok:true,incoming:rows.results||[],outgoing:sent.results||[]});
+    }
+    if(path==="respond"&&method==="POST"){
+      if(!await rate(db,user.id,"respond",15)) return json({ok:false,error:"Terlalu banyak percobaan."},429);
+      const b=await request.json(),id=String(b?.id||""),accept=b?.accept===true;
+      const r=await db.prepare("SELECT requester_id,recipient_id,status FROM friend_requests WHERE id=? AND recipient_id=? AND status='pending'").bind(id,user.id).first();
+      if(!r) return json({ok:false,error:"Permintaan tidak ditemukan."},404);
+      await db.prepare("UPDATE friend_requests SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(accept?"accepted":"declined",id).run();
+      if(accept){
+        const cid=uid();
+        await db.prepare("INSERT INTO conversations(id) VALUES(?)").bind(cid).run();
+        await db.prepare("INSERT INTO conversation_members(conversation_id,user_id) VALUES(?,?),(?,?)").bind(cid,user.id,cid,r.requester_id).run();
+      }
+      return json({ok:true,status:accept?"accepted":"declined"});
+    }
+    if(path==="friends"&&method==="GET"){
+      const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,c.id conversation_id FROM friend_requests r JOIN conversation_members m ON m.user_id=? JOIN conversations c ON c.id=m.conversation_id JOIN conversation_members other ON other.conversation_id=c.id AND other.user_id<>? JOIN community_profiles p ON p.user_id=other.user_id WHERE r.status='accepted' AND ((r.requester_id=? AND r.recipient_id=other.user_id) OR (r.recipient_id=? AND r.requester_id=other.user_id)) ORDER BY p.display_name LIMIT 100").bind(user.id,user.id,user.id,user.id).all();
+      return json({ok:true,friends:rows.results||[]});
+    }
+    if(path==="messages"&&method==="GET"){
+      const cid=String(url.searchParams.get("conversation")||""),after=String(url.searchParams.get("after")||"");
+      const member=await db.prepare("SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(cid,user.id).first();
+      if(!member) return json({ok:false,error:"Akses percakapan ditolak."},403);
+      const rows=await db.prepare("SELECT id,sender_id,body,created_at FROM messages WHERE conversation_id=? AND created_at>? ORDER BY created_at ASC LIMIT 50").bind(cid,after||"1970-01-01").all();
+      return json({ok:true,messages:rows.results||[]});
+    }
+    if(path==="send"&&method==="POST"){
+      if(!await rate(db,user.id,"message",20)) return json({ok:false,error:"Batas pesan tercapai. Coba lagi sebentar."},429);
+      const b=await request.json(),cid=String(b?.conversation||""),body=String(b?.body||"").trim();
+      if(!body||body.length>500) return json({ok:false,error:"Pesan harus 1–500 karakter."},400);
+      const member=await db.prepare("SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(cid,user.id).first();
+      if(!member) return json({ok:false,error:"Akses percakapan ditolak."},403);
+      const peer=await db.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>?").bind(cid,user.id).first();
+      if(!peer) return json({ok:false,error:"Percakapan tidak valid."},404);
+      const blocked=await db.prepare("SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)").bind(user.id,peer.user_id,peer.user_id,user.id).first();
+      if(blocked) return json({ok:false,error:"Pesan tidak dapat dikirim."},403);
+      await db.prepare("INSERT INTO messages(id,conversation_id,sender_id,body) VALUES(?,?,?,?)").bind(uid(),cid,user.id,body).run();
+      return json({ok:true});
+    }
+    if(path==="block"&&method==="POST"){
+      const b=await request.json(),target=String(b?.user_id||"");
+      if(!target||target===user.id) return json({ok:false,error:"Target blokir tidak valid."},400);
+      await db.prepare("INSERT OR IGNORE INTO blocks(blocker_id,blocked_id) VALUES(?,?)").bind(user.id,target).run();
+      await db.prepare("UPDATE friend_requests SET status='declined' WHERE status IN ('pending','accepted') AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(user.id,target,target,user.id).run();
+      return json({ok:true});
+    }
+    if(path==="report"&&method==="POST"){
+      const b=await request.json(),message=String(b?.message_id||""),reason=String(b?.reason||"").trim().slice(0,300);
+      const m=await db.prepare("SELECT conversation_id FROM messages WHERE id=?").bind(message).first();
+      if(!m) return json({ok:false,error:"Pesan tidak ditemukan."},404);
+      const member=await db.prepare("SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(m.conversation_id,user.id).first();
+      if(!member||reason.length<3) return json({ok:false,error:"Laporan tidak valid."},400);
+      await db.prepare("INSERT OR IGNORE INTO message_reports(id,reporter_id,message_id,reason) VALUES(?,?,?,?)").bind(uid(),user.id,message,reason).run();
+      return json({ok:true,message:"Laporan tersimpan."});
+    }
+    return json({ok:false,error:"Endpoint tidak ditemukan."},404);
+  }catch(e){return json({ok:false,error:"Permintaan gagal diproses."},500);}
+}
+async function handle(request,env){
+  const url=new URL(request.url);
+  if(url.pathname.startsWith("/api/community/")) return social(request,env,url);
+  if(request.method!=="GET"&&request.method!=="HEAD") return new Response("Method Not Allowed",{status:405,headers:{Allow:"GET, HEAD"}});
+  const path=ASSETS[url.pathname]; if(!path) return new Response("Not Found",{status:404});
+  let upstream; try{upstream=await fetch(SOURCE+path,{cf:{cacheEverything:true,cacheTtl:60}});}catch{return new Response("Pembelajaran AI staging upstream unavailable",{status:502,headers:{"Cache-Control":"no-store"}});}
+  if(!upstream.ok) return new Response("Pembelajaran AI staging asset unavailable",{status:upstream.status===404?404:502,headers:{"Cache-Control":"no-store"}});
+  const headers=new Headers(upstream.headers),ext=path.split(".").pop();
+  headers.delete("Content-Security-Policy");headers.delete("Content-Security-Policy-Report-Only");
+  headers.set("Content-Type",TYPES[ext]||"application/octet-stream");headers.set("Cache-Control","public, max-age=30, s-maxage=60");headers.set("Content-Security-Policy",CSP);
+  headers.set("X-Content-Type-Options","nosniff");headers.set("Referrer-Policy","strict-origin-when-cross-origin");headers.set("X-Robots-Tag","noindex, nofollow");headers.set("X-Frame-Options","SAMEORIGIN");
+  return new Response(request.method==="HEAD"?null:upstream.body,{status:200,headers});
+}
+export default {fetch:handle};
