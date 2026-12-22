@@ -6,7 +6,7 @@
     <title>Pembelajaran AI | Belajar sampai paham</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com">
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
@@ -16,8 +16,8 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Plus Jakarta Sans', 'sans-serif'],
-                        display: ['Outfit', 'sans-serif']
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif']
                     },
                     colors: {
                         brand: {
@@ -56,7 +56,7 @@
             min-height: 100vh;
         }
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-family: 'Inter', sans-serif;
             -webkit-font-smoothing: antialiased;
             text-rendering: optimizeLegibility;
         }
@@ -79,7 +79,7 @@
             box-shadow: 0 12px 50px rgba(0, 0, 0, .35);
         }
         .title-font {
-            font-family: 'Outfit', sans-serif;
+            font-family: 'Space Grotesk', sans-serif;
             letter-spacing: -.02em;
         }
         .scrollbar::-webkit-scrollbar {
@@ -391,6 +391,39 @@
         .music-persistent-dock.music-youtube-active .music-dock-head{padding:4px 2px 2px;}
         .music-persistent-dock.music-youtube-active .music-youtube-mini{width:100%;height:270px;}
         @media(max-width:640px){.music-url-row{grid-template-columns:1fr}.music-youtube-mini{width:100%;height:200px}.music-persistent-dock.music-mini{padding:8px}.music-persistent-dock.music-youtube-active{width:calc(100vw - 24px)}.lesson-detail-panel{padding:15px}}
+
+        /* Beta visual refresh: calmer spacing, clearer hierarchy and subtle motion. */
+        .beta-dashboard{max-width:1480px;margin-inline:auto;}
+        #content.content-inner{padding-top:clamp(14px,2vw,24px)!important;}
+        .dashboard-hero{min-height:270px;display:flex;align-items:center;isolation:isolate;}
+        .dashboard-hero-orb{position:absolute;right:8%;top:50%;transform:translateY(-50%);width:230px;height:230px;border:1px solid rgba(147,197,253,.20);border-radius:50%;display:grid;place-items:center;box-shadow:0 0 65px rgba(59,130,246,.12),inset 0 0 50px rgba(59,130,246,.08);animation:orbDrift 11s ease-in-out infinite;}
+        .dashboard-hero-orb::before,.dashboard-hero-orb::after{content:"";position:absolute;inset:18px;border:1px dashed rgba(167,139,250,.26);border-radius:50%;animation:orbSpin 24s linear infinite;}
+        .dashboard-hero-orb::after{inset:40px;border-style:solid;border-color:rgba(96,165,250,.20);animation-direction:reverse;animation-duration:18s;}
+        .dashboard-hero-orb span{width:90px;height:90px;border-radius:28px;background:linear-gradient(135deg,rgba(59,130,246,.9),rgba(124,58,237,.9));box-shadow:0 20px 60px rgba(59,130,246,.28);transform:rotate(45deg);}
+        .dashboard-hero-orb b{position:absolute;width:12px;height:12px;border-radius:50%;background:#bfdbfe;box-shadow:0 0 24px #60a5fa;top:26px;right:34px;}
+        .dashboard-hero-progress{position:absolute;right:4%;bottom:22px;z-index:2;width:180px;padding:16px;border:1px solid rgba(148,163,184,.15);border-radius:22px;background:rgba(3,10,20,.64);backdrop-filter:blur(12px);}
+        .dashboard-entry{animation:dashboardReveal .55s both;}
+        .dashboard-entry:nth-of-type(2){animation-delay:.05s}.dashboard-entry:nth-of-type(3){animation-delay:.10s}.dashboard-entry:nth-of-type(4){animation-delay:.15s}.dashboard-entry:nth-of-type(5){animation-delay:.20s}.dashboard-entry:nth-of-type(6){animation-delay:.25s}.dashboard-entry:nth-of-type(7){animation-delay:.30s}
+        .beta-dashboard .metric-card{transition:transform .22s ease,border-color .22s ease,background .22s ease;}
+        .beta-dashboard .metric-card:hover{transform:translateY(-4px);border-color:rgba(96,165,250,.3);background:rgba(255,255,255,.045);}
+        .dashboard-next-action{position:relative;overflow:hidden;}
+        .dashboard-next-action::after{content:"";position:absolute;width:140px;height:140px;right:-65px;bottom:-65px;border-radius:50%;background:rgba(59,130,246,.10);filter:blur(2px);transition:transform .3s ease;}
+        .dashboard-next-action:hover::after{transform:scale(1.4);}
+        .developer-invite{border:1px solid rgba(244,114,182,.18);background:linear-gradient(105deg,rgba(190,24,93,.09),rgba(59,130,246,.07),rgba(124,58,237,.09));}
+        .developer-seal{width:132px;height:132px;border-radius:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;border:1px solid rgba(244,114,182,.24);background:radial-gradient(circle at 30% 20%,rgba(244,114,182,.20),rgba(124,58,237,.08) 64%,rgba(15,23,42,.8));color:#f9a8d4;transform:rotate(4deg);box-shadow:0 18px 50px rgba(0,0,0,.24);animation:sealFloat 6s ease-in-out infinite;}
+        .developer-seal i{font-size:38px;filter:drop-shadow(0 0 16px rgba(244,114,182,.32));}
+        .developer-seal span{font-size:8px;font-weight:800;letter-spacing:.2em;}
+        .beta-dashboard .section-kicker{font-size:9px;font-weight:800;letter-spacing:.18em;color:#8bbcff;}
+        .beta-dashboard .glass{border-color:rgba(148,163,184,.12);}
+        .beta-dashboard .glass:hover{border-color:rgba(96,165,250,.22);}
+        @keyframes dashboardReveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes orbSpin{to{transform:rotate(360deg)}}
+        @keyframes orbDrift{0%,100%{transform:translateY(-50%) rotate(-4deg)}50%{transform:translateY(calc(-50% - 10px)) rotate(4deg)}}
+        @keyframes sealFloat{0%,100%{transform:translateY(0) rotate(4deg)}50%{transform:translateY(-7px) rotate(1deg)}}
+        @media(max-width:900px){.dashboard-hero-orb{right:-8%;opacity:.48;transform:translateY(-50%) scale(.78)}.dashboard-hero-progress{position:relative;right:auto;bottom:auto;margin:24px 0 0;width:min(100%,220px)}.dashboard-hero{display:block}.dashboard-hero>div.relative.z-10{max-width:100%}}
+        @media(max-width:640px){.dashboard-hero{padding:22px!important}.dashboard-hero-orb{right:-110px;top:30%;opacity:.3}.beta-dashboard .metric-card{padding:16px}.developer-invite{align-items:flex-start}}
+        @media(prefers-reduced-motion:reduce){.dashboard-entry,.dashboard-hero-orb,.developer-seal,.dashboard-hero-orb::before,.dashboard-hero-orb::after{animation:none!important}.beta-dashboard .metric-card,.dashboard-next-action::after{transition:none!important}}
+
 </style>
   <script defer src="/learning-enhancements.js"></script>
 </head>
@@ -489,6 +522,8 @@
                     <div class="navBtn-wrap relative"><button class="navBtn w-full flex items-center gap-3 text-left rounded-2xl px-4 py-3 text-sm text-slate-300 hover:bg-white/5 transition relative" data-view="profile"><i class="fa-solid fa-user-astronaut w-6 text-center"></i><span class="nav-label">Profil</span><span class="nav-indicator"></span></button><span class="sidebar-tooltip">Profil</span></div>
                     <div class="nav-section-label">Referensi</div>
                     <div class="navBtn-wrap relative"><button class="navBtn w-full flex items-center gap-3 text-left rounded-2xl px-4 py-3 text-sm text-slate-300 hover:bg-white/5 transition relative" data-view="sources"><i class="fa-solid fa-link w-6 text-center"></i><span class="nav-label">Sumber & Referensi</span><span class="nav-indicator"></span></button><span class="sidebar-tooltip">Sumber & Referensi</span></div>
+                    <div class="nav-section-label">Tentang proyek</div>
+                    <div class="navBtn-wrap relative"><button class="navBtn w-full flex items-center gap-3 text-left rounded-2xl px-4 py-3 text-sm text-slate-300 hover:bg-white/5 transition relative" data-view="developer"><i class="fa-solid fa-heart w-6 text-center text-rose-300"></i><span class="nav-label">Apresiasi Developer</span><span class="nav-indicator"></span></button><span class="sidebar-tooltip">Apresiasi Developer</span></div>
                 </nav>
                 <div class="p-3 border-t border-slate-800/80">
                     <div class="glass rounded-2xl p-3 text-center sidebar-footer-copy">
@@ -555,6 +590,7 @@
             <button class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-200" data-view="game"><i class="fa-solid fa-gamepad w-5"></i>Game Edukasi</button>
             <button class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-200" data-view="profile"><i class="fa-solid fa-user-astronaut w-5"></i>Profil</button>
             <button class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-200" data-view="sources"><i class="fa-solid fa-link w-5"></i>Sumber</button>
+            <button class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-200" data-view="developer"><i class="fa-solid fa-heart w-5 text-rose-300"></i>Apresiasi Developer</button>
         </div>
     </div>
 
@@ -5565,7 +5601,8 @@ const DEEP_COURSE_BANK = {
                         summary: ['Ruang Rangkuman', 'Ringkas teks atau PDF menjadi bahan belajar'],
                         game: ['Game Edukasi', 'Tantangan belajar interaktif dan cepat'],
                         profile: ['Profil Belajar', 'Data pengguna, foto, progres, dan pencapaian'],
-                        sources: ['Sumber & Referensi', 'Rujukan resmi untuk materi di website ini']
+                        sources: ['Sumber & Referensi', 'Rujukan resmi untuk materi di website ini'],
+                        developer: ['Apresiasi Developer', 'Orang dan prinsip di balik Pembelajaran AI']
                     };
                     if (view === 'subject' && subjectId) {
                         const s = this.getSubject(subjectId);
@@ -5596,6 +5633,7 @@ const DEEP_COURSE_BANK = {
                     else if (this.view === 'profile') c.innerHTML = this.renderProfile();
                     else if (this.view === 'game') c.innerHTML = this.renderGame();
                     else if (this.view === 'sources') c.innerHTML = this.renderSources();
+                    else if (this.view === 'developer') c.innerHTML = this.renderDeveloper();
                     else if (this.view === 'subject') c.innerHTML = this.renderSubject(this.getSubject(this
                         .subjectId));
                     else c.innerHTML =
@@ -5639,6 +5677,40 @@ const DEEP_COURSE_BANK = {
 
                     const focusQuick = document.getElementById('startFocusFromDashboard');
                     if (focusQuick) focusQuick.addEventListener('click', () => this.openFocusTimer());
+
+                    const browseButton = document.getElementById('browseSubjectsFromDashboard');
+                    browseButton?.addEventListener('click', () => this.navigate('explore'));
+
+                    const developerButton = document.getElementById('openDeveloperFromDashboard');
+                    developerButton?.addEventListener('click', () => this.navigate('developer'));
+
+                    const archivedExportButton = document.getElementById('exportArchivedDeviceBtn');
+                    archivedExportButton?.addEventListener('click', () => {
+                        const keys = Object.keys(localStorage)
+                            .filter(key => key.startsWith('nexus_tav_detached_device_workspace_v1_'))
+                            .sort();
+                        const archiveKey = keys[keys.length - 1];
+                        const raw = archiveKey ? localStorage.getItem(archiveKey) : null;
+                        if (!raw) {
+                            this.toast('Arsip progres lama tidak ditemukan pada browser ini.', 'error');
+                            return;
+                        }
+                        try {
+                            const parsed = JSON.parse(raw);
+                            const blob = new Blob([JSON.stringify(parsed, null, 2)], { type: 'application/json' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'pembelajaran-ai-arsip-progres-lama.json';
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            setTimeout(() => URL.revokeObjectURL(url), 1500);
+                            this.toast('Arsip progres lama berhasil disiapkan untuk diunduh.', 'success');
+                        } catch (error) {
+                            this.toast('Arsip gagal dibaca. Jangan hapus data browser ini.', 'error');
+                        }
+                    });
 
                     const search = document.getElementById('subjectSearch');
                     if (search) {
@@ -7372,125 +7444,64 @@ const DEEP_COURSE_BANK = {
 
                 renderDashboard() {
                     const user = this.state.user || {};
-                    const totalStudy = this.state.stats.totalStudySeconds || 0;
-                    const totalHours = (totalStudy / 3600);
                     const subjects = this.getAllSubjects();
-                    const completed = subjects.filter(s => (this.state.progress[s.id]?.bestScore || 0) >= 80)
-                        .length;
+                    const totalStudy = Number(this.state.stats.totalStudySeconds || 0);
+                    const totalHours = totalStudy / 3600;
+                    const completed = subjects.filter(s => (this.state.progress[s.id]?.bestScore || 0) >= 80).length;
                     const best = this.getBestSubject();
                     const weak = this.getWeakSubjects().slice(0, 4);
-                    const favorites = this.state.favorites.map(id => this.getSubject(id)).filter(Boolean);
+                    const favorites = (this.state.favorites || []).map(id => this.getSubject(id)).filter(Boolean);
                     const recents = subjects.filter(s => this.state.progress[s.id]?.lastOpen)
-                        .sort((a, b) => new Date(this.state.progress[b.id].lastOpen) - new Date(this.state.progress[
-                            a.id].lastOpen)).slice(0, 4);
+                        .sort((a, b) => new Date(this.state.progress[b.id].lastOpen) - new Date(this.state.progress[a.id].lastOpen)).slice(0, 4);
                     const achievements = this.getAchievements();
-
                     const goalSeconds = Math.max(0, this.state.stats.todayStudySeconds || 0);
                     const goalMinutes = Math.max(5, this.state.stats.goalMinutes || 30);
                     const goalPercent = Math.min(100, Math.round((goalSeconds / (goalMinutes * 60)) * 100));
-                    const nextAction = weak[0] || subjects[0];
-                    return `
-                        <div class="space-y-6 pb-20 dashboard-wide">
-                            <section class="grid dashboard-grid gap-4">
-                                <div class="glass rounded-[28px] p-5 md:p-6 shadow-grid relative overflow-hidden">
-                                    <div class="absolute inset-0 bg-gradient-to-r from-brand-500/10 to-transparent pointer-events-none"></div>
-                                    <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                                        <div><div class="text-xs font-semibold uppercase tracking-[.18em] text-brand-300">Rencana hari ini</div><h3 class="title-font text-2xl font-bold text-white mt-2">${goalPercent >= 100 ? 'Target tercapai. Nice.' : 'Bangun momentum belajar.'}</h3><p class="text-sm text-slate-400 mt-1">Target ${goalMinutes} menit • hari ini sudah ${Math.floor(goalSeconds/60)} menit.</p></div>
-                                        <div class="flex items-center gap-3"><button id="startFocusFromDashboard" class="rounded-2xl bg-violet-600 hover:bg-violet-500 text-white px-4 py-3 text-sm font-semibold transition"><i class="fa-solid fa-bullseye mr-2"></i>Mulai Fokus</button><button id="editDailyGoal" class="w-11 h-11 rounded-2xl bg-white/5 border border-slate-700 text-slate-300 hover:bg-white/10" title="Ubah target"><i class="fa-solid fa-sliders"></i></button></div>
-                                    </div>
-                                    <div class="mt-5 h-2.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full progress-bar" style="width:${goalPercent}%"></div></div>
-                                </div>
-                                <button data-open-subject="${nextAction?.id || ''}" class="text-left glass rounded-[28px] p-5 hover:border-brand-500/40 border border-transparent transition">
-                                    <div class="flex items-center justify-between"><span class="text-xs uppercase tracking-[.16em] text-slate-500">Next best action</span><i class="fa-solid fa-arrow-up-right-from-square text-brand-300"></i></div>
-                                    <div class="w-12 h-12 rounded-2xl bg-brand-500/10 text-brand-300 flex items-center justify-center mt-5"><i class="fa-solid ${nextAction?.icon || 'fa-book'}"></i></div>
-                                    <div class="font-bold text-white mt-4">${this.escapeHtml(nextAction?.title || 'Mulai materi')}</div>
-                                    <div class="text-xs text-slate-500 mt-1">${nextAction ? `Skor terbaik ${this.state.progress[nextAction.id]?.bestScore || 0}%` : 'Pilih materi untuk mulai belajar.'}</div>
-                                </button>
-                            </section>
-                            <section class="glass rounded-[28px] p-5 md:p-6 shadow-grid overflow-hidden relative">
-                                <div class="absolute inset-0 bg-gradient-to-br from-brand-500/10 via-transparent to-violet-500/10 pointer-events-none"></div>
-                                <div class="relative grid lg:grid-cols-[1.2fr_.8fr] gap-6 items-start">
-                                    <div>
-                                        <div class="inline-flex items-center gap-2 text-xs font-semibold chip rounded-full px-3 py-1.5">
-                                            <i class="fa-solid fa-bolt"></i> Dashboard belajar detail
-                                        </div>
-                                        <h2 class="title-font text-3xl md:text-4xl font-extrabold text-white mt-4">Halo, ${this.escapeHtml(user.name || 'Siswa')}.</h2>
-                                        <p class="text-slate-300 mt-3 leading-7">Belajar sekarang dibuat lebih dalam: mapel umum benar-benar mapel umum, mapel TAV fokus hanya elektronika, materi bercabang, latihan banyak, dan quiz menampilkan jawaban benar-salah beserta pembahasan.</p>
-                                        <div class="flex flex-wrap gap-2 mt-5 text-xs">
-                                            <span class="chip rounded-full px-3 py-1.5">Kelas ${this.escapeHtml(user.kelas || '-')}</span>
-                                            <span class="chip rounded-full px-3 py-1.5">Absen ${this.escapeHtml(user.absen || '-')}</span>
-                                            <span class="chip rounded-full px-3 py-1.5">Streak ${this.state.stats.streak || 1} hari</span>
-                                            <span class="chip rounded-full px-3 py-1.5">Best ${best?.score || 0}%</span>
-                                            <button data-open-game class="rounded-full px-3 py-1.5 bg-violet-500/15 text-violet-200 border border-violet-500/25 hover:bg-violet-500/25 transition">Main Game</button>
-                                        </div>
-                                    </div>
-                                    <div class="glass-strong rounded-[24px] p-4 border border-slate-800">
-                                        <div class="flex items-center gap-4">
-                                            <div class="w-16 h-16 rounded-3xl bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0" style="min-width:64px;min-height:64px;">
-                                                ${this.state.profile.photo ? `<img src="${this.state.profile.photo}" class="w-full h-full object-cover"/>` : `<div class="text-3xl font-extrabold text-white">${this.escapeHtml((user.name || '?').charAt(0).toUpperCase())}</div>`}
-                                            </div>
-                                            <div>
-                                                <div class="text-xs text-slate-400">Profil aktif</div>
-                                                <div class="text-lg font-bold text-white">${this.escapeHtml(user.name || 'User')}</div>
-                                                <div class="text-sm text-slate-300">${this.escapeHtml(user.kelas || '-')} • Absen ${this.escapeHtml(user.absen || '-')}</div>
-                                            </div>
-                                        </div>
-                                        <div class="grid grid-cols-2 gap-3 mt-4 text-center">
-                                            <div class="rounded-2xl bg-white/5 border border-slate-800 p-3">
-                                                <div class="text-xs text-slate-400">Lama belajar</div>
-                                                <div class="font-bold text-white mt-1">${this.fmtTime(totalStudy)}</div>
-                                            </div>
-                                            <div class="rounded-2xl bg-white/5 border border-slate-800 p-3">
-                                                <div class="text-xs text-slate-400">Quiz</div>
-                                                <div class="font-bold text-white mt-1">${this.state.stats.quizAttempts || 0} kali</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </section>
-
-                            <section class="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
-                                <div class="glass rounded-3xl p-5"><div class="text-xs text-slate-400">Total belajar</div><div class="text-3xl font-extrabold text-white mt-2">${totalHours.toFixed(1)} jam</div><p class="text-sm text-slate-400 mt-2">Akumulasi waktu belajar.</p></div>
-                                <div class="glass rounded-3xl p-5"><div class="text-xs text-slate-400">Mapel tuntas</div><div class="text-3xl font-extrabold text-white mt-2">${completed}</div><p class="text-sm text-slate-400 mt-2">Skor ≥ 80 pada bab.</p></div>
-                                <div class="glass rounded-3xl p-5"><div class="text-xs text-slate-400">Skor terbaik</div><div class="text-3xl font-extrabold text-white mt-2">${best?.score || 0}%</div><p class="text-sm text-slate-400 mt-2">${best ? best.title : 'Belum ada.'}</p></div>
-                                <div class="glass rounded-3xl p-5"><div class="text-xs text-slate-400">Pencapaian</div><div class="text-3xl font-extrabold text-white mt-2">${achievements.length}</div><p class="text-sm text-slate-400 mt-2">Badge aktif.</p></div>
-                            </section>
-
-                            <section class="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,.85fr)] gap-6">
-                                <div class="glass rounded-[28px] p-5">
-                                    <div class="flex items-center justify-between gap-3 mb-4">
-                                        <div><h3 class="title-font text-xl font-bold text-white">Lanjutkan belajar</h3><p class="text-sm text-slate-400">Saran bab berikutnya.</p></div>
-                                        ${best ? `<button class="rounded-2xl px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white text-sm transition" data-open-subject="${best.id}">Buka bab terbaik</button>` : ''}
-                                    </div>
-                                    <div class="grid sm:grid-cols-2 gap-4">${weak.map(s => this.subjectCard(s, true)).join('')}</div>
-                                </div>
-                                <div class="glass rounded-[28px] p-5">
-                                    <h3 class="title-font text-xl font-bold text-white">Tips Belajar</h3>
-                                    <div class="mt-4 space-y-3 text-sm text-slate-300 leading-7">
-                                        <p>📖 Gunakan mapel umum untuk literasi dan logika. Gunakan TAV untuk mendalami elektronika.</p>
-                                        <p>✅ Quiz menampilkan <strong>jawaban benar & salah</strong> beserta pembahasannya.</p>
-                                        <p>📝 Setiap materi menyediakan cabang penjelasan, contoh, dan latihan.</p>
-                                    </div>
-                                </div>
-                            </section>
-
-                            <section class="grid lg:grid-cols-[1fr_1fr] gap-6">
-                                <div class="glass rounded-[28px] p-5"><h3 class="title-font text-xl font-bold text-white mb-4">⭐ Mapel favorit</h3><div class="space-y-3">${favorites.length ? favorites.map(s => this.subjectMiniRow(s)).join('') : '<div class="text-sm text-slate-400">Belum ada favorit.</div>'}</div></div>
-                                <div class="glass rounded-[28px] p-5"><h3 class="title-font text-xl font-bold text-white mb-4">🕐 Terakhir dibuka</h3><div class="space-y-3">${recents.length ? recents.map(s => this.subjectMiniRow(s)).join('') : '<div class="text-sm text-slate-400">Belum ada riwayat.</div>'}</div></div>
-                            </section>
-
-                            <section class="glass rounded-[28px] p-5">
-                                <h3 class="title-font text-xl font-bold text-white mb-4">🏆 Pencapaian</h3>
-                                <div class="grid md:grid-cols-3 gap-3">${achievements.map(a => `
-                                    <div class="rounded-2xl border ${a.tone === 'emerald' ? 'border-emerald-500/25 bg-emerald-950/15 hover:border-emerald-400/40' : a.tone === 'amber' ? 'border-amber-500/25 bg-amber-950/15 hover:border-amber-400/40' : a.tone === 'rose' ? 'border-rose-500/25 bg-rose-950/15 hover:border-rose-400/40' : a.tone === 'violet' ? 'border-violet-500/25 bg-violet-950/15 hover:border-violet-400/40' : 'border-slate-800 bg-white/5 hover:border-brand-500/30'} p-4 transition">
-                                        ${this.achievementVisual(a, a.rank - 1)}
-                                        <div class="flex items-center justify-between gap-2"><div class="font-bold text-white">${a.title}</div><span class="text-[9px] uppercase tracking-widest text-slate-500">${a.rarity}</span></div>
-                                        <div class="text-xs text-slate-400 mt-1 leading-6">${a.desc}</div>
-                                    </div>
-                                `).join('')}</div>
-                            </section>
-                        </div>
-                    `;
+                    const totalProgress = subjects.length ? Math.round(subjects.reduce((sum, s) => sum + this.courseProgress(s), 0) / subjects.length) : 0;
+                    const nextAction = weak[0] || recents[0] || subjects[0];
+                    const continueSubjects = (recents.length ? recents : weak).slice(0, 4);
+                    const continueMarkup = continueSubjects.length ? continueSubjects.map(s => this.subjectCard(s, true)).join('') :
+                        '<div class="glass rounded-2xl p-5 text-sm text-slate-400 md:col-span-2 xl:col-span-4">Belum ada riwayat. Mulai dengan memilih mapel umum atau materi TAV.</div>';
+                    const favoriteMarkup = favorites.length ? favorites.slice(0, 5).map(s => this.subjectMiniRow(s)).join('') :
+                        '<div class="text-sm text-slate-400 rounded-2xl bg-white/[.025] p-4">Belum ada mapel favorit. Tandai materi yang ingin kamu pelajari kembali.</div>';
+                    const achievementMarkup = achievements.slice(0, 4).map(a =>
+                        '<div class="rounded-2xl border border-slate-700/70 bg-white/[.025] p-3">' +
+                        this.achievementVisual(a, a.rank - 1) +
+                        '<div class="text-sm font-bold text-white mt-2">' + this.escapeHtml(a.title) + '</div>' +
+                        '<div class="text-[11px] text-slate-400 mt-1">' + this.escapeHtml(a.desc) + '</div></div>'
+                    ).join('') || '<div class="col-span-2 text-sm text-slate-400 rounded-2xl bg-white/[.025] p-4">Pencapaian akan muncul seiring aktivitas belajarmu.</div>';
+                    return [
+                        '<div class="space-y-7 pb-24 dashboard-wide beta-dashboard">',
+                        '<section class="hero-premium dashboard-hero rounded-[32px] p-6 md:p-8 relative overflow-hidden dashboard-entry">',
+                        '<div class="dashboard-hero-orb" aria-hidden="true"><span></span><b></b></div>',
+                        '<div class="absolute inset-0 pointer-events-none soft-grid opacity-30"></div>',
+                        '<div class="relative z-10 max-w-3xl">',
+                        '<div class="section-kicker inline-flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> YOUR PERSONAL LEARNING SPACE</div>',
+                        '<h2 class="title-font text-3xl md:text-5xl font-bold text-white mt-4">Selamat datang, ' + this.escapeHtml(user.name || 'Pelajar') + '.</h2>',
+                        '<p class="text-sm md:text-base text-slate-300 mt-3 leading-7 max-w-2xl">Belajar bukan soal cepat selesai. Bangun pemahaman sedikit demi sedikit, cek sumbernya, lalu uji apa yang benar-benar kamu kuasai.</p>',
+                        '<div class="flex flex-wrap gap-2 mt-5"><span class="chip rounded-full px-3 py-1.5 text-xs">Kelas ' + this.escapeHtml(user.kelas || '-') + '</span><span class="chip rounded-full px-3 py-1.5 text-xs">Absen ' + this.escapeHtml(user.absen || '-') + '</span><span class="chip rounded-full px-3 py-1.5 text-xs">Streak ' + (this.state.stats.streak || 1) + ' hari</span></div>',
+                        '<div class="flex flex-wrap gap-2 mt-6"><button id="startFocusFromDashboard" class="rounded-2xl bg-brand-600 hover:bg-brand-500 text-white px-4 py-3 text-sm font-bold transition shadow-lg shadow-brand-900/30"><i class="fa-solid fa-bullseye mr-2"></i>Mulai sesi fokus</button><button id="browseSubjectsFromDashboard" class="rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-100 px-4 py-3 text-sm font-semibold transition"><i class="fa-solid fa-compass mr-2"></i>Jelajahi materi</button><button data-open-game class="rounded-2xl bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/20 text-violet-200 px-4 py-3 text-sm font-semibold transition"><i class="fa-solid fa-gamepad mr-2"></i>Game edukasi</button></div>',
+                        '</div><div class="dashboard-hero-progress" aria-label="Progres keseluruhan"><div class="text-[10px] uppercase tracking-[.2em] text-blue-200/70">Mastery</div><div class="text-4xl font-bold text-white mt-2">' + totalProgress + '<span class="text-xl text-blue-200">%</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden mt-4"><div class="h-full progress-bar" style="width:' + totalProgress + '%"></div></div><div class="text-[11px] text-slate-400 mt-3">Rata-rata progres semua materi</div></div>',
+                        '</section>',
+                        '<section class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 dashboard-entry">',
+                        '<div class="metric-card rounded-3xl p-5"><div class="flex items-center justify-between"><span class="text-xs text-slate-400">Waktu belajar</span><i class="fa-regular fa-clock text-blue-300"></i></div><div class="text-3xl font-bold text-white mt-3">' + totalHours.toFixed(1) + '<span class="text-base text-slate-400 ml-1">jam</span></div><p class="text-xs text-slate-500 mt-2">Akumulasi waktu belajar.</p></div>',
+                        '<div class="metric-card rounded-3xl p-5"><div class="flex items-center justify-between"><span class="text-xs text-slate-400">Materi tuntas</span><i class="fa-solid fa-circle-check text-emerald-300"></i></div><div class="text-3xl font-bold text-white mt-3">' + completed + '<span class="text-base text-slate-400 ml-1">mapel</span></div><p class="text-xs text-slate-500 mt-2">Skor terbaik minimal 80%.</p></div>',
+                        '<div class="metric-card rounded-3xl p-5"><div class="flex items-center justify-between"><span class="text-xs text-slate-400">Skor terbaik</span><i class="fa-solid fa-chart-line text-violet-300"></i></div><div class="text-3xl font-bold text-white mt-3">' + (best?.score || 0) + '<span class="text-base text-slate-400 ml-1">%</span></div><p class="text-xs text-slate-500 mt-2">' + (best ? this.escapeHtml(best.title) : 'Belum ada hasil quiz.') + '</p></div>',
+                        '<div class="metric-card rounded-3xl p-5"><div class="flex items-center justify-between"><span class="text-xs text-slate-400">Pencapaian</span><i class="fa-solid fa-award text-amber-300"></i></div><div class="text-3xl font-bold text-white mt-3">' + achievements.length + '<span class="text-base text-slate-400 ml-1">badge</span></div><p class="text-xs text-slate-500 mt-2">Pencapaian yang sudah terbuka.</p></div>',
+                        '</section>',
+                        '<section class="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,.85fr)] gap-4 dashboard-entry">',
+                        '<div class="glass rounded-[28px] p-5 md:p-6"><div class="flex items-start justify-between gap-3"><div><div class="section-kicker">DAILY MOMENTUM</div><h3 class="title-font text-xl font-bold text-white mt-2">Target belajar hari ini</h3><p class="text-xs text-slate-400 mt-1">Target ' + goalMinutes + ' menit · tercapai ' + Math.floor(goalSeconds / 60) + ' menit.</p></div><button id="editDailyGoal" class="w-10 h-10 rounded-xl bg-white/5 border border-slate-700 text-slate-300 hover:bg-white/10" title="Ubah target harian"><i class="fa-solid fa-sliders"></i></button></div>',
+                        '<div class="flex items-end justify-between mt-6"><div class="text-4xl font-bold text-white">' + goalPercent + '<span class="text-lg text-slate-400">%</span></div><div class="text-xs text-slate-500">' + (goalPercent >= 100 ? 'Target tercapai. Pertahankan ritmenya.' : 'Satu sesi kecil tetap berarti.') + '</div></div><div class="h-3 rounded-full bg-slate-800 overflow-hidden mt-3"><div class="h-full progress-bar" style="width:' + goalPercent + '%"></div></div></div>',
+                        '<button data-open-subject="' + (nextAction?.id || '') + '" class="dashboard-next-action text-left glass rounded-[28px] p-5 md:p-6 border border-slate-700/60 hover:border-brand-400/40 transition"><div class="flex items-center justify-between"><span class="section-kicker">REKOMENDASI BERIKUTNYA</span><i class="fa-solid fa-arrow-up-right-from-square text-brand-300"></i></div><div class="w-12 h-12 rounded-2xl bg-brand-500/10 text-brand-300 flex items-center justify-center mt-5"><i class="fa-solid ' + (nextAction?.icon || 'fa-book') + ' text-xl"></i></div><div class="font-bold text-white text-lg mt-4">' + this.escapeHtml(nextAction?.title || 'Pilih materi pertama') + '</div><div class="text-xs text-slate-400 mt-2">' + (nextAction ? 'Skor terbaik ' + (this.state.progress[nextAction.id]?.bestScore || 0) + '% · buka materi untuk melanjutkan.' : 'Mulai dari mapel yang ingin kamu pahami.') + '</div></button>',
+                        '</section>',
+                        '<section class="dashboard-entry"><div class="flex items-end justify-between gap-3 mb-4"><div><div class="section-kicker">PICK UP WHERE YOU LEFT</div><h3 class="title-font text-2xl font-bold text-white mt-2">Lanjutkan perjalanan</h3><p class="text-sm text-slate-400 mt-1">Materi yang terakhir kamu buka atau perlu diperkuat.</p></div><span class="text-xs text-slate-500">' + continueSubjects.length + ' rekomendasi</span></div><div class="grid md:grid-cols-2 xl:grid-cols-4 gap-3">' + continueMarkup + '</div></section>',
+                        '<section class="grid lg:grid-cols-2 gap-4 dashboard-entry">',
+                        '<div class="glass rounded-[28px] p-5"><div class="flex items-center justify-between gap-3 mb-4"><div><div class="section-kicker">YOUR LIBRARY</div><h3 class="title-font text-xl font-bold text-white mt-2">Mapel favorit</h3></div><i class="fa-solid fa-bookmark text-brand-300"></i></div><div class="space-y-3">' + favoriteMarkup + '</div></div>',
+                        '<div class="glass rounded-[28px] p-5"><div class="flex items-center justify-between gap-3 mb-4"><div><div class="section-kicker">ACHIEVEMENTS</div><h3 class="title-font text-xl font-bold text-white mt-2">Pencapaianmu</h3></div><i class="fa-solid fa-trophy text-amber-300"></i></div><div class="grid grid-cols-2 gap-3">' + achievementMarkup + '</div></div>',
+                        '</section>',
+                        '<section class="developer-invite rounded-[26px] p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 dashboard-entry"><div class="flex items-center gap-4"><div class="w-12 h-12 shrink-0 rounded-2xl bg-rose-500/10 border border-rose-400/15 flex items-center justify-center text-rose-300"><i class="fa-solid fa-heart text-xl"></i></div><div><div class="section-kicker">MADE TO HELP YOU LEARN</div><h3 class="title-font text-lg font-bold text-white mt-1">Kenali orang di balik platform ini</h3><p class="text-xs text-slate-400 mt-1">Lihat kredit, prinsip pengembangan, dan cara memberi masukan.</p></div></div><button id="openDeveloperFromDashboard" class="rounded-xl px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-sm text-slate-100 font-semibold shrink-0">Apresiasi Developer <i class="fa-solid fa-arrow-right ml-2"></i></button></section>',
+                        '</div>'
+                    ].join('');
                 },
 
                 renderCategory(catId) {
@@ -8497,6 +8508,22 @@ const DEEP_COURSE_BANK = {
         @media(max-width:640px){.music-persistent-dock.music-mini{bottom:82px;right:12px;width:calc(100vw - 24px);}.music-dock-track{max-width:185px;}}
 </style></head><body><h1>${this.escapeHtml(t.title||'Rangkuman')}</h1><p>${this.escapeHtml(t.result||'')}</p><script>window.print()<\/script></body></html>`); w.document.close();
                     });
+                },
+
+                renderDeveloper() {
+                    const archiveExists = Object.keys(localStorage).some(key => key.startsWith('nexus_tav_detached_device_workspace_v1_'));
+                    return [
+                        '<div class="space-y-6 pb-24 dashboard-wide fade-in">',
+                        '<section class="hero-premium rounded-[32px] p-6 md:p-8 relative overflow-hidden"><div class="absolute inset-0 soft-grid opacity-30 pointer-events-none"></div><div class="relative grid md:grid-cols-[1fr_auto] gap-6 items-center"><div><div class="section-kicker">CREDITS & APPRECIATION</div><h2 class="title-font text-3xl md:text-4xl font-bold text-white mt-3">Dibangun dengan rasa ingin tahu.</h2><p class="text-sm md:text-base text-slate-300 leading-7 mt-3 max-w-2xl">Pembelajaran AI dibuat untuk membantu pelajar memahami konsep, bukan sekadar mengejar nilai. Setiap fitur terus diuji, diperbaiki, dan dikembangkan berdasarkan masukan pengguna.</p></div><div class="developer-seal"><i class="fa-solid fa-heart"></i><span>WITH PURPOSE</span></div></div></section>',
+                        '<section class="grid md:grid-cols-2 gap-4">',
+                        '<article class="glass rounded-[28px] p-6"><div class="text-xs uppercase tracking-[.18em] text-blue-300 font-bold">Developer & product owner</div><div class="flex items-center gap-4 mt-5"><div class="w-16 h-16 rounded-3xl bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-2xl font-bold text-white shadow-lg shadow-blue-900/30">N</div><div><h3 class="title-font text-2xl font-bold text-white">Narevv</h3><p class="text-xs text-slate-400 mt-1">Penggagas dan pengembang Pembelajaran AI</p></div></div><p class="text-sm text-slate-300 leading-7 mt-5">Terima kasih telah mencoba platform ini. Masukan, laporan bug, dan kritik yang jelas jauh lebih berharga daripada pujian tanpa konteks.</p><a class="search-ref-btn mt-4" href="https://www.youtube.com/results?search_query=Winaxa" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-youtube"></i> Kanal YouTube: Winaxa</a></article>',
+                        '<article class="glass rounded-[28px] p-6"><div class="text-xs uppercase tracking-[.18em] text-violet-300 font-bold">AI-assisted development</div><h3 class="title-font text-xl font-bold text-white mt-3">Dikembangkan bersama AI</h3><p class="text-sm text-slate-300 leading-7 mt-3">Artificial Intelligence digunakan sebagai alat bantu riset, penulisan, eksplorasi desain, dan pengujian. Arah produk, keputusan akhir, kurasi materi, serta tanggung jawab publikasi tetap berada pada developer.</p><div class="mt-5 grid grid-cols-2 gap-3"><div class="metric-card rounded-2xl p-3"><div class="text-xs text-slate-400">Prinsip</div><div class="font-bold text-white mt-1">Transparansi</div></div><div class="metric-card rounded-2xl p-3"><div class="text-xs text-slate-400">Prioritas</div><div class="font-bold text-white mt-1">Keamanan data</div></div></div></article>',
+                        '</section>',
+                        '<section class="glass rounded-[28px] p-6"><div class="section-kicker">DEVELOPMENT VALUES</div><h3 class="title-font text-xl font-bold text-white mt-2">Hal yang ingin dijaga</h3><div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-5"><div class="rounded-2xl bg-white/[.025] border border-slate-700/60 p-4"><i class="fa-solid fa-book-open text-blue-300 text-xl"></i><div class="font-bold text-white mt-3">Belajar sampai paham</div><p class="text-xs text-slate-400 leading-6 mt-2">Materi harus bisa diperiksa, dipahami, dan diterapkan.</p></div><div class="rounded-2xl bg-white/[.025] border border-slate-700/60 p-4"><i class="fa-solid fa-shield-halved text-emerald-300 text-xl"></i><div class="font-bold text-white mt-3">Privasi pengguna</div><p class="text-xs text-slate-400 leading-6 mt-2">Data pribadi dan progres belajar perlu diperlakukan hati-hati.</p></div><div class="rounded-2xl bg-white/[.025] border border-slate-700/60 p-4"><i class="fa-solid fa-magnifying-glass text-violet-300 text-xl"></i><div class="font-bold text-white mt-3">Berpikir kritis</div><p class="text-xs text-slate-400 leading-6 mt-2">Sumber dan klaim harus diperiksa, bukan dipercaya begitu saja.</p></div><div class="rounded-2xl bg-white/[.025] border border-slate-700/60 p-4"><i class="fa-solid fa-wand-magic-sparkles text-amber-300 text-xl"></i><div class="font-bold text-white mt-3">Perbaikan bertahap</div><p class="text-xs text-slate-400 leading-6 mt-2">Fitur baru harus diuji agar tidak merusak fungsi yang sudah ada.</p></div></div></section>',
+                        '<section class="glass rounded-[28px] p-6"><div class="flex items-start justify-between gap-4 flex-wrap"><div><div class="section-kicker">BETA TESTING</div><h3 class="title-font text-xl font-bold text-white mt-2">Bantu membuat platform lebih baik</h3><p class="text-sm text-slate-400 leading-7 mt-2 max-w-2xl">Saat melaporkan bug, sertakan halaman, langkah untuk mengulanginya, perangkat/browser, dan hasil yang diharapkan. Jangan kirim kata sandi atau data sensitif.</p></div><span class="rounded-full px-3 py-1.5 text-xs border border-amber-400/20 bg-amber-400/10 text-amber-200">Beta · belum rilis final</span></div><div class="grid sm:grid-cols-3 gap-3 mt-5"><div class="metric-card rounded-2xl p-4"><div class="text-xs text-slate-400">1. Temukan</div><div class="font-semibold text-white mt-1">Uji satu alur</div></div><div class="metric-card rounded-2xl p-4"><div class="text-xs text-slate-400">2. Catat</div><div class="font-semibold text-white mt-1">Langkah yang jelas</div></div><div class="metric-card rounded-2xl p-4"><div class="text-xs text-slate-400">3. Laporkan</div><div class="font-semibold text-white mt-1">Sertakan bukti</div></div></div></section>',
+                        '<section class="glass rounded-[28px] p-6"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h3 class="title-font text-lg font-bold text-white">Arsip progres perangkat lama</h3><p class="text-xs text-slate-400 mt-1">' + (archiveExists ? 'Arsip ditemukan pada browser ini. Unduh file JSON untuk menyimpannya di tempat aman.' : 'Belum ada arsip progres lama pada browser ini.') + '</p></div><button id="exportArchivedDeviceBtn" ' + (archiveExists ? '' : 'disabled') + ' class="rounded-xl px-4 py-3 bg-white/5 border border-slate-700 text-sm text-slate-200 disabled:opacity-40"><i class="fa-solid fa-download mr-2"></i>Unduh arsip lokal</button></div></section>',
+                        '</div>'
+                    ].join('');
                 },
 
                 renderSources() {
