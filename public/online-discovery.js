@@ -45,7 +45,7 @@
       frame.contentWindow?.postMessage({ type: "nexus-tav:search-request", requestId, query }, location.origin);
       setTimeout(() => { if (output.textContent === "Mencari materi…") output.textContent = "Pencarian belum merespons. Pastikan aplikasi belajar sudah dimuat."; }, 7000);
     };
-    host.querySelector("#onlineLessonSearchBtn").addEventListener("click", run);
+    host.querySelector("#onlineLessonSearchBtn").addEventListener("click", run);\n    const searchInput = host.querySelector("#onlineLessonQuery");\n    searchInput.addEventListener("input", () => { if (!searchInput.value.trim()) host.querySelector("#onlineLessonResults").textContent = ""; });
     host.querySelector("#onlineLessonQuery").addEventListener("keydown", event => { if (event.key === "Enter") run(); });
   }
 
