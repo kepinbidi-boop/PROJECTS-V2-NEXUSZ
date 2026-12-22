@@ -234,8 +234,19 @@ async function fetchWithSecurityHeaders(request, env) {
   const headers = new Headers(response.headers);
   // Worker-first root routing rewrites "/" to "/index.html". Preserve a
   // browser-readable MIME type even if the assets binding omits it.
-  if (!headers.has("Content-Type") && new URL(request.url).pathname === "/") {
-    headers.set("Content-Type", "text/html; charset=utf-8");
+  if (!headers.has("Content-Type")) {
+    const pathname = new URL(request.url).pathname;
+    const extension = pathname.split(".").pop()?.toLowerCase();
+    const fallbackTypes = {
+      html: "text/html; charset=utf-8",
+      css: "text/css; charset=utf-8",
+      js: "application/javascript; charset=utf-8",
+      svg: "image/svg+xml",
+      json: "application/json; charset=utf-8",
+      txt: "text/plain; charset=utf-8"
+    };
+    const fallbackType = pathname === "/" ? fallbackTypes.html : fallbackTypes[extension];
+    if (fallbackType) headers.set("Content-Type", fallbackType);
   }
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
   return new Response(response.body, {
