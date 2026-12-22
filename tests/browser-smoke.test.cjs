@@ -543,7 +543,7 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
     await frame.locator('[data-view="tav"]').last().click();
     await frame.locator('#content').getByText('Jalur Dasar Elektronika dan TAV').waitFor({state:'visible'});
     await frame.locator('#content [data-open-subject="ensiklopedia-komponen"]').click();
-    await frame.locator('#content').getByText('Ensiklopedia Komponen Elektronika').waitFor({state:'visible'});
+    await frame.locator('#content').getByRole('heading', {name:'Ensiklopedia Komponen Elektronika', exact:true}).waitFor({state:'visible'});
     await frame.locator('#content').getByRole('heading', {name:'Kapasitor Elektrolit'}).waitFor({state:'visible'});
     
     await frame.locator('#mobileMoreBtn').click();
