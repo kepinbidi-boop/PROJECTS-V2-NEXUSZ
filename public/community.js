@@ -24,8 +24,8 @@ async function loadRequests(){
  if(!d.outgoing.length)$("outgoing").innerHTML='<p class="muted">Belum ada permintaan.</p>';
  for(const r of d.outgoing)$("outgoing").append(person(r.display_name,r.friend_tag,r.id,"Batalkan",async()=>{try{await api("cancel","POST",{id:r.id});await loadRequests();say("Permintaan teman dibatalkan.");}catch(e){say(e.message,true);}}));
 }
-async function loadFriends(){
- const d=await api("friends");$("friends").replaceChildren();
+function renderFriends(d){
+ $("friends").replaceChildren();
  if(!d.friends.length)$("friends").innerHTML='<p class="muted">Belum ada teman.</p>';
  for(const f of d.friends){
    const e=person(f.display_name,f.friend_tag,f.user_id,"Chat",()=>openChat(f),f.online?"Online":"Offline");
@@ -34,9 +34,11 @@ async function loadFriends(){
    e.append(remove);$("friends").append(e);
  }
 }
+async function loadFriends(){renderFriends(await api("friends"));}
+async function refreshPresence(){renderFriends(await api("heartbeat","POST",{}));}
 async function openChat(f){
  currentFriend=f;$("chatTitle").textContent="Chat • "+f.display_name;$("messageInput").disabled=false;$("sendBtn").disabled=false;$("reportBtn").disabled=false;$("blockBtn").disabled=false;
- $("messages").replaceChildren();await loadMessages(true);if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(()=>loadMessages(false).catch(()=>{}),5000);
+ $("messages").replaceChildren();await loadMessages(true);if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(()=>loadMessages(false).catch(()=>{}),15000);
 }
 async function loadMessages(reset){
  if(!currentFriend)return;
@@ -56,10 +58,10 @@ async function start(){
  const {data,error}=await client.auth.getSession();if(error||!data.session){say("Masuk dulu ke Pembelajaran AI, lalu buka Komunitas.",true);return;}
  user=data.session.user;token=data.session.access_token;
  const d=await api("me");$("myTag").textContent=d.profile.friend_tag;$("discoverable").checked=Boolean(d.profile.discoverable);root.classList.remove("hidden");say("Akun terhubung. Tag privat secara default.");
- await api("heartbeat","POST",{}).catch(()=>{});
- await loadRequests();await loadFriends();
+ const presence=await api("heartbeat","POST",{});
+ await loadRequests();renderFriends(presence);
  if(presenceTimer)clearInterval(presenceTimer);
- presenceTimer=setInterval(async()=>{if(document.hidden)return;try{await api("heartbeat","POST",{});await loadFriends();}catch(e){console.warn("Presence refresh skipped:",e);}},90000);
+ presenceTimer=setInterval(async()=>{if(document.hidden)return;try{await refreshPresence();}catch(e){console.warn("Presence refresh skipped:",e);}},180000);
 }
 start().catch(e=>say(e.message||"Gagal memuat komunitas.",true));
 })();
