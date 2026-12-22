@@ -248,6 +248,7 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
   let browser;
   let context;
   let page;
+  const { server, origin } = await startStaticServer();
 
   try {
     browser = await chromium.launch({ headless: true });
@@ -314,7 +315,7 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
             'return query;',
             '}',
             '}) };'
-          ].join('\\n')
+          ].join('\n')
         });
         return;
       }
