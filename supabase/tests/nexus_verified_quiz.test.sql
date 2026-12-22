@@ -70,7 +70,7 @@ begin
     (v_result->>'scorePercent')::integer=100
       and (v_result->>'xpAwarded')::integer=8
       and (v_result->>'xpTotal')::bigint=8,
-    'score='||v_result->>'scorePercent'||', xp='||v_result->>'xpAwarded'
+    'score='||(v_result->>'scorePercent')||', xp='||(v_result->>'xpAwarded')
   );
 
   v_repeat := public.complete_verified_quiz_attempt(v_user,v_attempt,'[]'::jsonb);

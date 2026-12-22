@@ -9,8 +9,8 @@
 The live project was inspected directly on 22 December 2026.
 
 - `get_leaderboard`, `import_legacy_workspace`, and `save_user_workspace` remain `SECURITY DEFINER`, use an empty `search_path`, and are executable by `authenticated`. The former browser-facing `award_learning_xp` function is now revoked from `public`, `anon`, and `authenticated`; only `service_role` retains execution.
-- Direct execute checks returned **false** for both `anon` and `PUBLIC`; **true** for `authenticated`. These four endpoints are intentionally called by the signed-in V3 client, so revoking authenticated execution without replacing the API would break cloud sync, migration, leaderboard, or XP.
-- Each function checks `auth.uid()` and rejects anonymous Auth users. The workspace functions scope records to that identity and validate the payload type and size. XP reasons are allowlisted and deduplicated; daily awards are capped. The leaderboard uses fixed branches rather than dynamic SQL.
+- Direct execute checks returned **false** for `anon` and `PUBLIC` on all four XP/workspace/leaderboard routines. Only `get_leaderboard`, `import_legacy_workspace`, and `save_user_workspace` return **true** for `authenticated`; the XP award routine is now **false** for `authenticated` and callable only by `service_role`.
+- The three remaining browser-facing privileged functions check `auth.uid()` and reject anonymous Auth users. Workspace routines scope records to that identity and validate payload type and size. The retired XP award routine retains its allowlisted reason and idempotency checks but is now callable only by `service_role`; student XP is awarded through the verified quiz completion transaction. The leaderboard uses fixed branches rather than dynamic SQL.
 - Five tables flagged by the Supabase advisor (`profiles`, `user_stats`, `achievements`, `user_achievements`, `leaderboard_events`) have RLS enabled and no policies. The role-grant audit showed **service_role only** on those tables; neither `anon` nor `authenticated` has direct table privileges. This is deliberate: profile and leaderboard reads are mediated by the controlled RPC, not direct table access.
 - `user_workspaces` and `xp_events` grant `SELECT` to `authenticated`, with owner-scoped RLS policies. Authenticated clients do not have direct insert, update, or delete grants; writes go through validated RPCs.
 
@@ -18,7 +18,7 @@ The live project was inspected directly on 22 December 2026.
 
 The latest advisor snapshot (22 December 2026) reports three `authenticated_security_definer_function_executable` warnings for `get_leaderboard`, `import_legacy_workspace`, and `save_user_workspace`. It also reports seven informational `rls_enabled_no_policy` findings: the original five closed tables plus the two new protected quiz tables. A separate WARN reports that Auth leaked-password protection is disabled.
 
-The four warnings are real and should remain visible until the API architecture changes. They are not being hidden by broad grants or weakened policies. The current RPCs are intentionally authenticated API endpoints, but privileged functions still carry additional review burden because they run with their owner's database privileges.
+The three warnings are real and should remain visible until the API architecture changes. They are not being hidden by broad grants or weakened policies. The current RPCs are intentionally authenticated API endpoints, but privileged functions still carry additional review burden because they run with their owner's database privileges.
 
 The seven no-policy informational findings are intentional under the current access model: all seven tables are granted only to `service_role`, not to `anon` or `authenticated`. Adding permissive policies merely to silence the advisor would widen access and would be the wrong fix.
 
