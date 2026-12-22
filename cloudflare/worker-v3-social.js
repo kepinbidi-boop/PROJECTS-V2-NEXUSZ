@@ -218,6 +218,26 @@ async function handle(request,env){
   const url=new URL(request.url);
   if(url.pathname.startsWith("/api/community/")) return social(request,env,url);
   if(request.method!=="GET"&&request.method!=="HEAD") return new Response("Method Not Allowed",{status:405,headers:{Allow:"GET, HEAD"}});
+
+  // The login/workspace fix is deployed independently from the large legacy
+  // static bundle. Pin this one gateway asset to the reviewed V3 branch commit;
+  // all other assets continue to use the existing ASSETS binding.
+  if(url.pathname==="/online.js"){
+    try{
+      const source="https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/4578dceaa2c344ec368cd1a26e94d85b45b503b3/public/online.js";
+      const upstream=await fetch(source,{cf:{cacheEverything:true,cacheTtl:30}});
+      if(upstream.ok){
+        return new Response(upstream.body,{status:200,headers:{
+          "Content-Type":"application/javascript; charset=utf-8",
+          "Cache-Control":"public, max-age=30, s-maxage=60"
+        }});
+      }
+      console.error("Pinned online.js source returned",upstream.status);
+    }catch(error){
+      console.error("Pinned online.js source unavailable:",error);
+    }
+  }
+
   if(!env.ASSETS||typeof env.ASSETS.fetch!=="function") return new Response("Static asset binding unavailable",{status:503,headers:{"Cache-Control":"no-store"}});
   const assetRequest=url.pathname==="/" ? new Request(new URL("/index.html",request.url),request) : request;
   return env.ASSETS.fetch(assetRequest);
