@@ -24,6 +24,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
 button:not(:disabled):active{transform:scale(.98)}
 .primary{background:linear-gradient(135deg,#2563eb,#4f46e5);color:white;flex:1}
 .secondary{background:#14243a;border:1px solid #2a405f;color:#dceaff;flex:1}
+.recovery-panel{display:grid;gap:9px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.recovery-panel .primary{width:100%;margin-top:8px}
+.recovery-link{margin-top:10px}
 .message{min-height:20px;margin:16px 0 0;color:#9fc5ff;font-size:12px;line-height:1.6}
 .message.error{color:#fda4af}
 .notice{margin-top:16px;padding:13px 14px;border-radius:13px;border:1px solid #f59e0b44;background:#78350f22;color:#fcd9a4;font-size:11px;line-height:1.7}

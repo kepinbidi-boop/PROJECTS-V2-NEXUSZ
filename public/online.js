@@ -39,10 +39,29 @@
     syncStatus.className = "sync-status" + (mode ? " " + mode : "");
   }
 
+  let passwordRecoveryMode = false;
+
   function showAuth(message = "") {
+    passwordRecoveryMode = false;
     authPanel.classList.remove("hidden");
     choicePanel.classList.add("hidden");
     appShell.classList.add("hidden");
+    $("authForm").classList.remove("hidden");
+    $("forgotPasswordBtn").classList.remove("hidden");
+    $("recoveryPanel").classList.add("hidden");
+    setMessage(authMessage, message);
+  }
+
+  function showPasswordRecovery(message = "Tautan pemulihan valid. Masukkan kata sandi baru.") {
+    passwordRecoveryMode = true;
+    authPanel.classList.remove("hidden");
+    choicePanel.classList.add("hidden");
+    appShell.classList.add("hidden");
+    $("authForm").classList.add("hidden");
+    $("forgotPasswordBtn").classList.add("hidden");
+    $("recoveryPanel").classList.remove("hidden");
+    $("newPassword").value = "";
+    $("confirmNewPassword").value = "";
     setMessage(authMessage, message);
   }
 
@@ -617,11 +636,68 @@
       }
     });
 
+    $("forgotPasswordBtn").addEventListener("click", async () => {
+      const email = $("email").value.trim();
+      if (!email) {
+        setMessage(authMessage, "Masukkan email akun terlebih dahulu.", true);
+        $("email").focus();
+        return;
+      }
+      $("forgotPasswordBtn").disabled = true;
+      try {
+        const { error } = await client.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + "/"
+        });
+        if (error) throw error;
+        setMessage(authMessage, "Jika alamat email terdaftar, tautan pemulihan akan dikirim. Periksa kotak masuk dan folder spam.");
+      } catch (error) {
+        setMessage(authMessage, error.message || "Permintaan pemulihan gagal.", true);
+      } finally {
+        $("forgotPasswordBtn").disabled = false;
+      }
+    });
+
+    $("cancelRecoveryBtn").addEventListener("click", () => showAuth("Pemulihan kata sandi dibatalkan."));
+    $("saveNewPasswordBtn").addEventListener("click", async () => {
+      const password = $("newPassword").value;
+      const confirmation = $("confirmNewPassword").value;
+      if (password.length < 8) {
+        setMessage(authMessage, "Kata sandi baru minimal 8 karakter.", true);
+        $("newPassword").focus();
+        return;
+      }
+      if (password !== confirmation) {
+        setMessage(authMessage, "Konfirmasi kata sandi belum sama.", true);
+        $("confirmNewPassword").focus();
+        return;
+      }
+      $("saveNewPasswordBtn").disabled = true;
+      try {
+        const { error } = await client.auth.updateUser({ password });
+        if (error) throw error;
+        passwordRecoveryMode = false;
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!data.session) {
+          showAuth("Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru.");
+          return;
+        }
+        await bootAuthenticatedSession(data.session);
+        setWarning("Kata sandi berhasil diperbarui.");
+      } catch (error) {
+        setMessage(authMessage, error.message || "Kata sandi gagal diperbarui.", true);
+      } finally {
+        $("saveNewPasswordBtn").disabled = false;
+      }
+    });
+
     client.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") {
+      if (event === "PASSWORD_RECOVERY") {
+        showPasswordRecovery();
+      } else if (event === "SIGNED_OUT") {
         currentUser = null;
         showAuth("Sesi akun telah berakhir.");
-      } else if (event === "SIGNED_IN" && session && !activeSessionBoot && !currentUser) {
+      } else if (event === "SIGNED_IN" && session && !passwordRecoveryMode && !activeSessionBoot && !currentUser) {
         setTimeout(() => bootAuthenticatedSession(session), 0);
       }
     });

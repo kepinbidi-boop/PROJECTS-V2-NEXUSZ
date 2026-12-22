@@ -35,6 +35,15 @@
           <button id="signUpBtn" type="button" class="secondary">Buat akun</button>
         </div>
       </form>
+      <button id="forgotPasswordBtn" type="button" class="local-link recovery-link">Lupa kata sandi?</button>
+      <section id="recoveryPanel" class="recovery-panel hidden" aria-label="Pemulihan kata sandi">
+        <label for="newPassword">Kata sandi baru</label>
+        <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Minimal 8 karakter">
+        <label for="confirmNewPassword">Ulangi kata sandi baru</label>
+        <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Ketik ulang kata sandi">
+        <button id="saveNewPasswordBtn" type="button" class="primary">Simpan kata sandi baru</button>
+        <button id="cancelRecoveryBtn" type="button" class="local-link">Kembali ke masuk</button>
+      </section>
       <p id="authMessage" class="message" role="status" aria-live="polite"></p>
       <div id="backendNotice" class="notice hidden"></div>
       <button id="localModeBtn" type="button" class="local-link">Buka versi lokal (tanpa sinkronisasi cloud)</button>
