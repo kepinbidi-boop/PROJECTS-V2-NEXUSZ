@@ -44,3 +44,32 @@ test('community Worker enforces abuse limits, presence minimization, and report-
   assert.match(source, /DELETE FROM conversation_members WHERE conversation_id=\?/);
   assert.match(source, /DELETE FROM conversations WHERE id=\?/);
 });
+
+test('beta account recovery and interface regressions remain covered', () => {
+  const base = pathModule.join(__dirname, '..', 'public');
+  const online = fs.readFileSync(pathModule.join(base, 'online.js'), 'utf8');
+  const gatewayCss = fs.readFileSync(pathModule.join(base, 'online.css'), 'utf8');
+  const gatewayHtml = fs.readFileSync(pathModule.join(base, 'index.html'), 'utf8');
+  const enhancements = fs.readFileSync(pathModule.join(base, 'learning-enhancements.js'), 'utf8');
+
+  // The choice screen's back action must be wired; on an authenticated session
+  // it signs out first instead of merely hiding the panel over an active session.
+  assert.match(online, /\$\("cancelChoiceBtn"\)\?\.addEventListener\("click"/);
+  assert.match(online, /await createAnotherAccount\(\)/);
+  assert.match(online, /Kembali ke login/);
+
+  // A fresh account may only start clean when it has no cloud workspace.
+  assert.match(online, /context\.freshAccount && !context\.hasCloud/);
+  assert.match(online, /Akun baru berhasil dibuat/);
+  assert.match(online, /DETACHED_DEVICE_BACKUP_PREFIX \+ stamp/);
+  assert.match(online, /8000\)/);
+
+  // UI regressions: remove vertical dead space and make developer appreciation
+  // reachable from the refreshed dashboard.
+  assert.match(gatewayCss, /place-items:start center/);
+  assert.match(gatewayCss, /safe-area-inset-top/);
+  assert.match(gatewayHtml, /family=Manrope/);
+  assert.match(enhancements, /data-enhance-view="developer"/);
+  assert.match(enhancements, /nexa-beta-ui-overrides/);
+  assert.match(enhancements, /prefers-reduced-motion:reduce/);
+});
