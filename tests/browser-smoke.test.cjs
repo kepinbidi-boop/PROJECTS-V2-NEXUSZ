@@ -81,7 +81,7 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
         await route.fulfill({
           status: 200,
           contentType: 'application/javascript',
-          body: 'window.tailwind = window.tailwind || { config: {} };'
+          body: 'window.tailwind = window.tailwind || { config: {} }; const style = document.createElement("style"); style.textContent = ".hidden{display:none!important}"; document.head.appendChild(style);'
         });
         return;
       }
@@ -115,7 +115,8 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     await learningFrame.locator('#loginForm button[type="submit"]').click();
 
     await learningFrame.locator('#appView:not(.hidden)').waitFor({ state: 'visible' });
-    await learningFrame.locator('#pageTitle').getByText('Dashboard').waitFor({ state: 'visible' });
+    await learningFrame.locator('#pageTitle').waitFor({ state: 'visible' });
+    assert.equal((await learningFrame.locator('#pageTitle').innerText()).trim(), 'Dashboard');
 
     const savedName = await page.evaluate(() => {
       const raw = localStorage.getItem('nexus_tav_ultra_detail_v2');
@@ -124,7 +125,8 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     assert.equal(savedName, 'E2E Learner', 'learning profile must persist to LocalStorage');
 
     await learningFrame.locator('.navBtn[data-view="game"]').first().click();
-    await learningFrame.locator('#pageTitle').getByText('Game Edukasi').waitFor({ state: 'visible' });
+    await learningFrame.locator('#pageTitle').waitFor({ state: 'visible' });
+    assert.equal((await learningFrame.locator('#pageTitle').innerText()).trim(), 'Game Edukasi');
     await learningFrame.locator('[data-open-game][data-game-mode="challenge"]').click();
     const answer = learningFrame.locator('[data-game-answer]').first();
     await answer.waitFor({ state: 'visible' });
@@ -136,7 +138,8 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     await page.locator('#localModeBtn').click();
     const reloadedFrame = page.frameLocator('#legacyFrame');
     await reloadedFrame.locator('#appView:not(.hidden)').waitFor({ state: 'visible' });
-    await reloadedFrame.locator('#pageTitle').getByText('Dashboard').waitFor({ state: 'visible' });
+    await reloadedFrame.locator('#pageTitle').waitFor({ state: 'visible' });
+    assert.equal((await reloadedFrame.locator('#pageTitle').innerText()).trim(), 'Dashboard');
 
     const restoredName = await page.evaluate(() => {
       const raw = localStorage.getItem('nexus_tav_ultra_detail_v2');
