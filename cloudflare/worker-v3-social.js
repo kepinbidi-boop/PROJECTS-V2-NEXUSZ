@@ -103,7 +103,7 @@ async function social(request,env,url){
       return json({ok:true,status:accept?"accepted":"declined"});
     }
     if(path==="friends"&&method==="GET"){
-      const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,c.id conversation_id FROM friend_requests r JOIN conversation_members m ON m.user_id=? JOIN conversations c ON c.id=m.conversation_id JOIN conversation_members other ON other.conversation_id=c.id AND other.user_id<>? JOIN community_profiles p ON p.user_id=other.user_id WHERE r.status='accepted' AND ((r.requester_id=? AND r.recipient_id=other.user_id) OR (r.recipient_id=? AND r.requester_id=other.user_id)) ORDER BY p.display_name LIMIT 100").bind(user.id,user.id,user.id,user.id).all();
+      const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,c.id conversation_id FROM friend_requests r JOIN community_profiles p ON p.user_id=CASE WHEN r.requester_id=? THEN r.recipient_id ELSE r.requester_id END JOIN conversations c ON c.pair_key=CASE WHEN r.requester_id < r.recipient_id THEN r.requester_id || ':' || r.recipient_id ELSE r.recipient_id || ':' || r.requester_id END WHERE r.status='accepted' AND (r.requester_id=? OR r.recipient_id=?) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY p.display_name LIMIT 100").bind(user.id,user.id,user.id,user.id,user.id).all();
       return json({ok:true,friends:rows.results||[]});
     }
     if(path==="messages"&&method==="GET"){
