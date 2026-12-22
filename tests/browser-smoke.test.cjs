@@ -118,6 +118,18 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     await learningFrame.locator('#pageTitle').waitFor({ state: 'visible' });
     assert.equal((await learningFrame.locator('#pageTitle').innerText()).trim(), 'Dashboard');
 
+    await learningFrame.locator('#content').getByText('YOUR PERSONAL LEARNING SPACE').waitFor({state:'visible'});
+    await learningFrame.locator('#browseSubjectsFromDashboard').click();
+    await learningFrame.locator('#pageTitle').waitFor({state:'visible'});
+    assert.equal((await learningFrame.locator('#pageTitle').innerText()).trim(), 'Eksplorasi');
+    await learningFrame.locator('[data-view="dashboard"]').first().click();
+    await learningFrame.locator('#openDeveloperFromDashboard').waitFor({state:'visible'});
+    await learningFrame.locator('#openDeveloperFromDashboard').click();
+    await learningFrame.locator('#content').getByRole('heading', {name:'Dibangun dengan rasa ingin tahu.'}).waitFor({state:'visible'});
+    await learningFrame.locator('#content').getByRole('heading', {name:'Narevv'}).waitFor({state:'visible'});
+    await learningFrame.locator('#mobileMoreBtn').click();
+    await learningFrame.locator('#mobileMoreMenu [data-view="developer"]').waitFor({state:'visible'});
+
     // Search is performed by the embedded curriculum app and a result must
     // navigate to its exact lesson card, not merely display a matching title.
     await page.locator('#onlineLessonQuery').waitFor({ state: 'visible' });
@@ -664,6 +676,109 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
     });
     assert.deepEqual(pageErrors, [], 'new curriculum, profile and music flows should not emit uncaught errors');
   } finally {
+    if(browser) await browser.close();
+    await new Promise(resolve=>server.close(resolve));
+  }
+});
+
+
+test('browser smoke: fresh signup separates and archives an existing device workspace', {
+  timeout: 120000
+}, async () => {
+  const { server, origin } = await startStaticServer();
+  let browser;
+  let context;
+  try {
+    browser = await chromium.launch({headless:true});
+    context = await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) return route.continue();
+      if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase-js')) {
+        return route.fulfill({
+          status:200,
+          contentType:'application/javascript',
+          body:[
+            'window.supabase={createClient:()=>({',
+            'auth:{',
+            'getSession:async()=>({data:{session:null},error:null}),',
+            'onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),',
+            'signUp:async({email})=>({data:{user:{id:"fresh-user"},session:{user:{id:"fresh-user",email}}},error:null}),',
+            'signInWithPassword:async()=>({data:{session:null},error:{message:"unexpected sign-in"}}),',
+            'signOut:async()=>({error:null}),updateUser:async()=>({error:null}),resetPasswordForEmail:async()=>({error:null})',
+            '},',
+            'rpc:async name=>name==="get_user_xp_total"?({data:[{xp_total:0}],error:null}):({data:null,error:{message:"unexpected rpc "+name}}),',
+            'from:()=>{const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:null,error:null})};return q;}',
+            '})};'
+          ].join('\n')
+        });
+      }
+      if (url.hostname === 'cdn.tailwindcss.com') {
+        return route.fulfill({status:200,contentType:'application/javascript',body:'window.tailwind=window.tailwind||{config:{}};const s=document.createElement("style");s.textContent=".hidden{display:none!important}";document.head.appendChild(s);'});
+      }
+      if (['fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'].includes(url.hostname)) {
+        return route.fulfill({status:200,contentType:'text/css',body:''});
+      }
+      return route.abort();
+    });
+
+    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+    await page.locator('#authForm').waitFor({state:'visible'});
+    await page.evaluate(() => {
+      localStorage.setItem('nexus_tav_ultra_detail_v2', JSON.stringify({
+        user:{name:'Previous Learner',kelas:'X TEST',absen:'8'},
+        stats:{xp:24,totalStudySeconds:360,todayStudySeconds:60,quizAttempts:2},
+        progress:{oldSubject:{bestScore:75}},
+        notes:{important:'must remain recoverable'}
+      }));
+    });
+    await page.locator('#email').fill('fresh@example.test');
+    await page.locator('#password').fill('ValidPassword123');
+    await page.locator('#signUpBtn').click();
+
+    await page.locator('#choicePanel').waitFor({state:'visible'});
+    await page.getByText('Akun baru siap — data perangkat lama ditemukan').waitFor({state:'visible'});
+    await page.locator('#startFreshBtn').waitFor({state:'visible'});
+    assert.equal(await page.locator('#gatewayFooter').isVisible(),true,'gateway footer should remain visible during the source choice');
+
+    const dialogPromise = page.waitForEvent('dialog');
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#startFreshBtn').click();
+    const dialog = await dialogPromise;
+    assert.match(dialog.message,/workspace cloud kosong/);
+    await dialog.accept();
+    const backupDownload = await downloadPromise;
+    assert.ok(backupDownload.suggestedFilename().includes('akun-baru'),'existing device data must be exported before a clean workspace opens');
+    await page.locator('#appShell').waitFor({state:'visible'});
+    await page.waitForFunction(() => localStorage.getItem('nexus_tav_ultra_detail_v2') === null);
+    const archived = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(k => k.startsWith('nexus_tav_detached_device_workspace_v1_'));
+      return key ? JSON.parse(localStorage.getItem(key)) : null;
+    });
+    assert.equal(archived.notes.important,'must remain recoverable','old progress must remain archived locally');
+
+    const frame = page.frameLocator('#legacyFrame');
+    await frame.locator('#loginView').waitFor({state:'visible'});
+    await frame.locator('#nameInput').fill('Fresh Learner');
+    await frame.locator('#classInput').fill('X TEST 1');
+    await frame.locator('#absenInput').fill('1');
+    await frame.locator('#loginForm button[type="submit"]').click();
+    await frame.locator('#appView:not(.hidden)').waitFor({state:'visible'});
+    await frame.locator('#mobileMoreBtn').click();
+    await frame.locator('#mobileMoreMenu [data-view="developer"]').click();
+    await frame.locator('#content').getByRole('heading',{name:'Dibangun dengan rasa ingin tahu.'}).waitFor({state:'visible'});
+    await frame.locator('#exportArchivedDeviceBtn').waitFor({state:'visible'});
+    const archiveExportPromise = page.waitForEvent('download');
+    await frame.locator('#exportArchivedDeviceBtn').click();
+    const archiveExport = await archiveExportPromise;
+    assert.equal(archiveExport.suggestedFilename(),'pembelajaran-ai-arsip-progres-lama.json');
+    assert.deepEqual(pageErrors,[],'fresh signup archive and developer appreciation flows should not emit browser errors');
+  } finally {
+    if(context) await context.close();
     if(browser) await browser.close();
     await new Promise(resolve=>server.close(resolve));
   }
