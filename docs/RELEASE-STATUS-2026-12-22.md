@@ -19,8 +19,9 @@
 - URL: https://nexus-tav-v3.nexus-tav-online.workers.dev/
 - Community: https://nexus-tav-v3.nexus-tav-online.workers.dev/community.html
 - Worker: `nexus-tav-v3`
-- Active Worker version: `46` (`46781603-28e3-4eb8-ae7c-df03a355f74e`).
-- Latest deployment: `4c43d3ba-e74f-451c-a44f-8c8655cb889c`, serving 100% traffic.
+- Active Worker version: `47` (`c10893d6-776f-42e5-94d2-da2c523eab49`).
+- Latest deployment: `f9aadc22-5d91-4eb1-a068-2b3611306f23`, serving 100% traffic.
+- Version 47 additionally sets an explicit `text/html; charset=utf-8` fallback when the Worker-first root asset response omits its MIME type.
 - The version retains the native static asset bundle, `ASSETS` and D1 `COMMUNITY_DB` bindings.
 - Worker-first routing now covers `/*`. The Worker serves the matching asset through `ASSETS.fetch` and applies CSP, nosniff, referrer policy, frame protection and noindex to generated responses. This is a deliberate beta trade-off to make response headers verifiable across all routes.
 - Root HTML handling remains `none`; the Worker explicitly maps `/` to `/index.html`, avoiding the prior redirect loop.
@@ -41,7 +42,8 @@
 - CI run #288 for commit `548069d4d46cab8dd2fe72a65e0e64aacd5a1ea4` passed all steps on Worker version 39.
 - CI run #293 for commit `bee76e97dff9aae324faec3d1bf2c3f4b12f2165` passed all steps on Worker version 40: local browser E2E (4/4), live staging endpoints, workspace recovery, discovery/curriculum navigation, verified quiz, and brand/privacy/game/media checks.
 - CI run #331 confirmed local browser E2E passes, including the fresh-account/old-device-data scenario, but the pre-v46 live staging check failed because the static response did not include `X-Content-Type-Options`.
-- Worker v46 changes routing and applies the security headers in the Worker response wrapper. A post-v46 live staging CI run is required before the header check is considered accepted; no claim of full CI pass is made yet.
+- Worker v46 changed routing and applies the security headers in the Worker response wrapper. CI run #334 then showed the root route still lacked a browser-readable content type.
+- Worker v47 adds an explicit HTML MIME fallback for `/`. A post-v47 live staging CI run is required before the complete staging contract is considered accepted; no claim of full CI pass is made yet.
 - Community contract checks cover auth gating, atomic rate limits, search/heartbeat throttles, presence expiry, report-aware deletion and same-origin preflight configuration.
 - D1 synthetic lifecycle checks confirmed unreported chat deletion cascades to members/messages, reported evidence survives member-access revocation, and all synthetic test rows were removed afterward. This is a database-behavior test, not a real two-account social acceptance test.
 - Real signup/login, two-account Realtime sync, offline retry, backup restore and Android WebView playback still require controlled acceptance tests.
