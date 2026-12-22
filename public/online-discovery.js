@@ -11,6 +11,44 @@
     if (!q) return;
     window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(q), "_blank", "noopener,noreferrer");
   };
+
+  // Same-origin lesson search bridge: queries stay in the app and are not sent to third parties.
+  function addSearchUI() {
+    const frame = document.getElementById("legacyFrame");
+    if (!frame || document.getElementById("onlineLessonSearch")) return;
+    const host = document.createElement("section");
+    host.id = "onlineLessonSearch";
+    host.className = "rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 my-3";
+    host.innerHTML = '<label for="onlineLessonQuery" class="font-semibold text-white"><i class="fa-solid fa-book-open text-sky-300 mr-2"></i>Cari materi di website</label><p class="text-xs text-slate-400 mt-1">Cari mapel, judul pelajaran, ringkasan, dan kata kunci dari materi yang tersedia. Pencarian lokal tetap dapat dipakai tanpa internet.</p><div class="music-url-row mt-3"><input id="onlineLessonQuery" class="music-url-input" placeholder="Contoh: hukum Ohm, eksponen, pencemaran..." autocomplete="off"><button id="onlineLessonSearchBtn" class="search-ref-btn"><i class="fa-solid fa-magnifying-glass"></i> Cari materi</button></div><div id="onlineLessonResults" class="mt-3 text-sm text-slate-300" aria-live="polite"></div>';
+    const parent = frame.parentElement;
+    if (parent?.parentNode) parent.parentNode.insertBefore(host, parent);
+    const run = () => {
+      const query = safeTopic(host.querySelector("#onlineLessonQuery").value);
+      const output = host.querySelector("#onlineLessonResults");
+      if (query.length < 2) { output.textContent = "Masukkan minimal 2 karakter."; return; }
+      const requestId = "search-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      output.textContent = "Mencari materi…";
+      const handler = event => {
+        if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== "nexus-tav:search-result" || event.data?.requestId !== requestId) return;
+        window.removeEventListener("message", handler);
+        if (!event.data.ok) { output.textContent = "Pencarian gagal."; return; }
+        const results = Array.isArray(event.data.results) ? event.data.results : [];
+        if (!results.length) { output.textContent = "Belum ada hasil. Coba istilah lain atau periksa materi yang tersedia."; return; }
+        output.innerHTML = '<div class="space-y-2">' + results.map(item => '<a class="block rounded-xl border border-slate-700 p-3 hover:bg-white/5" href="#" data-subject="' + esc(item.subjectId) + '" data-lesson="' + esc(item.id) + '"><span class="text-[10px] uppercase tracking-wider text-sky-300">' + esc(item.type) + '</span><div class="font-semibold text-white">' + esc(item.title) + '</div><div class="text-xs text-slate-400 mt-1">' + esc(item.subjectTitle || "") + '</div><div class="text-xs text-slate-500 mt-1">' + esc(item.excerpt || "") + '</div></a>').join("") + '</div>';
+        output.querySelectorAll("a[data-subject]").forEach(link => link.addEventListener("click", event => {
+          event.preventDefault();
+          // Safe initial action: open the subject in the learning app if its bridge supports navigation.
+          frame.contentWindow?.postMessage({ type: "nexus-tav:open-search-result", subjectId: link.dataset.subject, lessonId: link.dataset.lesson }, location.origin);
+          output.insertAdjacentHTML("beforeend", '<p class="text-xs text-sky-200 mt-2">Permintaan membuka materi dikirim ke aplikasi belajar. Jika halaman tidak berpindah, gunakan navigasi mapel di dalam aplikasi.</p>');
+        });
+      };
+      frame.contentWindow?.postMessage({ type: "nexus-tav:search-request", requestId, query }, location.origin);
+      setTimeout(() => { if (output.textContent === "Mencari materi…") output.textContent = "Pencarian belum merespons. Pastikan aplikasi belajar sudah dimuat."; }, 7000);
+    };
+    host.querySelector("#onlineLessonSearchBtn").addEventListener("click", run);
+    host.querySelector("#onlineLessonQuery").addEventListener("keydown", event => { if (event.key === "Enter") run(); });
+  }
+
   function addMusicSearch() {
     const overlay = document.getElementById("musicStudioOverlay");
     if (!overlay || overlay.querySelector("#onlineMusicSearch")) return;
@@ -62,8 +100,8 @@
       caption.appendChild(button);
     });
   }
-  const observer = new MutationObserver(() => { addMusicSearch(); addReferenceSearch(); });
+  const observer = new MutationObserver(() => { addMusicSearch(); addReferenceSearch(); addSearchUI(); });
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("DOMContentLoaded", () => { addMusicSearch(); addReferenceSearch(); });
+  document.addEventListener("DOMContentLoaded", () => { addMusicSearch(); addReferenceSearch(); addSearchUI(); });
   window.PembelajaranOnlineDiscovery = { openYouTubeSearch, loadCommonsImages };
 })();
