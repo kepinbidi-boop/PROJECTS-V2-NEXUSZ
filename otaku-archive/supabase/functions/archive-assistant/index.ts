@@ -62,15 +62,15 @@ const authenticatedHandler = withSupabase(
       return json({ error: "Percakapan terlalu panjang atau pesan terakhir bukan pesan pengguna." }, 400, origin);
     }
 
-    const { count, error: countError } = await ctx.supabase
-      .from("ai_usage_log")
-      .select("id", { count: "exact", head: true })
-      .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
-    if (countError) {
-      console.error("AI usage lookup failed:", countError.message);
+    const { data: quotaAllowed, error: quotaError } = await ctx.supabase.rpc(
+      "consume_otaku_archive_ai_quota",
+      { p_model: MODEL, p_input_chars: totalChars }
+    );
+    if (quotaError) {
+      console.error("AI quota reservation failed:", quotaError.message);
       return json({ error: "Tidak dapat memeriksa batas penggunaan AI." }, 500, origin);
     }
-    if ((count || 0) >= DAILY_LIMIT) {
+    if (quotaAllowed !== true) {
       return json({ code: "AI_DAILY_LIMIT", error: "Batas penggunaan asisten untuk 24 jam terakhir telah tercapai. Coba lagi nanti." }, 429, origin);
     }
 
@@ -109,16 +109,6 @@ const authenticatedHandler = withSupabase(
       archiveContext || "(The user's cloud library is empty.)",
       "</PRIVATE_ARCHIVE_DATA>"
     ].join("\n\n");
-
-    const usageInsert = await ctx.supabase.from("ai_usage_log").insert({
-      user_id: userId,
-      model: MODEL,
-      input_chars: totalChars
-    });
-    if (usageInsert.error) {
-      console.error("AI usage log insert failed:", usageInsert.error.message);
-      return json({ error: "Tidak dapat mencatat penggunaan AI." }, 500, origin);
-    }
 
     const openAIResponse = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
