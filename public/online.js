@@ -445,7 +445,7 @@
         const archiveKey = DETACHED_DEVICE_BACKUP_PREFIX + stamp;
         // Archive first. If storage is full, stop without removing the original data.
         localStorage.setItem(archiveKey, context.raw);
-        downloadLocalRecovery(context.raw, "akun-baru");
+        // The archive remains in local storage and can be exported later from Apresiasi Developer.
         localStorage.removeItem(KEY);
       }
       revision = 0;
