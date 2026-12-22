@@ -19,7 +19,7 @@ test('Semester 2 and TAV learning enhancements are wired into the legacy app', (
   assert.match(source, /renderProfile\s*=/);
   assert.match(source, /setPersistentLocalMusic\s*=/);
   assert.match(source, /data-view="semester2"/);
-  assert.match(source, /restoreSavedMusicIfAvailable\\s*=/);
+  assert.ok(source.includes('app.restoreSavedMusicIfAvailable = async function'));
   assert.ok(source.includes('sd-sma/matematika/fase-e'));
   assert.ok(source.includes('smk/dasar-dasar-teknik-elektronika'));
   assert.ok(source.includes('smk/teknik-audio-video'));
