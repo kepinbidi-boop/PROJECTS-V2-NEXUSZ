@@ -26,6 +26,16 @@ https://otaku-archive-narevv.vercel.app/
 
 Catalogue records are requested on demand. Providers control the data, image availability, rate limits, and record quality. A missing cover is not fabricated; a placeholder is shown instead.
 
+## Database migrations
+
+The SQL migration history is tracked in `supabase/migrations/`:
+- Core schema and row-level security
+- Client IDs for idempotent per-user sync
+- Per-user unique sync constraints
+- AI request quota log
+
+These files document the changes already applied to the dedicated Supabase project. Do not re-run them against the already-provisioned production database without checking the migration state first.
+
 ## Backend
 
 The production database is a dedicated Supabase project named `otaku-archive`. It is separate from Nexus TAV.
