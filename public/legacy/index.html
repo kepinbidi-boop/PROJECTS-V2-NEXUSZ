@@ -386,10 +386,10 @@
         .music-url-help{font-size:11px;line-height:1.7;color:#64748b;margin-top:8px;}
         .music-youtube-mini{width:320px;height:200px;min-width:200px;min-height:200px;border-radius:14px;overflow:hidden;border:1px solid rgba(148,163,184,.16);background:#000;flex-shrink:0;margin:8px 0;}
         .music-youtube-mini iframe{width:100%;height:100%;min-width:200px;min-height:200px;border:0;display:block;}
-        .music-persistent-dock.music-youtube-active{width:min(380px,calc(100vw - 24px));display:block;padding:10px;}
+        .music-persistent-dock.music-youtube-active{width:min(520px,calc(100vw - 24px));display:block;padding:10px;}
         .music-persistent-dock.music-youtube-active #persistentYouTubeHost{display:block!important;width:100%;margin:0!important;}
         .music-persistent-dock.music-youtube-active .music-dock-head{padding:4px 2px 2px;}
-        .music-persistent-dock.music-youtube-active .music-youtube-mini{width:100%;height:200px;}
+        .music-persistent-dock.music-youtube-active .music-youtube-mini{width:100%;height:270px;}
         @media(max-width:640px){.music-url-row{grid-template-columns:1fr}.music-youtube-mini{width:100%;height:200px}.music-persistent-dock.music-mini{padding:8px}.music-persistent-dock.music-youtube-active{width:calc(100vw - 24px)}.lesson-detail-panel{padding:15px}}
 </style>
 </head>
@@ -8270,9 +8270,8 @@ const DEEP_COURSE_BANK = {
         .music-dock-btn:hover{background:rgba(59,130,246,.14);color:#fff;border-color:rgba(96,165,250,.28);}
         .music-dock-btn.music-dock-stop:hover{background:rgba(244,63,94,.14);border-color:rgba(244,63,94,.28);color:#fecdd3;}
         .music-persistent-dock.music-mini audio{display:none;}
-        .music-persistent-dock.music-mini .music-youtube-mini{position:absolute;width:1px;height:1px;left:-9999px;top:0;opacity:.01;pointer-events:none;overflow:hidden;}
-.music-persistent-dock.music-mini .music-youtube-mini iframe{width:1px!important;height:1px!important;border:0;display:block!important;}
-.music-persistent-dock.music-mini .music-youtube-mini a{display:none;}
+        .music-persistent-dock.music-mini .music-youtube-mini{width:320px;height:200px;min-width:200px;min-height:200px;overflow:hidden;}
+.music-persistent-dock.music-mini .music-youtube-mini iframe{width:100%;height:100%;min-width:200px;min-height:200px;border:0;display:block;}
         @media(max-width:640px){.music-persistent-dock.music-mini{bottom:82px;right:12px;width:calc(100vw - 24px);}.music-dock-track{max-width:185px;}}
 </style></head><body><h1>${this.escapeHtml(t.title||'Rangkuman')}</h1><p>${this.escapeHtml(t.result||'')}</p><script>window.print()<\/script></body></html>`); w.document.close();
                     });
