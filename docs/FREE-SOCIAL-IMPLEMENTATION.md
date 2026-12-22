@@ -20,19 +20,22 @@
 ## Current features
 - Private-by-default friend tag; random stable tag is generated on first authenticated visit.
 - Exact tag lookup is possible only when user voluntarily enables discoverability.
-- Friend requests, accept/decline, friend list and private one-to-one text chat.
+- Friend requests, accept/decline, cancel pending outgoing requests, remove accepted friends, friend list and private one-to-one text chat.
 - Chat access requires a valid Supabase Auth bearer token and accepted conversation membership.
 - Message length capped at 500 characters; server rate limit 20/minute.
 - Friend-request rate limit 5/minute.
 - Block and report endpoints.
+- Removing a friend revokes both conversation memberships, so neither former friend can read or send further messages. Existing conversation/message records remain stored; a user-facing deletion/retention workflow is still required.
 - No stranger inbox, public profiles, file/image/audio sharing, public visit ranking or public “smartest” label.
+- No public online-presence status yet. Community message refresh uses 5-second polling rather than WebSocket/Presence.
 - The UI refreshes messages by polling every five seconds; this is not WebSocket or true realtime Presence.
 
 ## Important safety and release limits
 - Staging only; Worker currently uses pinned GitHub Raw assets. Replace with Workers Static Assets before production.
 - Public community link is a beta entry. Users must first sign in to Pembelajaran AI.
 - Friend tag discoverability is opt-in. Don't share the tag publicly if you only want known friends to add you.
-- Chat is text-only and has block/report controls, but no staffed moderation queue, guardian-consent verification, retention/deletion workflow, or formal child-data impact review is implemented. Therefore don't market this as a fully child-safe public social network and don't open it to public minors until these controls and applicable Indonesian child/data privacy requirements are reviewed.
+- Chat is text-only and has block/report controls, but no staffed moderation queue, guardian-consent verification, retention/deletion workflow, or formal child-data impact review is implemented.
+- The report endpoint records a report; it does not automatically review, hide, or delete abusive content. Do not treat this as sufficient moderation for a public child-facing service. Therefore don't market this as a fully child-safe public social network and don't open it to public minors until these controls and applicable Indonesian child/data privacy requirements are reviewed.
 - No server-authoritative learning streak or leaderboard is included in this first free community API. Do not treat login, page visits or client timers as verified learning.
 - Existing Supabase account/workspace/XP backend is kept intact; no active Supabase schema change was made.
 
@@ -40,4 +43,4 @@
 - CI checks Worker and community JavaScript syntax.
 - Staging smoke test verifies community HTML/CSS/JS routes.
 - Staging API test verifies requests without a Supabase bearer token are rejected with HTTP 401.
-- Still required: authenticated two-account friend request/accept/chat test, block/report workflow, rate limit test, SQL schema review, child privacy review and production hosting migration.
+- Still required: authenticated two-account friend request/accept/cancel/remove/chat test, block/report workflow, rate limit test, SQL schema review, child privacy review and production hosting migration.
