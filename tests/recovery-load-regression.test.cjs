@@ -7,7 +7,7 @@ const html = fs.readFileSync('public/legacy/index.html', 'utf8');
 const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).at(-1);
 assert.ok(script, 'production script exists');
 const appStart = script.indexOf('const app = {');
-const appEndMarker = "\n            };\n\n            document.addEventListener('DOMContentLoaded'";
+const appEndMarker = "\n            };\n\n            window.__NEXUS_ONLINE_AUTHENTICATED__";
 const appEnd = script.indexOf(appEndMarker, appStart);
 assert.ok(appStart >= 0 && appEnd > appStart, 'production app object boundaries found');
 const helpersStart = script.lastIndexOf('const STORAGE_KEY', appStart);
