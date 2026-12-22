@@ -8,6 +8,7 @@
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_RlvFkykEZqlTmmwmcsRNPQ_xV5ieVjl";
   const STORAGE_KEY = "nexus_tav_ultra_detail_v2";
   const LINKED_USER_KEY = "pembelajaran_ai_cloud_user_v1";
+  const LAST_SYNC_SNAPSHOT_KEY = "pembelajaran_ai_cloud_snapshot_v1";
   const supabaseSdk = window.supabase;
 
   const state = {
@@ -179,6 +180,10 @@
     }
   }
 
+  function rememberCloudSnapshot(data) {
+    try { localStorage.setItem(LAST_SYNC_SNAPSHOT_KEY, JSON.stringify(cloudPayload(data))); } catch (_) {}
+  }
+
   function cloudPayload(data) {
     const copy = jsonClone(data);
     if (copy.profile && typeof copy.profile === "object") copy.profile.photo = null;
@@ -268,6 +273,7 @@
       }
       const row = Array.isArray(result.data) ? result.data[0] : result.data;
       if (row?.revision) state.revision = Number(row.revision);
+      rememberCloudSnapshot(instance.state);
       setStatus("online", "Progres terakhir berhasil disimpan ke cloud.");
     } catch (error) {
       console.error("Cloud workspace save failed:", error);
@@ -318,6 +324,7 @@
       instance.startSession?.();
       instance.showApp?.();
       instance.navigate?.("dashboard", true);
+      rememberCloudSnapshot(instance.state);
     } finally {
       state.applyingRemote = false;
     }
@@ -386,7 +393,12 @@
       const linkedUser = localStorage.getItem(LINKED_USER_KEY);
       if (lookup.data) {
         let useDevice = false;
-        if (linkedUser !== user.id && hasLocalProgress(local)) {
+        const baseline = localStorage.getItem(LAST_SYNC_SNAPSHOT_KEY);
+        const localCloudSnapshot = JSON.stringify(cloudPayload(local));
+        const localHasUnsyncedChanges = hasLocalProgress(local) && (
+          linkedUser !== user.id || !baseline || localCloudSnapshot !== baseline
+        );
+        if (localHasUnsyncedChanges) {
           useDevice = window.confirm(
             "Akun online ini sudah memiliki data cloud.\n\nPilih OK untuk mengunggah data dari perangkat ini ke akun cloud (mengganti workspace cloud saat ini).\nPilih Batal untuk memakai data cloud; salinan data lokal tetap disimpan sebagai cadangan di browser ini."
           );
@@ -407,6 +419,7 @@
           .maybeSingle();
         if (refreshed.error) throw refreshed.error;
         state.revision = Number(refreshed.data?.revision || state.revision || 1);
+        rememberCloudSnapshot(instance.state);
       }
 
       localStorage.setItem(LINKED_USER_KEY, user.id);
