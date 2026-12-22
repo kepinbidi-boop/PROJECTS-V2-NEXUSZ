@@ -7,16 +7,16 @@ const source = fs.readFileSync(path.join(process.cwd(), 'public/learning-enhance
 const app = fs.readFileSync(path.join(process.cwd(), 'public/legacy/index.html'), 'utf8');
 
 test('Semester 2 and TAV learning enhancements are wired into the legacy app', () => {
-  assert.match(app, /learning-enhancements\\.js/);
-  assert.match(app, /NexusLearningEnhancements\\?\\.install\\(app, AudioAmbient\\)/);
+  assert.match(app, /learning-enhancements\.js/);
+  assert.match(app, /NexusLearningEnhancements\?\.install\\(app, AudioAmbient\\)/);
   for (const id of ['s2-ppkn','s2-bindo','s2-binggris','s2-mtk','s2-sejarah','s2-pabp','s2-informatika','s2-pipas','tav-s2-fase-e','ensiklopedia-komponen']) {
     assert.ok(source.includes('"' + id + '"'), 'missing course ' + id);
   }
   for (const item of ['Resistor','Kapasitor Elektrolit','Induktor','Dioda Penyearah','Transistor BJT','MOSFET','Relay','Op-Amp']) {
     assert.ok(source.includes(item), 'missing encyclopedia entry ' + item);
   }
-  assert.match(source, /renderDashboard\\s*=/);
-  assert.match(source, /renderProfile\\s*=/);
-  assert.match(source, /setPersistentLocalMusic\\s*=/);
+  assert.match(source, /renderDashboard\s*=/);
+  assert.match(source, /renderProfile\s*=/);
+  assert.match(source, /setPersistentLocalMusic\s*=/);
   assert.match(source, /data-view="semester2"/);
 });
