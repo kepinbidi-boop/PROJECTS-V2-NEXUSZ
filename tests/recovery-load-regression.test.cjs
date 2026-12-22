@@ -102,7 +102,8 @@ test('save is blocked after failed load and does not overwrite malformed raw dat
 test('production init fails closed after load error', () => {
   const initIndex = script.indexOf('                init() {', appStart);
   assert.ok(initIndex > appStart, 'app init method found');
-  const initBody = script.slice(initIndex, initIndex + 1400);
+  const initEnd = script.indexOf('if (!this.state.practiceAnswers)', initIndex);
+  const initBody = script.slice(initIndex, initEnd);
   assert.ok(initBody.includes('if (this.load() === false)'), 'init must stop when loading fails');
   assert.ok(initBody.includes('return false;'), 'failed load must exit before app startup');
 });
