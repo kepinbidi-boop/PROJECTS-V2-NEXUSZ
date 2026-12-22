@@ -1,13 +1,14 @@
 // Pembelajaran AI V3 staging: pinned asset proxy + free D1 community API.
 const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/954e83d09884a3269446cd618bd0a8a250a800ec";
-const ASSETS = Object.freeze({
-  "/": "/public/index.html", "/index.html": "/public/index.html",
-  "/online.css": "/public/online.css", "/config.js": "/public/config.js",
-  "/online-core.js": "/public/online-core.js", "/online.js": "/public/online.js", "/online-discovery.js": "/public/online-discovery.js",
-  "/legacy/index.html": "/public/legacy/index.html", "/about.html": "/public/about.html",
-  "/privacy.html": "/public/privacy.html", "/terms.html": "/public/terms.html",
-  "/editorial.html": "/public/editorial.html", "/legal.css": "/public/legal.css",
-  "/favicon.svg": "/public/favicon.svg", "/community.html": "/public/community.html", "/community.css": "/public/community.css", "/community.js": "/public/community.js", "/learning-enhancements.js": "/public/learning-enhancements.js"
+const FALLBACK_ASSETS = Object.freeze({
+  "/about.html": "/public/about.html",
+  "/privacy.html": "/public/privacy.html",
+  "/terms.html": "/public/terms.html",
+  "/editorial.html": "/public/editorial.html",
+  "/legal.css": "/public/legal.css",
+  "/community.html": "/public/community.html",
+  "/community.css": "/public/community.css",
+  "/community.js": "/public/community.js"
 });
 const TYPES = {html:"text/html; charset=utf-8",css:"text/css; charset=utf-8",js:"application/javascript; charset=utf-8",svg:"image/svg+xml"};
 const CSP = ["default-src 'self'","script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.tailwindcss.com","style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com","font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com","img-src 'self' data: blob: https:","media-src 'self' data: blob: https:","connect-src 'self' https: wss:","frame-src 'self' https:","worker-src 'self' blob:","object-src 'none'","base-uri 'self'","form-action 'self' https:","frame-ancestors 'self'"].join("; ");
@@ -204,13 +205,22 @@ async function handle(request,env){
   const url=new URL(request.url);
   if(url.pathname.startsWith("/api/community/")) return social(request,env,url);
   if(request.method!=="GET"&&request.method!=="HEAD") return new Response("Method Not Allowed",{status:405,headers:{Allow:"GET, HEAD"}});
-  const path=ASSETS[url.pathname]; if(!path) return new Response("Not Found",{status:404});
-  let upstream; try{upstream=await fetch(SOURCE+path,{cf:{cacheEverything:true,cacheTtl:60}});}catch{return new Response("Pembelajaran AI staging upstream unavailable",{status:502,headers:{"Cache-Control":"no-store"}});}
-  if(!upstream.ok) return new Response("Pembelajaran AI staging asset unavailable",{status:upstream.status===404?404:502,headers:{"Cache-Control":"no-store"}});
-  const headers=new Headers(upstream.headers),ext=path.split(".").pop();
+  if(!env.ASSETS||typeof env.ASSETS.fetch!=="function") return new Response("Static asset binding unavailable",{status:503,headers:{"Cache-Control":"no-store"}});
+  const assetResponse=await env.ASSETS.fetch(request);
+  if(assetResponse.status!==404||!FALLBACK_ASSETS[url.pathname]) return assetResponse;
+  let upstream;
+  try{upstream=await fetch(SOURCE+FALLBACK_ASSETS[url.pathname],{cf:{cacheEverything:true,cacheTtl:60}});}
+  catch{return new Response("Pembelajaran AI fallback asset unavailable",{status:502,headers:{"Cache-Control":"no-store"}});}
+  if(!upstream.ok)return new Response("Pembelajaran AI fallback asset unavailable",{status:upstream.status===404?404:502,headers:{"Cache-Control":"no-store"}});
+  const headers=new Headers(upstream.headers);
   headers.delete("Content-Security-Policy");headers.delete("Content-Security-Policy-Report-Only");
-  headers.set("Content-Type",TYPES[ext]||"application/octet-stream");headers.set("Cache-Control","public, max-age=30, s-maxage=60");headers.set("Content-Security-Policy",CSP);
-  headers.set("X-Content-Type-Options","nosniff");headers.set("Referrer-Policy","strict-origin-when-cross-origin");headers.set("X-Robots-Tag","noindex, nofollow");headers.set("X-Frame-Options","SAMEORIGIN");
-  return new Response(request.method==="HEAD"?null:upstream.body,{status:200,headers});
+  headers.set("Content-Type",TYPES[FALLBACK_ASSETS[url.pathname].split(".").pop()]||"application/octet-stream");
+  headers.set("Cache-Control","public, max-age=30, s-maxage=60");
+  headers.set("Content-Security-Policy",CSP);
+  headers.set("X-Content-Type-Options","nosniff");
+  headers.set("Referrer-Policy","strict-origin-when-cross-origin");
+  headers.set("X-Robots-Tag","noindex, nofollow");
+  headers.set("X-Frame-Options","SAMEORIGIN");
+  return new Response(request.method==="HEAD"?null:upstream.body,{status:upstream.status,headers});
 }
 export default {fetch:handle};
