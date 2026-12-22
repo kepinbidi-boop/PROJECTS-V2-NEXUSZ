@@ -34,6 +34,7 @@ The SQL migration history is tracked in `supabase/migrations/`:
 - Per-user unique sync constraints
 - AI request quota log
 - Atomic per-account AI quota reservation using a Postgres advisory lock (`20261222160715`)
+- Switch AI quota RPC to SECURITY INVOKER so RLS applies with caller permissions (`20261222163019`)
 
 These files document the changes already applied to the dedicated Supabase project. Do not re-run them against the already-provisioned production database without checking the migration state first.
 
