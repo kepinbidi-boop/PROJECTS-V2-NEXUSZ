@@ -272,7 +272,7 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
           status: 200,
           contentType: 'application/javascript',
           body: [
-            'window.__backend = { revision: 0, workspace: null, xp: 5, failNext: null, saveCalls: [] };',
+            'window.__backend = { revision: 0, workspace: null, xp: 5, failNext: null, delayNextSave: 0, saveCalls: [] };',
             'const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));',
             'window.supabase = { createClient: () => ({',
             'auth: {',
@@ -290,6 +290,7 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
             'const backend = window.__backend;',
             'backend.saveCalls.push({ expectedRevision: args.p_expected_revision, state: clone(args.p_state) });',
             'if (!navigator.onLine) return { data: null, error: { message: "Network request failed", code: "NETWORK_ERROR" } };',
+            'if (backend.delayNextSave) { const delay = backend.delayNextSave; backend.delayNextSave = 0; await new Promise(resolve => setTimeout(resolve, delay)); }',
             'if (backend.failNext === "conflict") { backend.failNext = null; return { data: null, error: { message: "workspace_revision_conflict", code: "40001" } }; }',
             'if (Number(args.p_expected_revision) !== Number(backend.revision)) return { data: null, error: { message: "workspace_revision_conflict", code: "40001" } };',
             'backend.revision += 1;',
@@ -369,6 +370,27 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
     await context.setOffline(false);
     await page.waitForFunction(() => window.__backend.workspace?.state?.notes?.offlineProgress === 'saved while offline', null, { timeout: 20000 });
     assert.equal(await page.evaluate(() => window.__backend.xp), 5, 'offline retry must not mutate authoritative XP');
+
+    // Force a save to remain in flight while the user requests a cloud refresh.
+    // The refresh must queue behind that write and read its committed revision.
+    await page.evaluate(() => { window.__backend.delayNextSave = 1300; });
+    await writeNote('inFlightProgress', 'committed before refresh snapshot');
+    await page.waitForFunction(
+      () => window.__backend.saveCalls.some(call => call.state?.notes?.inFlightProgress === 'committed before refresh snapshot'),
+      null,
+      { timeout: 20000 }
+    );
+    await page.locator('#refreshCloudBtn').click();
+    await page.waitForFunction(
+      () => window.__backend.workspace?.state?.notes?.inFlightProgress === 'committed before refresh snapshot',
+      null,
+      { timeout: 20000 }
+    );
+    await page.waitForFunction(
+      () => JSON.parse(localStorage.getItem('nexus_tav_ultra_detail_v2'))?.notes?.inFlightProgress === 'committed before refresh snapshot',
+      null,
+      { timeout: 20000 }
+    );
 
     await page.evaluate(() => { window.__backend.failNext = 'conflict'; });
     await writeNote('conflictAttempt', 'must not overwrite the cloud');
