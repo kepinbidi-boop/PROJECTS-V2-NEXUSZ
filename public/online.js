@@ -63,6 +63,7 @@
     choicePanel.classList.add("hidden");
     appShell.classList.remove("hidden");
     $("accountLabel").textContent = currentUser?.email || "Akun terhubung";
+    $("cloudControls").classList.toggle("hidden", !currentUser);
   }
 
   function setWarning(message) {
@@ -87,6 +88,40 @@
 
   function writePending(items) {
     localStorage.setItem(PENDING_XP_KEY, JSON.stringify(items));
+  }
+
+  function downloadJson(value, filename) {
+    const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function recoveryFilename(label) {
+    return `nexus-tav-cloud-recovery-${label}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+  }
+
+  function downloadCloudRecovery(cloud, xpTotal, label) {
+    if (!cloud) return;
+    downloadJson({
+      format: "nexus-tav-cloud-recovery",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      revision: Number(cloud.revision || 0),
+      xpTotalAtBackup: Number(xpTotal || 0),
+      workspace: cloud.state
+    }, recoveryFilename(label || "snapshot"));
+  }
+
+  async function sha256Hex(value) {
+    const bytes = new TextEncoder().encode(value);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   }
 
   function downloadLocalRecovery(raw, label = "sebelum-cloud") {
@@ -189,6 +224,7 @@
       const { local, raw, cloud } = choiceContext;
       if (!local) throw new Error("Tidak ditemukan data lokal yang dapat dimigrasikan.");
       if (raw) downloadLocalRecovery(raw, "migrasi-v3");
+      if (cloud) downloadCloudRecovery(cloud, serverXp, "sebelum-overwrite");
 
       if (!cloud) {
         await importLegacyWorkspace(local);
@@ -361,6 +397,72 @@
     }, 900);
   }
 
+  async function exportCloudBackup() {
+    if (!currentUser) throw new Error("Masuk ke akun terlebih dahulu.");
+    const [cloud, xpResult] = await Promise.all([
+      readWorkspace(),
+      client.from("xp_events")
+        .select("event_id,reason,points,created_at")
+        .order("created_at", { ascending: true })
+    ]);
+    if (!cloud) throw new Error("Belum ada workspace cloud untuk diekspor.");
+    if (xpResult.error) throw xpResult.error;
+
+    const payload = {
+      format: "nexus-tav-cloud-backup",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      revision: Number(cloud.revision || 0),
+      workspace: Core.sanitizeForCloud(cloud.state),
+      xpLedger: (xpResult.data || []).map(item => ({
+        eventId: item.event_id,
+        reason: item.reason,
+        points: Number(item.points),
+        createdAt: item.created_at
+      }))
+    };
+    payload.checksum = await sha256Hex(JSON.stringify(payload));
+    downloadJson(payload, `nexus-tav-cloud-backup-${new Date().toISOString().slice(0,10)}.json`);
+    setWarning("Cadangan cloud berhasil dibuat. Ledger XP disertakan untuk catatan; pemulihan tidak menulis ulang atau menambah XP.");
+  }
+
+  async function importCloudBackupFile(file) {
+    if (!currentUser) throw new Error("Masuk ke akun terlebih dahulu.");
+    if (!file) return;
+    if (file.size > 5000000) throw new Error("Ukuran file backup melebihi batas 5 MB.");
+
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || parsed.format !== "nexus-tav-cloud-backup" || parsed.schemaVersion !== 1) {
+      throw new Error("Format atau versi backup cloud tidak dikenali.");
+    }
+    const suppliedChecksum = parsed.checksum;
+    const payload = { ...parsed };
+    delete payload.checksum;
+    if (typeof suppliedChecksum !== "string" || suppliedChecksum !== await sha256Hex(JSON.stringify(payload))) {
+      throw new Error("Checksum backup tidak cocok. File mungkin rusak atau telah diubah.");
+    }
+    const clean = Core.sanitizeForCloud(parsed.workspace);
+    const xpTotal = await readXpTotal();
+    const [current, local] = await Promise.all([
+      readWorkspace(),
+      Promise.resolve(parseLocal())
+    ]);
+
+    if (local.raw) downloadLocalRecovery(local.raw, "sebelum-pulihkan-cloud");
+    if (current) downloadCloudRecovery(current, xpTotal, "sebelum-pulihkan-cloud");
+
+    const proceed = confirm(
+      "Pulihkan workspace dari file backup ini? Data workspace cloud saat ini dan data perangkat akan dicadangkan terlebih dahulu. XP tetap mengikuti ledger akun saat ini dan tidak diimpor dari file."
+    );
+    if (!proceed) return;
+
+    await saveWorkspace(clean, Number(current?.revision || 0));
+    serverXp = xpTotal;
+    const nextState = Core.mergeForDevice(clean, serverXp, local.state);
+    applyToLegacy(nextState);
+    setWarning("Workspace berhasil dipulihkan. XP tidak diubah; saldo berasal dari ledger akun. File foto dan musik tetap lokal.");
+  }
+
   async function refreshFromCloud() {
     if (!currentUser) return;
     try {
@@ -402,6 +504,7 @@
     choicePanel.classList.add("hidden");
     appShell.classList.remove("hidden");
     $("accountLabel").textContent = "Mode lokal";
+    $("cloudControls").classList.add("hidden");
     setSync("Penyimpanan perangkat", "");
     setWarning("Mode lokal aktif. Progres hanya tersimpan di browser ini dan tidak disinkronkan ke akun cloud.");
     frame.src = "/legacy/index.html";
@@ -509,6 +612,25 @@
   $("useDeviceBtn").addEventListener("click", useDeviceData);
   $("cancelChoiceBtn").addEventListener("click", signOut);
   $("signOutBtn").addEventListener("click", signOut);
+  $("exportCloudBtn").addEventListener("click", () => {
+    exportCloudBackup().catch(error => {
+      console.error("Cloud export failed:", error);
+      setWarning("Ekspor cloud gagal: " + (error.message || "kesalahan tidak diketahui"));
+    });
+  });
+  $("importCloudBtn").addEventListener("click", () => $("cloudBackupInput").click());
+  $("cloudBackupInput").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    try {
+      await importCloudBackupFile(file);
+    } catch (error) {
+      console.error("Cloud restore failed:", error);
+      setWarning("Pemulihan cloud gagal: " + (error.message || "kesalahan tidak diketahui"));
+    } finally {
+      event.target.value = "";
+    }
+  });
+
   $("refreshCloudBtn").addEventListener("click", refreshFromCloud);
   $("localModeBtn").addEventListener("click", enableLocalMode);
 

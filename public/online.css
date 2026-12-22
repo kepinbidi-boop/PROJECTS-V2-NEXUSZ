@@ -46,7 +46,8 @@ button:not(:disabled):active{transform:scale(.98)}
 .sync-status.error i{background:#fb7185}
 .bar-btn{padding:9px 11px;background:#14243a;border:1px solid #2a405f;color:#dceaff;font-size:10px}
 .bar-btn.danger{background:#471b2a;border-color:#713047;color:#fecdd3}
+.cloud-controls{display:flex;align-items:center;gap:6px;}
 #legacyFrame{width:100%;flex:1;min-height:0;border:0;background:#07111f}
 .sync-warning{padding:9px 18px;background:#603a1122;border-bottom:1px solid #f59e0b44;color:#fcd9a4;font-size:11px;line-height:1.5}
 .noscript{padding:30px;text-align:center}
-@media(max-width:700px){.auth-card,.choice-card{padding:25px 20px;border-radius:22px}.online-bar{height:auto;min-height:58px;padding:9px 10px;flex-wrap:wrap}.bar-right{width:100%;justify-content:space-between;gap:6px}.account-label{display:none}.bar-btn{padding:8px 9px;font-size:9px}.sync-status{font-size:9px}}
+@media(max-width:700px){.cloud-controls{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between}.cloud-controls .bar-btn{flex:1;min-width:0}.auth-card,.choice-card{padding:25px 20px;border-radius:22px}.online-bar{height:auto;min-height:58px;padding:9px 10px;flex-wrap:wrap}.bar-right{width:100%;justify-content:space-between;gap:6px}.account-label{display:none}.bar-btn{padding:8px 9px;font-size:9px}.sync-status{font-size:9px}}

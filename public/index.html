@@ -60,8 +60,13 @@
       <div class="bar-right">
         <span id="syncStatus" class="sync-status"><i></i> Menyiapkan akun</span>
         <span id="accountLabel" class="account-label"></span>
-        <button id="refreshCloudBtn" type="button" class="bar-btn">Muat cloud</button>
-        <button id="signOutBtn" type="button" class="bar-btn danger">Keluar akun</button>
+        <div id="cloudControls" class="cloud-controls">
+          <button id="refreshCloudBtn" type="button" class="bar-btn">Muat cloud</button>
+          <button id="exportCloudBtn" type="button" class="bar-btn">Ekspor cloud</button>
+          <button id="importCloudBtn" type="button" class="bar-btn">Pulihkan</button>
+          <button id="signOutBtn" type="button" class="bar-btn danger">Keluar</button>
+          <input id="cloudBackupInput" class="hidden" type="file" accept=".json,application/json">
+        </div>
       </div>
     </header>
     <div id="syncWarning" class="sync-warning hidden" role="status"></div>
