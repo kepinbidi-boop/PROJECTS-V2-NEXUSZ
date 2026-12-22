@@ -417,6 +417,7 @@
     const baseGetAll = app.getAllSubjects.bind(app);
     const baseRender = app.render.bind(app);
     const baseNavigate = app.navigate.bind(app);
+    const betaDashboardRender = app.renderDashboard.bind(app);
     const generalSubjects = S2;
     const initialSubjects = baseGetAll();
     const tavCategory = initialSubjects.map(s => s.category).find(c => c && c.id === "tav");
@@ -613,7 +614,7 @@
     };
 
       const extraShortcuts = '<section class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Akses cepat</div><h3 class="mt-1">Lanjut belajar tanpa tersesat di menu</h3><p class="nexa-muted mt-1">Tiga jalur yang paling sering dipakai tersedia di satu tempat.</p></div></div><div class="nexa-section-grid"><button class="nexa-mini-card text-left" data-enhance-view="profile"><h4><i class="fa-solid fa-user-astronaut text-sky-300 mr-2"></i>Profil & progres</h4><p>Ubah nama/foto, lihat progres, achievement, dan ekspor cadangan data.</p></button><a class="nexa-mini-card text-left" href="/community.html"><h4><i class="fa-solid fa-users text-sky-300 mr-2"></i>Teman belajar</h4><p>Tambah teman dengan tag dan buka chat privat. Fitur komunitas masih beta.</p></a><button class="nexa-mini-card text-left" id="enhanceMusicOpen"><h4><i class="fa-solid fa-headphones text-sky-300 mr-2"></i>Music Studio</h4><p>Pilih file musik lokal, URL audio, atau musik ambient untuk sesi fokus.</p></button></div></section>';
-      const oldDashboardRender = app.renderDashboard;
+      const oldDashboardRender = betaDashboardRender;
       app.renderDashboard = function () {
         const html = oldDashboardRender.call(this);
         const close = html.lastIndexOf("</div>");
