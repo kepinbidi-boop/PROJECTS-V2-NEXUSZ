@@ -415,9 +415,9 @@
         .map(item => dayKey(item.date))
         .filter(Boolean));
       const today = dayKey(Date.now());
-      const yesterdayDate = new Date(Date.now());
-      yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-      const yesterday = dayKey(yesterdayDate);
+      const yesterdayDate = new Date(today + "T00:00:00Z");
+      yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+      const yesterday = yesterdayDate.toISOString().slice(0, 10);
       let cursor = days.has(today) ? today : days.has(yesterday) ? yesterday : "";
       let streak = 0;
       while (cursor && days.has(cursor)) {
