@@ -479,9 +479,9 @@
   }
 
   function subscribeWorkspaceRealtime(userId) {
-    if (!client || !userId) return;
+    if (!client || !userId || typeof client.channel !== "function") return;
     if (workspaceChannel) {
-      client.removeChannel(workspaceChannel).catch(() => {});
+      if (typeof client.removeChannel === "function") client.removeChannel(workspaceChannel).catch(() => {});
       workspaceChannel = null;
     }
     workspaceChannel = client
@@ -504,7 +504,7 @@
   }
 
   function unsubscribeWorkspaceRealtime() {
-    if (workspaceChannel && client) {
+    if (workspaceChannel && client && typeof client.removeChannel === "function") {
       client.removeChannel(workspaceChannel).catch(error => console.warn("Realtime channel cleanup failed:", error));
     }
     workspaceChannel = null;
