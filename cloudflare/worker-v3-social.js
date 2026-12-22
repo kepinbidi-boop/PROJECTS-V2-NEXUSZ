@@ -53,6 +53,11 @@ async function social(request,env,url){
   const path=url.pathname.replace(/^\/api\/community\/?/,"");
   const method=request.method;
   try{
+    if(path==="heartbeat"&&method==="POST"){
+      const now=Math.floor(Date.now()/1000);
+      await db.prepare("INSERT INTO presence(user_id,last_seen) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET last_seen=excluded.last_seen WHERE presence.last_seen <= excluded.last_seen - 120").bind(user.id,now).run();
+      return json({ok:true,heartbeatIntervalSeconds:90,onlineWindowSeconds:300});
+    }
     if(path==="me"&&method==="GET") return json({ok:true,profile:await profile(db,user)});
     if(path==="search"&&method==="GET"){
       const tag=String(url.searchParams.get("tag")||"").trim().toUpperCase();
@@ -122,7 +127,8 @@ async function social(request,env,url){
       return json({ok:true,message:"Pertemanan dihapus. Akses chat dihentikan."});
     }
     if(path==="friends"&&method==="GET"){
-      const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,c.id conversation_id FROM friend_requests r JOIN community_profiles p ON p.user_id=CASE WHEN r.requester_id=? THEN r.recipient_id ELSE r.requester_id END JOIN conversations c ON c.pair_key=CASE WHEN r.requester_id < r.recipient_id THEN r.requester_id || ':' || r.recipient_id ELSE r.recipient_id || ':' || r.requester_id END WHERE r.status='accepted' AND (r.requester_id=? OR r.recipient_id=?) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY p.display_name LIMIT 100").bind(user.id,user.id,user.id,user.id,user.id).all();
+      const onlineCutoff=Math.floor(Date.now()/1000)-300;
+      const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,c.id conversation_id,CASE WHEN pr.last_seen>=? THEN 1 ELSE 0 END online FROM friend_requests r JOIN community_profiles p ON p.user_id=CASE WHEN r.requester_id=? THEN r.recipient_id ELSE r.requester_id END JOIN conversations c ON c.pair_key=CASE WHEN r.requester_id < r.recipient_id THEN r.requester_id || ':' || r.recipient_id ELSE r.recipient_id || ':' || r.requester_id END LEFT JOIN presence pr ON pr.user_id=p.user_id WHERE r.status='accepted' AND (r.requester_id=? OR r.recipient_id=?) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY online DESC,p.display_name LIMIT 100").bind(onlineCutoff,user.id,user.id,user.id,user.id,user.id).all();
       return json({ok:true,friends:rows.results||[]});
     }
     if(path==="messages"&&method==="GET"){
