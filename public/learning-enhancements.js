@@ -1,0 +1,564 @@
+(function (root) {
+  "use strict";
+  const h = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+  const L = (title, summary, points, example, mistakes, practice, keywords, detail) => ({
+    title, summary, points, example, mistakes, practice, keywords: keywords || [], detail: detail || ""
+  });
+  const Q = (q, options, answer, explanation) => ({ q, options, answer, explanation });
+  const makeSubject = (id, title, icon, desc, overview, branches, quiz, sources) => ({
+    id, title, icon, desc, overview, branches, quiz, sources: sources || []
+  });
+  const sourceCP = {
+    label: "CP Dasar-dasar Teknik Elektronika — Kemendikdasmen",
+    url: "https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/smk/dasar-dasar-teknik-elektronika/"
+  };
+  const sourceMap = [
+    { label: "Referensi Capaian Pembelajaran — Kemendikdasmen", url: "https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/" },
+    { label: "Buku dan sumber belajar SIBI", url: "https://buku.kemdikbud.go.id/" }
+  ];
+
+  const semesterCategory = {
+    id: "semester2",
+    title: "Penguatan Semester 2",
+    subtitle: "Materi lanjutan Kelas X SMK — Fase E. Susunan final tetap mengikuti ATP sekolah.",
+    subjects: []
+  };
+  const S2 = [
+    makeSubject("s2-ppkn", "Pendidikan Pancasila • Semester 2", "fa-scale-balanced",
+      "Konstitusi, hak warga negara, demokrasi, dan praktik kebinekaan dalam kehidupan nyata.",
+      ["Materi ini menghubungkan nilai Pancasila dengan cara kerja negara, hukum, dan kehidupan demokratis.", "Fokusnya bukan menghafal pasal, melainkan memahami alasan aturan dibuat dan bagaimana warga menyikapi persoalan secara bertanggung jawab."],
+      [
+        L("Konstitusi dan UUD NRI Tahun 1945", "Konstitusi memberi batas dan arah bagi kekuasaan negara serta melindungi hak warga.", ["Konstitusi adalah aturan dasar penyelenggaraan negara.", "UUD NRI Tahun 1945 menjadi hukum dasar tertulis Indonesia.", "Pembagian kekuasaan, lembaga negara, dan mekanisme pengawasan mencegah kekuasaan terpusat.", "Perubahan konstitusi harus dipahami bersama tujuan dan prinsip negara hukum."], "Saat membahas kebijakan sekolah, bedakan aturan tertulis, pihak yang berwenang, dan hak siswa yang terdampak.", ["Menganggap semua aturan setingkat.", "Mengutip pasal tanpa memahami konteks.", "Mengira konstitusi hanya urusan pejabat."], "Jelaskan mengapa kekuasaan negara perlu dibatasi oleh konstitusi.", ["konstitusi", "UUD", "lembaga negara", "negara hukum"], "Analisis konstitusi dapat dimulai dari tiga pertanyaan: siapa yang berwenang, apa batas kewenangannya, dan bagaimana keputusan dapat diawasi."),
+        L("Hak, Kewajiban, dan Tanggung Jawab Warga", "Hak dan kewajiban harus berjalan seimbang serta menghormati hak orang lain.", ["Hak adalah kepentingan yang dilindungi dan dapat dituntut sesuai aturan.", "Kewajiban merupakan tindakan yang harus dilaksanakan.", "Tanggung jawab berarti siap menjelaskan dan memperbaiki akibat tindakan.", "Hak seseorang tidak boleh digunakan untuk merampas hak orang lain."], "Kebebasan berpendapat di kelas perlu disertai bahasa yang tidak merendahkan teman.", ["Menyamakan kebebasan dengan bebas tanpa batas.", "Menuntut hak sambil mengabaikan kewajiban.", "Menyebarkan informasi pribadi orang lain atas nama kebebasan."], "Berikan satu contoh hak, kewajiban, dan tanggung jawab siswa dalam diskusi kelas.", ["hak", "kewajiban", "tanggung jawab", "warga negara"], "Gunakan prinsip proporsionalitas: kebebasan dijalankan, hak orang lain dihormati, dan aturan yang sah tetap dipatuhi."),
+        L("Demokrasi, Musyawarah, dan Partisipasi", "Demokrasi mengutamakan partisipasi, kesetaraan suara, dan pengawasan keputusan.", ["Partisipasi bisa berupa diskusi, pemilihan, memberi masukan, dan mengawasi kebijakan.", "Musyawarah mencari keputusan yang dapat dipertanggungjawabkan.", "Mayoritas tidak boleh menghapus perlindungan hak kelompok kecil.", "Informasi yang benar penting agar pilihan publik tidak dimanipulasi."], "Dalam pemilihan ketua kelas, semua calon mendapat kesempatan menjelaskan program dan siswa menilai gagasan, bukan ejekan.", ["Menganggap suara terbanyak selalu benar.", "Menyebarkan hoaks tentang calon.", "Tidak mau menerima hasil yang sudah disepakati secara adil."], "Susun tiga aturan diskusi agar semua anggota kelompok mendapat kesempatan bicara.", ["demokrasi", "musyawarah", "partisipasi", "kebinekaan"], "Demokrasi yang sehat memerlukan kebebasan berpendapat, kesetaraan, transparansi, dan mekanisme koreksi.")
+      ],
+      [
+        Q("Fungsi utama konstitusi adalah...", ["Mengatur dasar penyelenggaraan negara dan membatasi kekuasaan", "Menggantikan semua keputusan pengadilan", "Mengatur selera pribadi warga", "Menghapus hak warga"], 0, "Konstitusi menjadi aturan dasar serta pembatas kekuasaan."),
+        Q("Contoh tanggung jawab dalam kebebasan berpendapat adalah...", ["Menyampaikan kritik dengan alasan dan tidak memfitnah", "Menyebarkan data pribadi", "Menghina orang yang berbeda", "Memaksa semua orang setuju"], 0, "Kritik bertanggung jawab menghormati hak orang lain."),
+        Q("Dalam demokrasi, suara mayoritas harus tetap...", ["Menghormati hak dasar kelompok lain", "Bebas melanggar hukum", "Menutup semua kritik", "Menghapus musyawarah"], 0, "Hak dasar tidak boleh dihilangkan hanya karena jumlah kelompok lebih kecil.")
+      ], sourceMap
+    ),
+    makeSubject("s2-bindo", "Bahasa Indonesia • Semester 2", "fa-pen-nib",
+      "Teks negosiasi, biografi, dan pembacaan kritis puisi dengan alasan dan bukti.",
+      ["Bahasa Indonesia melatih kemampuan membaca maksud, menilai bukti, serta menyusun gagasan yang runtut.", "Teks dipelajari sebagai alat berpikir dan berkomunikasi, bukan hanya sebagai bahan menghafal definisi."],
+      [
+        L("Teks Negosiasi", "Negosiasi adalah komunikasi untuk mencari kesepakatan ketika pihak memiliki kebutuhan atau posisi berbeda.", ["Pahami kepentingan masing-masing pihak sebelum menawarkan solusi.", "Struktur umum meliputi orientasi, pengajuan, penawaran, persetujuan, dan penutup.", "Bahasa persuasif harus santun dan menyampaikan alasan.", "Kesepakatan perlu jelas: siapa melakukan apa dan kapan."], "Kelompok siswa meminta perubahan jadwal latihan dengan menawarkan waktu pengganti yang tidak mengganggu pelajaran.", ["Menganggap negosiasi sebagai adu menang.", "Menawarkan tanpa memahami kebutuhan lawan bicara.", "Membiarkan kesepakatan terlalu samar."], "Buat dialog negosiasi singkat untuk membagi jadwal penggunaan laboratorium.", ["negosiasi", "penawaran", "persetujuan", "kepentingan"], "Nilai negosiasi yang baik dari kejelasan kepentingan, alasan, pilihan solusi, dan kesepakatan yang dapat dilaksanakan."),
+        L("Teks Biografi dan Keteladanan", "Biografi mengisahkan perjalanan hidup tokoh berdasarkan informasi yang dapat diperiksa.", ["Identifikasi identitas, latar, peristiwa penting, kontribusi, dan tantangan tokoh.", "Kronologi membantu pembaca melihat hubungan sebab dan akibat.", "Fakta biografi perlu dibedakan dari penilaian penulis.", "Keteladanan harus dibuktikan melalui tindakan, bukan pemujaan tokoh."], "Saat membahas tokoh ilmuwan, hubungkan penemuan dengan masalah yang ingin dipecahkan dan proses yang dilalui.", ["Menyimpulkan karakter hanya dari satu peristiwa.", "Menganggap semua cerita inspiratif otomatis faktual.", "Menyalin biografi tanpa menyebut sumber."], "Pilih satu tokoh Indonesia dan tulis tiga peristiwa yang menunjukkan kontribusinya.", ["biografi", "kronologi", "fakta", "keteladanan"], "Gunakan sumber yang berbeda untuk memverifikasi tanggal, peran, dan kontribusi tokoh."),
+        L("Analisis Puisi: Diksi, Citraan, dan Makna", "Puisi membangun makna melalui pilihan kata, bunyi, citraan, dan susunan larik.", ["Diksi adalah pilihan kata yang membentuk nuansa dan makna.", "Citraan membangkitkan pengalaman indrawi pembaca.", "Majas dan simbol dapat memperluas makna literal.", "Interpretasi harus ditopang bukti kata atau larik dalam puisi."], "Kata 'gelap' dapat menggambarkan keadaan tanpa cahaya atau suasana batin; konteks puisi menentukan tafsir.", ["Menganggap satu tafsir pasti benar tanpa bukti.", "Menyebut majas tanpa menjelaskan efeknya.", "Mengabaikan hubungan antarlarik."], "Pilih satu larik puisi, jelaskan diksi yang menonjol dan efeknya bagi suasana.", ["puisi", "diksi", "citraan", "majas", "rima"], "Pembacaan puisi yang kuat menyatukan bentuk, bunyi, suasana, dan konteks.")
+      ],
+      [
+        Q("Tujuan utama negosiasi adalah...", ["Mencapai kesepakatan yang dapat diterima pihak terkait", "Membuat satu pihak selalu kalah", "Menghindari komunikasi", "Memaksakan keputusan sepihak"], 0, "Negosiasi mencari solusi yang dapat diterima pihak-pihak."),
+        Q("Informasi dalam biografi sebaiknya...", ["Diperiksa melalui sumber yang dapat dipercaya", "Diubah agar lebih dramatis", "Dibuat tanpa bukti", "Selalu dianggap opini"], 0, "Biografi yang baik menyajikan fakta dan sumber."),
+        Q("Tafsir puisi yang kuat harus...", ["Didukung bukti dari kata atau larik", "Hanya berdasarkan judul", "Tidak perlu konteks", "Selalu sama untuk semua pembaca"], 0, "Bukti tekstual membuat interpretasi dapat dipertanggungjawabkan.")
+      ], sourceMap
+    ),
+    makeSubject("s2-binggris", "Bahasa Inggris • Semester 2", "fa-language",
+      "Procedure text, recount text, dan asking–giving opinion dalam konteks sekolah dan keseharian.",
+      ["Fokus belajar adalah memahami tujuan komunikasi dan memilih bentuk bahasa sesuai konteks.", "Latihan mencakup membaca, menulis, berbicara, dan menyimak dengan kalimat yang jelas."],
+      [
+        L("Procedure Text: Instructions and Sequence", "Procedure text menjelaskan cara melakukan sesuatu melalui langkah yang terurut.", ["Tujuan biasanya dinyatakan pada bagian goal.", "Materials atau ingredients menjelaskan hal yang dibutuhkan jika relevan.", "Steps memakai kata kerja perintah dan penanda urutan.", "Gunakan kata first, next, then, finally secara tepat."], "First, switch off the power. Next, check the cable. Finally, record the result.", ["Mencampur langkah tanpa urutan.", "Memakai kalimat terlalu ambigu.", "Mengabaikan peringatan keselamatan."], "Tuliskan procedure text lima langkah untuk menyimpan alat ukur setelah praktik.", ["procedure text", "imperative", "sequence", "instructions"], "Instruksi teknis harus spesifik, berurutan, dan memberi peringatan pada langkah berisiko."),
+        L("Recount Text: Past Events", "Recount text menceritakan kembali pengalaman atau peristiwa yang telah terjadi.", ["Orientation memberi informasi siapa, kapan, dan di mana.", "Events disusun secara kronologis.", "Reorientation dapat menyampaikan kesan atau penutup.", "Simple Past digunakan untuk kejadian yang selesai di masa lalu."], "Yesterday, our group visited the electronics laboratory. We observed the measuring instruments.", ["Menggunakan Simple Present untuk semua kejadian lampau.", "Mengacak urutan peristiwa.", "Tidak memberi detail waktu dan tempat."], "Ceritakan pengalaman praktik sekolah dalam 6–8 kalimat menggunakan past tense.", ["recount", "simple past", "orientation", "events"], "Perhatikan regular verbs (-ed) dan irregular verbs, serta konsistensi sudut pandang."),
+        L("Asking and Giving Opinions", "Ungkapan pendapat membantu berdiskusi secara sopan dan berbasis alasan.", ["Asking: What do you think about...?", "Giving: I think..., In my opinion..., From my perspective...", "Agreeing: I agree because...; disagreeing politely: I see your point, but...", "Tambahkan alasan dan contoh agar pendapat tidak kosong."], "I think the workshop needs clearer safety signs because they help students notice risks.", ["Menyatakan tidak setuju dengan menghina.", "Mengulang 'I think' tanpa alasan.", "Menyamakan fakta dengan opini."], "Tulis dua pendapat tentang aturan keselamatan bengkel, masing-masing dengan satu alasan.", ["opinion", "agree", "disagree", "because"], "Dalam diskusi, pisahkan claim, reason, dan evidence.")
+      ],
+      [
+        Q("Kata yang umum dipakai untuk mengurutkan langkah adalah...", ["First, next, finally", "Although, however, unless", "Yesterday, last year, ago", "Because, therefore, despite"], 0, "Penanda urutan membantu pembaca mengikuti langkah."),
+        Q("Recount text biasanya menceritakan...", ["Peristiwa yang sudah terjadi", "Langkah membuat sesuatu", "Deskripsi umum tanpa kejadian", "Daftar kata"], 0, "Recount menceritakan peristiwa lampau secara kronologis."),
+        Q("Ungkapan tidak setuju yang lebih sopan adalah...", ["I see your point, but...", "You are stupid", "Be quiet forever", "You must obey me"], 0, "Ungkapan ini mengakui pendapat orang lain sebelum memberi sanggahan.")
+      ], sourceMap
+    ),
+    makeSubject("s2-mtk", "Matematika • Semester 2", "fa-square-root-variable",
+      "Persamaan dan pertidaksamaan, fungsi linear, serta statistik dan peluang untuk pemecahan masalah.",
+      ["Matematika dipakai untuk membangun model, menghitung, dan memeriksa apakah jawaban masuk akal.", "Kerjakan bertahap: pahami informasi, tentukan model, hitung dengan satuan, lalu interpretasikan."],
+      [
+        L("Persamaan Linear dan Pertidaksamaan", "Persamaan mencari nilai yang membuat dua ruas sama; pertidaksamaan membandingkan nilai dengan batas.", ["Operasi yang sama pada kedua ruas menjaga kesetaraan persamaan.", "Tanda <, >, ≤, dan ≥ menyatakan hubungan nilai.", "Saat mengalikan atau membagi pertidaksamaan dengan bilangan negatif, arah tanda dibalik.", "Periksa jawaban dengan substitusi atau garis bilangan."], "2x + 3 = 11 menghasilkan x = 4. Untuk -2x < 6, hasilnya x > -3.", ["Membagi satu ruas saja.", "Lupa membalik tanda saat dikali bilangan negatif.", "Tidak memeriksa nilai hasil."], "Selesaikan 3x - 5 ≥ 10 dan tuliskan alasan setiap langkah.", ["persamaan", "pertidaksamaan", "linear"], "Gunakan notasi yang rapi; jangan menghilangkan tanda negatif saat memindahkan suku."),
+        L("Fungsi Linear dan Grafik", "Fungsi linear menggambarkan hubungan dengan laju perubahan tetap.", ["Bentuk umum y = mx + c.", "m adalah gradien atau laju perubahan.", "c adalah titik potong sumbu-y.", "Dua titik cukup untuk menggambar garis lurus dan memeriksa model."], "Jika y = 2x + 1, setiap x bertambah 1 maka y bertambah 2.", ["Menganggap gradien sebagai titik potong.", "Salah membaca skala grafik.", "Tidak menjelaskan arti variabel dalam masalah."], "Buat tabel nilai untuk y = 3x - 2 pada x = -1, 0, 1, 2.", ["fungsi linear", "gradien", "grafik", "sumbu"], "Dalam masalah nyata, jelaskan satuan x dan y agar gradien memiliki arti."),
+        L("Statistika dan Peluang Dasar", "Data diringkas dengan ukuran pemusatan dan peluang menggambarkan kemungkinan kejadian.", ["Mean adalah jumlah data dibagi banyak data.", "Median adalah nilai tengah setelah data diurutkan.", "Modus adalah nilai yang paling sering muncul.", "Peluang kejadian = banyak hasil yang mendukung / banyak hasil sama mungkin."], "Data 4, 5, 5, 6, 10 memiliki median 5 dan modus 5.", ["Menghitung median sebelum mengurutkan data.", "Menganggap mean selalu mewakili data ekstrem.", "Menghitung peluang tanpa menentukan ruang sampel."], "Data waktu belajar 20, 25, 25, 30, 50 menit: hitung mean, median, dan modus.", ["statistika", "mean", "median", "modus", "peluang"], "Pilih ukuran statistik sesuai bentuk data dan pertanyaan yang ingin dijawab.")
+      ],
+      [
+        Q("Jika pertidaksamaan dikalikan bilangan negatif, maka...", ["Arah tanda pertidaksamaan dibalik", "Arah tanda selalu sama", "Semua variabel hilang", "Jawaban pasti nol"], 0, "Perkalian bilangan negatif membalik urutan pada garis bilangan."),
+        Q("Pada y = 4x + 2, gradiennya adalah...", ["4", "2", "6", "-2"], 0, "Koefisien x adalah gradien."),
+        Q("Median dari 2, 4, 7, 9, 10 adalah...", ["7", "4", "9", "10"], 0, "Median adalah data tengah setelah diurutkan.")
+      ], sourceMap
+    ),
+    makeSubject("s2-sejarah", "Sejarah • Semester 2", "fa-landmark",
+      "Kritik sumber, kolonialisme, perlawanan, dan perubahan masyarakat dengan sudut pandang sebab-akibat.",
+      ["Sejarah bukan sekadar urutan tanggal; sejarah menilai bukti dan menjelaskan perubahan.", "Setiap kesimpulan perlu ditopang sumber, konteks, dan perbandingan sudut pandang."],
+      [
+        L("Kritik dan Interpretasi Sumber Sejarah", "Sumber sejarah harus diuji sebelum dipakai sebagai bukti.", ["Sumber primer berasal dari masa/peristiwa yang diteliti atau pelaku langsung.", "Sumber sekunder dibuat kemudian dengan mengolah sumber lain.", "Kritik eksternal memeriksa asal dan keaslian sumber.", "Kritik internal menilai isi, kepentingan, dan konsistensi informasi."], "Surat kabar sezaman dapat menjadi sumber primer untuk melihat berita dan opini pada masa itu, tetapi tetap perlu dibandingkan.", ["Menganggap satu sumber pasti objektif.", "Menyamakan sumber primer dengan sumber yang selalu benar.", "Tidak memeriksa penulis dan konteks."], "Pilih sebuah foto sejarah dan tulis tiga pertanyaan untuk menilai keandalannya.", ["sumber primer", "sekunder", "kritik eksternal", "kritik internal"], "Bandingkan sumber dari pihak berbeda untuk mengidentifikasi bias dan bagian yang disepakati."),
+        L("Kolonialisme dan Perubahan Masyarakat", "Kolonialisme mengubah struktur ekonomi, politik, dan sosial wilayah yang dikuasai.", ["Kepentingan ekonomi dan kontrol politik sering berjalan bersama.", "Kebijakan kolonial berdampak berbeda pada kelompok masyarakat.", "Infrastruktur dapat dibangun untuk kepentingan penguasa, bukan semata kesejahteraan penduduk.", "Gunakan bukti lokal untuk memahami dampak di daerah."], "Perubahan pola tanam dan perdagangan dapat memengaruhi tanah, kerja, dan pendapatan penduduk.", ["Menjelaskan kolonialisme hanya dengan satu sebab.", "Menyamakan dampak di semua daerah.", "Tidak membedakan kebijakan dan pelaksanaan."], "Jelaskan satu kebijakan kolonial dan dua dampak berbeda yang mungkin ditimbulkannya.", ["kolonialisme", "ekonomi", "kebijakan", "masyarakat"], "Analisis sebab-akibat perlu melihat aktor, kebijakan, kepentingan, dan kelompok yang terkena dampak."),
+        L("Perlawanan dan Kebangkitan Nasional", "Perlawanan berkembang dari gerakan lokal menuju organisasi dan kesadaran kebangsaan.", ["Gerakan lokal memiliki konteks dan pemimpin yang beragam.", "Pendidikan, pers, dan organisasi memperluas komunikasi antardaerah.", "Organisasi modern mengembangkan strategi sosial, politik, dan pendidikan.", "Perubahan strategi tidak menghapus peran perlawanan sebelumnya."], "Surat kabar dan organisasi pemuda membantu menyebarkan gagasan kebangsaan melampaui daerah asal.", ["Menganggap semua gerakan memiliki tujuan sama sejak awal.", "Mengabaikan peran masyarakat biasa.", "Menyederhanakan perubahan menjadi satu tokoh."], "Bandingkan strategi satu perlawanan lokal dengan organisasi pergerakan modern.", ["perlawanan", "organisasi", "nasionalisme", "pers"], "Gunakan kronologi dan sumber untuk membandingkan strategi, tujuan, dan hasil gerakan.")
+      ],
+      [
+        Q("Sumber primer adalah...", ["Sumber yang berasal dari masa peristiwa atau pelaku langsung", "Buku ringkasan modern saja", "Opini tanpa konteks", "Cerita fiksi"], 0, "Sumber primer dekat dengan peristiwa yang diteliti."),
+        Q("Kritik internal menilai...", ["Isi, konsistensi, dan kredibilitas informasi", "Warna sampul saja", "Ukuran kertas", "Harga buku"], 0, "Kritik internal berfokus pada isi sumber."),
+        Q("Pers dan organisasi pergerakan membantu...", ["Menyebarkan gagasan dan memperluas komunikasi", "Menghapus seluruh perbedaan daerah", "Menghentikan pendidikan", "Mencegah diskusi"], 0, "Komunikasi membantu menyebarkan kesadaran kebangsaan.")
+      ], sourceMap
+    ),
+    makeSubject("s2-pabp", "Pendidikan Agama dan Budi Pekerti • Semester 2", "fa-heart",
+      "Etika sosial, tanggung jawab, toleransi, amanah, dan kebiasaan baik dalam kehidupan pelajar.",
+      ["Pembelajaran agama harus tampak pada sikap dan keputusan sehari-hari.", "Materi ini menekankan hubungan antara keyakinan, pengetahuan, perilaku, dan tanggung jawab sosial."],
+      [
+        L("Amanah, Jujur, dan Tanggung Jawab", "Amanah berarti menjaga kepercayaan; kejujuran menjaga kesesuaian ucapan dan tindakan.", ["Amanah berlaku pada tugas, barang, informasi, dan janji.", "Jujur bukan hanya tidak berbohong, tetapi juga tidak memanipulasi data.", "Tanggung jawab mencakup mengakui kesalahan dan memperbaikinya.", "Kepercayaan dibangun melalui konsistensi."], "Mencatat hasil pengukuran sesuai angka sebenarnya, bukan menyesuaikan agar terlihat bagus.", ["Mengubah hasil praktik agar mendapat nilai tinggi.", "Menutupi kesalahan yang membahayakan orang lain.", "Menganggap janji kecil tidak penting."], "Beri contoh amanah saat mengerjakan laporan praktikum.", ["amanah", "jujur", "tanggung jawab"], "Kejujuran akademik membuat hasil belajar dapat dipercaya dan aman digunakan."),
+        L("Toleransi dan Adab Perbedaan", "Toleransi menghormati martabat orang lain tanpa harus menghapus keyakinan pribadi.", ["Dengarkan sebelum menilai.", "Hindari paksaan dan penghinaan.", "Perbedaan pendapat dapat dikelola dengan adab dan aturan yang adil.", "Kerja sama dapat dilakukan pada urusan sosial dan kemanusiaan."], "Dalam kelompok, semua anggota mendapat peran tanpa mengejek latar belakang atau cara ibadah.", ["Menyebarkan stereotip.", "Menganggap toleransi berarti menyetujui semua hal.", "Menggunakan perbedaan sebagai alasan perundungan."], "Tulis tiga aturan diskusi yang menghormati teman berbeda pendapat.", ["toleransi", "adab", "perbedaan", "martabat"], "Hormati orang, uji gagasan, dan hindari generalisasi terhadap kelompok."),
+        L("Etika Digital dan Tabayyun", "Tabayyun mendorong pemeriksaan informasi sebelum dipercaya atau disebarkan.", ["Periksa sumber asli, tanggal, konteks, dan bukti.", "Bedakan berita, opini, satire, dan iklan.", "Jangan menyebarkan fitnah, data pribadi, atau konten yang merugikan.", "Koreksi informasi yang salah secara bertanggung jawab."], "Sebelum membagikan kabar sekolah, periksa pengumuman dari kanal resmi.", ["Meneruskan pesan karena viral.", "Memotong video sehingga konteks hilang.", "Membuka identitas korban atau teman."], "Buat checklist empat langkah sebelum membagikan berita.", ["tabayyun", "etika digital", "privasi", "informasi"], "Literasi digital memerlukan kehati-hatian, empati, dan tanggung jawab.")
+      ],
+      [
+        Q("Contoh amanah dalam pembelajaran adalah...", ["Menulis hasil pengukuran sesuai data sebenarnya", "Mengubah hasil agar tampak sempurna", "Menyalin tugas teman", "Menyembunyikan kerusakan alat"], 0, "Amanah termasuk menjaga kejujuran data."),
+        Q("Tabayyun berarti...", ["Memeriksa informasi sebelum mempercayai atau menyebarkannya", "Menyebarkan pesan secepat mungkin", "Menghapus semua pendapat", "Menghindari sumber"], 0, "Tabayyun mengutamakan verifikasi."),
+        Q("Toleransi dalam diskusi berarti...", ["Menghormati orang yang berbeda dan berdialog secara adil", "Memaksa teman setuju", "Menghina pendapat lawan", "Menghindari kerja sama"], 0, "Toleransi menghormati martabat orang lain.")
+      ], sourceMap
+    ),
+    makeSubject("s2-informatika", "Informatika • Semester 2", "fa-laptop-code",
+      "Literasi data, keamanan digital, algoritma, dan pengenalan kecerdasan artifisial secara kritis.",
+      ["Informatika mengembangkan cara berpikir komputasional dan tanggung jawab menggunakan teknologi.", "Teknologi adalah alat; hasilnya tetap perlu diperiksa, diuji, dan dipahami batasnya."],
+      [
+        L("Data, Tabel, dan Visualisasi", "Data menjadi informasi ketika dibersihkan, dikelompokkan, dan ditafsirkan.", ["Bedakan data numerik, kategorikal, dan teks.", "Periksa data kosong, duplikat, dan satuan.", "Gunakan tabel dan grafik yang sesuai tujuan.", "Jangan menyimpulkan sebab-akibat hanya dari korelasi."], "Grafik durasi belajar per hari membantu melihat pola, tetapi tidak otomatis membuktikan kualitas belajar.", ["Memilih grafik yang menyesatkan.", "Mencampur satuan.", "Menghapus nilai ekstrem tanpa alasan."], "Buat tabel tiga kolom: hari, menit belajar, dan materi yang dipelajari.", ["data", "tabel", "grafik", "visualisasi"], "Visualisasi yang baik memiliki judul, label, skala, sumber, dan satuan yang jelas."),
+        L("Keamanan Akun dan Jejak Digital", "Keamanan digital melindungi akun, perangkat, dan informasi pribadi.", ["Gunakan kata sandi unik dan panjang.", "Aktifkan autentikasi berlapis jika tersedia.", "Waspadai tautan phishing dan permintaan OTP.", "Atur privasi, izin aplikasi, dan informasi yang dibagikan."], "Pesan yang mengaku sebagai admin dan meminta kode OTP merupakan tanda bahaya.", ["Membagikan OTP.", "Menggunakan kata sandi sama di semua layanan.", "Mengunggah alamat atau jadwal pribadi."], "Sebutkan lima tanda pesan phishing dan tindakan aman yang tepat.", ["phishing", "kata sandi", "OTP", "privasi", "jejak digital"], "Jangan pernah mengirim OTP atau kata sandi kepada orang lain, termasuk yang mengaku petugas."),
+        L("Algoritma dan Kecerdasan Artifisial", "Algoritma adalah langkah terstruktur; AI dapat membantu pola dan prediksi tetapi dapat keliru.", ["Algoritma harus memiliki input, proses, dan output.", "Pseudocode menjelaskan logika sebelum diterjemahkan menjadi kode.", "Model AI dipengaruhi data latihan dan dapat menghasilkan jawaban salah.", "Periksa sumber dan jangan masukkan data rahasia ke alat AI."], "Sebelum memakai ringkasan AI untuk tugas, cocokkan fakta dan kutipan dengan sumber asli.", ["Menganggap AI selalu benar.", "Memasukkan data pribadi tanpa izin.", "Menyalin keluaran AI tanpa memahami."], "Tuliskan pseudocode untuk memeriksa apakah nilai siswa lulus atau perlu remedial.", ["algoritma", "pseudocode", "AI", "verifikasi"], "Gunakan AI sebagai asisten berpikir, bukan pengganti penilaian dan tanggung jawab manusia.")
+      ],
+      [
+        Q("Sebelum membuat grafik, hal pertama yang perlu diperiksa adalah...", ["Kualitas data dan satuannya", "Warna latar saja", "Ukuran layar", "Jumlah ikon"], 0, "Data dan satuan menentukan apakah visualisasi valid."),
+        Q("Kode OTP seharusnya...", ["Tidak dibagikan kepada siapa pun", "Dikirim ke admin yang tidak dikenal", "Ditulis di profil publik", "Digunakan sebagai nama pengguna"], 0, "OTP adalah rahasia autentikasi."),
+        Q("Keluaran AI perlu...", ["Diperiksa dengan sumber dan penalaran", "Selalu dipercaya", "Disalin tanpa membaca", "Dianggap sebagai bukti final"], 0, "AI dapat keliru dan perlu diverifikasi.")
+      ], sourceMap
+    ),
+    makeSubject("s2-pipas", "Projek IPAS • Semester 2", "fa-leaf",
+      "Projek berbasis masalah: observasi, data, analisis, solusi lingkungan, dan evaluasi dampak.",
+      ["Projek IPAS menghubungkan konsep sains dengan masalah nyata dan bukti lapangan.", "Kualitas projek dilihat dari proses pengumpulan data, keselamatan, analisis, dan evaluasi solusi."],
+      [
+        L("Merumuskan Masalah dan Hipotesis", "Projek yang baik berawal dari masalah terukur, bukan kesimpulan yang sudah dipaksakan.", ["Amati fenomena dan tentukan batas masalah.", "Buat pertanyaan yang bisa diuji.", "Hipotesis adalah dugaan sementara yang dapat diperiksa.", "Tentukan variabel yang diamati dan faktor yang dikendalikan."], "Mengukur suhu ruang kelas di beberapa waktu dapat membantu menguji dugaan tentang ventilasi.", ["Pertanyaan terlalu luas.", "Mengubah hipotesis menjadi fakta.", "Tidak menentukan cara ukur."], "Buat satu pertanyaan projek tentang sampah sekolah dan tulis hipotesis yang dapat diuji.", ["masalah", "hipotesis", "variabel", "observasi"], "Pertanyaan terukur membuat data dan metode dapat dirancang."),
+        L("Mengumpulkan dan Membaca Data", "Data perlu dikumpulkan dengan metode konsisten agar dapat dibandingkan.", ["Tentukan alat, satuan, waktu, dan jumlah sampel.", "Catat data mentah sebelum mengolahnya.", "Gunakan tabel dan grafik untuk melihat pola.", "Jelaskan keterbatasan sampel dan sumber kesalahan."], "Menghitung jumlah sampah per kategori selama lima hari memberi gambaran jenis sampah yang dominan.", ["Mengubah catatan setelah melihat hasil.", "Mengambil sampel tidak konsisten.", "Melupakan satuan dan waktu pengukuran."], "Rancang tabel pengamatan sampah organik, plastik, kertas, dan lainnya.", ["data", "sampel", "pengukuran", "grafik"], "Metode yang transparan memungkinkan orang lain mengulang pengamatan."),
+        L("Solusi, Dampak, dan Evaluasi", "Solusi harus realistis, aman, dan dinilai berdasarkan perubahan yang terukur.", ["Bandingkan beberapa alternatif solusi.", "Pertimbangkan biaya, keselamatan, dan dampak lingkungan.", "Tetapkan indikator sebelum dan sesudah tindakan.", "Evaluasi hasil dan perbaiki rencana bila tidak efektif."], "Program pemilahan sampah dapat dinilai dari perubahan jumlah sampah tercampur per minggu.", ["Memilih solusi hanya karena terlihat menarik.", "Tidak mengukur hasil.", "Mengabaikan keselamatan dan keberlanjutan."], "Tentukan dua indikator untuk mengevaluasi program pengurangan sampah sekolah.", ["solusi", "dampak", "evaluasi", "indikator"], "Projek yang kuat mencatat hasil positif maupun kegagalan dan menjelaskan penyebabnya.")
+      ],
+      [
+        Q("Hipotesis adalah...", ["Dugaan sementara yang dapat diuji", "Kesimpulan final tanpa data", "Pendapat yang tidak bisa diperiksa", "Daftar alat"], 0, "Hipotesis harus dapat diperiksa melalui pengamatan atau eksperimen."),
+        Q("Data yang baik perlu mencantumkan...", ["Satuan, waktu, dan metode pengukuran", "Warna sampul", "Nama panggilan", "Kesimpulan saja"], 0, "Konteks pengukuran penting untuk interpretasi."),
+        Q("Keberhasilan solusi projek dinilai melalui...", ["Indikator dan evaluasi dampak", "Banyaknya hiasan poster", "Panjang laporan saja", "Pendapat satu orang"], 0, "Evaluasi menggunakan indikator yang ditentukan.")
+      ], [
+        { label: "CP Projek IPAS Fase E — Kemendikdasmen", url: "https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/smk/projek-ilmu-pengetahuan-alam-dan-sosial/" },
+        ...sourceMap
+      ]
+    )
+  ];
+  S2.forEach(s => semesterCategory.subjects.push(s));
+
+  const tavSemester2 = makeSubject("tav-s2-fase-e", "Dasar-dasar Teknik Elektronika • Penguatan Semester 2", "fa-microchip",
+    "Materi Fase E yang relevan untuk jalur TAV: proses manufaktur, penyolderan, pengukuran, dan karakteristik analog/digital.",
+    ["Kelas X membangun fondasi umum Teknik Elektronika. Materi konsentrasi Teknik Audio Video yang lebih khusus berada pada Fase F.", "Gunakan materi ini sebagai penguatan dan cocokkan urutan praktikum dengan modul serta SOP sekolah."],
+    [
+      L("Proses Produksi dan Perakitan Elektronika", "Produk elektronika dibuat melalui tahapan desain, pemilihan bahan, perakitan, pemeriksaan, dan dokumentasi.", ["Baca gambar kerja, skema, dan daftar komponen sebelum perakitan.", "Periksa nilai komponen, polaritas, footprint, dan kondisi fisik.", "Perakitan harus mengikuti SOP serta urutan kerja.", "Pemeriksaan visual dan pengukuran dilakukan sebelum produk diberi daya."], "Sebelum menyalakan rangkaian catu daya, periksa jalur pendek, polaritas elektrolit, dan sambungan solder.", ["Merakit tanpa membaca skema.", "Mengabaikan polaritas.", "Memberi daya sebelum inspeksi."], "Susun urutan kerja perakitan rangkaian LED sederhana dari pemeriksaan bahan sampai uji fungsi.", ["manufaktur", "perakitan", "PCB", "inspeksi", "SOP"], "Dokumentasi proses membantu melacak kesalahan dan menjaga konsistensi produk."),
+      L("Penyolderan dan Desoldering", "Solder menghubungkan terminal komponen dengan pad PCB menggunakan timah dan panas terkontrol.", ["Pilih ujung solder dan suhu sesuai komponen serta bahan.", "Bersihkan permukaan dan gunakan flux sesuai kebutuhan.", "Panaskan pad dan kaki komponen bersama, lalu alirkan timah secukupnya.", "Sambungan baik terlihat menyatu, tidak retak, dan tidak menjembatani pad tetangga.", "Desoldering memakai alat yang tepat dan menghindari kerusakan pad."], "Sambungan solder yang retak dapat menyebabkan rangkaian intermiten.", ["Menempelkan timah ke ujung solder saja.", "Memanaskan terlalu lama hingga pad terangkat.", "Menghirup asap solder secara langsung."], "Jelaskan ciri sambungan solder yang baik dan tiga risiko proses desoldering.", ["solder", "flux", "desoldering", "PCB", "K3"], "Praktik harus menggunakan ventilasi yang baik, dudukan solder, kacamata, dan pengelolaan limbah sesuai SOP."),
+      L("Pengukuran dan Instrumentasi", "Alat ukur mengubah kondisi listrik menjadi nilai yang dapat dianalisis.", ["Multimeter mengukur tegangan, arus, dan hambatan dengan mode serta terminal yang tepat.", "Osiloskop menampilkan bentuk gelombang terhadap waktu.", "Generator fungsi menyediakan sinyal uji dengan bentuk dan frekuensi tertentu.", "Catat nilai, satuan, rentang ukur, dan kondisi pengukuran.", "Jangan mengukur resistansi pada rangkaian yang masih bertegangan."], "Untuk mengukur tegangan DC baterai, pilih mode DCV dan mulai dari rentang aman.", ["Salah memilih terminal arus saat mengukur tegangan.", "Mengukur resistansi ketika rangkaian aktif.", "Tidak mengatur ground dan probe osiloskop."], "Tuliskan prosedur aman mengukur tegangan DC dan arus pada rangkaian sederhana.", ["multimeter", "osiloskop", "generator fungsi", "instrumentasi"], "Hasil ukur harus dibandingkan dengan nilai nominal dan toleransi komponen."),
+      L("Karakteristik Analog dan Digital", "Sinyal analog berubah kontinu; sinyal digital direpresentasikan oleh level diskrit.", ["Sinyal analog dapat berubah secara kontinu terhadap waktu.", "Sinyal digital menggunakan level logika yang ditentukan sistem.", "Konversi analog-digital melibatkan sampling dan kuantisasi.", "Noise, resolusi, dan frekuensi sampling memengaruhi hasil pembacaan."], "Sensor suhu analog menghasilkan tegangan yang berubah sesuai suhu, sedangkan mikrokontroler membaca nilai digital setelah ADC.", ["Menganggap semua sinyal digital bebas noise.", "Mencampur frekuensi sampling dengan frekuensi sinyal.", "Tidak memperhatikan rentang input ADC."], "Bandingkan cara sensor analog dan tombol digital dibaca oleh sistem kontrol.", ["analog", "digital", "ADC", "sampling", "noise"], "Kualitas data digital bergantung pada sensor, rangkaian pengondisi sinyal, ADC, dan pengaturan sampling.")
+    ],
+    [
+      Q("Sebelum rangkaian dinyalakan setelah perakitan, langkah yang tepat adalah...", ["Inspeksi visual dan cek hubungan pendek/polaritas", "Langsung memasang tegangan maksimum", "Menyentuh kaki komponen saat aktif", "Mengabaikan skema"], 0, "Pemeriksaan sebelum daya diberikan mencegah kerusakan dan kecelakaan."),
+      Q("Sambungan solder yang baik umumnya...", ["Menyatu rapi tanpa retak atau jembatan timah", "Berbentuk bola lepas", "Menyentuh pad tetangga", "Menutupi seluruh jalur PCB"], 0, "Sambungan baik memiliki kontak mekanis dan elektris yang baik."),
+      Q("Mode multimeter untuk mengukur tegangan baterai adalah...", ["DCV", "ACV", "Ohm pada rangkaian aktif", "Dioda"], 0, "Baterai menghasilkan tegangan DC."),
+      Q("Sinyal analog berbeda dari digital karena analog...", ["Berubah kontinu", "Hanya memiliki dua level", "Selalu bernilai nol", "Tidak dapat dipengaruhi noise"], 0, "Analog merepresentasikan perubahan kontinu.")
+    ],
+    [sourceCP, { label: "Panduan Keselamatan Kerja — OSHA", url: "https://www.osha.gov/electrical" }, { label: "Electronics Tutorials", url: "https://www.electronics-tutorials.ws/" }]
+  );
+
+  const components = [
+    ["Resistor", "Menghambat arus dan membagi tegangan.", "Nilai ohm (Ω), toleransi, daya, dan jenis film/komposisi.", "Kode gelang warna atau kode SMD.", "Ukur dengan multimeter pada rangkaian mati; angkat salah satu kaki bila pembacaan dipengaruhi jalur paralel.", "Batasi arus LED dan pembagi tegangan.", "Jangan melampaui daya disipasi; resistor panas bisa menunjukkan kesalahan desain."],
+    ["Potensiometer dan Trimpot", "Resistor variabel dengan terminal wiper untuk mengatur tegangan atau resistansi.", "Nilai total, jumlah putaran, taper, dan tipe mekanis.", "Biasanya memiliki tiga terminal: dua ujung track dan wiper.", "Ukur resistansi antar ujung dan perubahan resistansi wiper saat diputar.", "Pengatur volume, set-point sensor, dan kalibrasi.", "Pastikan kaki wiper tidak terputus dan jangan memaksakan putaran."],
+    ["Kapasitor Keramik", "Menyimpan energi dalam medan listrik dan sering dipakai untuk bypass serta filtering.", "Kapasitansi, tegangan kerja, toleransi, dan jenis dielektrik.", "Kode angka pada bodi atau ukuran SMD.", "Gunakan capacitance meter/LCR meter atau uji rangkaian sesuai prosedur.", "Decoupling dekat pin catu IC dan filter frekuensi.", "Perhatikan perubahan kapasitansi terhadap tegangan dan suhu pada tipe tertentu."],
+    ["Kapasitor Elektrolit", "Kapasitor berkapasitansi relatif besar dan umumnya berpolaritas.", "Kapasitansi (µF), tegangan kerja, ESR, dan suhu.", "Tanda garis biasanya menunjukkan terminal negatif pada tipe aluminium.", "Periksa polaritas, kebocoran fisik, serta ESR/kapasitansi dengan alat yang sesuai.", "Perata ripple catu daya dan penyimpanan energi sesaat.", "Salah polaritas atau tegangan berlebih dapat menyebabkan kerusakan serius."],
+    ["Induktor", "Menyimpan energi dalam medan magnet saat dialiri arus.", "Induktansi (H), arus saturasi, DCR, dan frekuensi kerja.", "Bentuk kumparan, ferrite core, atau komponen SMD.", "Ukur kontinuitas dan induktansi dengan LCR meter; pengujian in-circuit bisa terpengaruh.", "Filter switching regulator dan rangkaian resonansi.", "Arus berlebih dapat membuat inti saturasi dan menurunkan kinerja."],
+    ["Dioda Penyearah", "Melewatkan arus terutama satu arah dan digunakan untuk penyearahan.", "Arus maksimum, tegangan balik, drop tegangan, dan kecepatan recovery.", "Garis pada bodi umumnya menandai katoda.", "Mode diode test memeriksa forward drop dan kondisi reverse.", "Penyearah AC ke DC dan proteksi polaritas.", "Periksa arus dan disipasi panas; dioda bukan pengganti sekering."],
+    ["LED", "Dioda yang memancarkan cahaya ketika forward-biased.", "Warna/panjang gelombang, arus nominal, dan forward voltage.", "Kaki panjang umumnya anoda pada LED through-hole baru; sisi datar biasanya katoda.", "Uji menggunakan mode diode atau sumber rendah dengan resistor pembatas.", "Indikator status, pencahayaan, dan display.", "Jangan hubungkan langsung ke sumber tegangan tanpa pembatas arus."],
+    ["Dioda Zener", "Bekerja pada daerah breakdown terkontrol untuk referensi atau pembatas tegangan.", "Tegangan Zener, daya, toleransi, dan impedansi dinamis.", "Serupa dioda biasa; identifikasi melalui kode komponen.", "Uji tegangan breakdown dengan rangkaian pembatas arus yang sesuai.", "Referensi tegangan sederhana dan clamp.", "Wajib ada pembatas arus; panas berlebih merusak komponen."],
+    ["Transistor BJT", "Komponen aktif yang dapat menguatkan sinyal atau bertindak sebagai saklar.", "Tipe NPN/PNP, gain, arus kolektor, dan tegangan maksimum.", "Tiga terminal: base, collector, emitter; urutan kaki berbeda antar tipe.", "Gunakan datasheet untuk pinout; diode test memeriksa junction base.", "Driver LED/relay dan tahap penguat.", "Jangan menebak urutan kaki dari bentuk kemasan saja."],
+    ["MOSFET", "Transistor efek medan yang dikendalikan tegangan pada gate.", "N/P-channel, RDS(on), gate threshold, tegangan, dan arus.", "Terminal umum: gate, drain, source; cek datasheet.", "Gunakan datasheet dan prosedur ESD; periksa kemungkinan gate charge.", "Switching beban dan pengendali motor.", "Gate sensitif terhadap listrik statis; gunakan proteksi yang sesuai."],
+    ["IC Regulator Tegangan", "IC yang menjaga tegangan keluaran pada nilai tertentu.", "Tegangan input/output, arus, dropout, dan disipasi.", "Kode seri serta package menentukan pinout.", "Verifikasi pin input-ground-output dan ukur tegangan tanpa melampaui spesifikasi.", "Catu daya stabil untuk rangkaian.", "Perhatikan heatsink dan kebutuhan kapasitor stabilisasi pada datasheet."],
+    ["Op-Amp", "Penguat diferensial yang dipakai pada pengondisian sinyal analog.", "Gain-bandwidth, slew rate, input range, offset, dan catu.", "Umumnya memiliki input inverting/non-inverting dan output.", "Uji pada rangkaian dasar dengan sumber dan konfigurasi sesuai datasheet.", "Buffer sensor, penguat, komparator sederhana jika sesuai tipe.", "Tidak semua op-amp rail-to-rail; periksa batas common-mode dan output swing."],
+    ["Relay", "Sakelar elektromagnetik yang memisahkan rangkaian kendali dan beban.", "Tegangan coil, rating kontak, jenis kontak NO/NC, dan isolasi.", "Terminal coil dan kontak harus dikenali dari diagram.", "Ukur resistansi coil dan kontinuitas kontak saat diberi kendali yang sesuai.", "Mengendalikan beban melalui rangkaian kontrol.", "Gunakan driver dan diode flyback untuk coil DC jika diperlukan."],
+    ["LDR dan Thermistor", "Sensor resistif yang berubah sesuai cahaya atau suhu.", "LDR berubah terhadap intensitas cahaya; NTC turun resistansi ketika suhu naik.", "Biasanya berupa sensor dua kaki; karakteristik mengikuti datasheet.", "Ukur resistansi pada kondisi cahaya/suhu berbeda secara terkontrol.", "Lampu otomatis dan pemantauan suhu.", "Kalibrasi dan respons sensor berbeda; jangan menyamakan LDR dengan termistor."]
+  ];
+  const encyclopediaLessons = components.map((c) => L(
+    c[0],
+    c[1],
+    ["Karakteristik utama: " + c[2], "Cara mengenali: " + c[3], "Cara uji dasar: " + c[4], "Contoh penggunaan: " + c[5]],
+    c[6],
+    ["Tidak memeriksa datasheet.", "Mengukur pada rangkaian aktif tanpa prosedur.", "Mengabaikan rating tegangan, arus, daya, atau polaritas."],
+    "Tuliskan simbol atau bentuk komponen, parameter penting, dan satu prosedur pemeriksaan yang aman.",
+    [c[0].toLowerCase(), "komponen", "elektronika", "datasheet"],
+    "Entri ensiklopedia ini adalah pengenalan dasar. Nilai dan pinout spesifik harus selalu diverifikasi melalui datasheet pabrikan."
+  ));
+  const encyclopedia = makeSubject("ensiklopedia-komponen", "Ensiklopedia Komponen Elektronika", "fa-microchip",
+    "Referensi komponen pasif, aktif, sensor, dan pengendali: fungsi, ciri, parameter, pengujian, dan keselamatan.",
+    ["Gunakan ensiklopedia sebagai tempat mengenali komponen sebelum membaca skema atau melakukan praktik.", "Setiap komponen memiliki variasi tipe dan batas kerja; datasheet pabrikan tetap menjadi rujukan utama."],
+    encyclopediaLessons,
+    [
+      Q("Satuan hambatan resistor adalah...", ["Ohm", "Farad", "Henry", "Watt-hour"], 0, "Hambatan listrik dinyatakan dalam ohm."),
+      Q("Pada kapasitor elektrolit, hal yang wajib diperhatikan adalah...", ["Polaritas", "Warna meja", "Nomor kelas", "Arah cahaya"], 0, "Kapasitor elektrolit umumnya berpolaritas."),
+      Q("Garis pada bodi dioda penyearah umumnya menandai...", ["Katoda", "Anoda", "Gate", "Base"], 0, "Garis pada bodi umumnya menandai katoda."),
+      Q("LED harus dipasang dengan...", ["Pembatas arus yang sesuai", "Hubungan langsung ke sumber tanpa resistor/driver", "Kaki yang dihubung singkat", "Tegangan tak terbatas"], 0, "LED memerlukan pembatas arus."),
+      Q("Transistor BJT memiliki terminal...", ["Base, collector, emitter", "Gate, drain, source", "Anoda, katoda", "Input, output, ground saja"], 0, "BJT memiliki base, collector, dan emitter."),
+      Q("MOSFET dikendalikan terutama melalui...", ["Tegangan gate", "Arus pada lampu", "Putaran poros", "Suhu meja"], 0, "MOSFET adalah komponen yang dikendalikan oleh medan listrik di gate."),
+      Q("Sebelum mengidentifikasi pin IC, rujukan terbaik adalah...", ["Datasheet sesuai nomor komponen", "Menebak dari ukuran", "Mengikuti warna kabel", "Menganggap semua package sama"], 0, "Pinout berbeda menurut seri dan package."),
+      Q("Saat menguji resistansi, rangkaian sebaiknya...", ["Tidak diberi tegangan", "Diberi tegangan maksimum", "Dipegang pada kaki terbuka", "Disambungkan ke ground langsung"], 0, "Pengukuran resistansi dilakukan pada rangkaian mati dan aman.")
+    ],
+    [sourceCP, { label: "Datasheet Texas Instruments", url: "https://www.ti.com/" }, { label: "Datasheet onsemi", url: "https://www.onsemi.com/" }, { label: "Datasheet Microchip", url: "https://www.microchip.com/" }]
+  );
+
+  function addNav(app) {
+    const desktop = document.querySelector("#desktopSidebar nav");
+    if (desktop && !desktop.querySelector('[data-view="semester2"]')) {
+      const group = document.createElement("div");
+      group.innerHTML = '<div class="nav-section-label">Semester berikutnya</div><div class="navBtn-wrap relative"><button class="navBtn w-full flex items-center gap-3 text-left rounded-2xl px-4 py-3 text-sm text-slate-300 hover:bg-white/5 transition relative" data-view="semester2"><i class="fa-solid fa-graduation-cap w-6 text-center"></i><span class="nav-label">Semester 2 • Fase E</span><span class="nav-indicator"></span></button><span class="sidebar-tooltip">Semester 2 • Fase E</span></div>';
+      desktop.appendChild(group);
+    }
+    const mobile = document.getElementById("mobileMoreMenu");
+    if (mobile && !mobile.querySelector('[data-view="semester2"]')) {
+      const button = document.createElement("button");
+      button.className = "navBtn w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-200";
+      button.dataset.view = "semester2";
+      button.innerHTML = '<i class="fa-solid fa-graduation-cap w-5"></i>Semester 2 • Fase E';
+      mobile.appendChild(button);
+      const community = document.createElement("a");
+      community.href = "/community.html";
+      community.className = "flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-200 hover:bg-white/5";
+      community.innerHTML = '<i class="fa-solid fa-users w-5"></i>Komunitas Beta';
+      mobile.appendChild(community);
+    }
+    if (desktop && !desktop.querySelector('a[href="/community.html"]')) {
+      const link = document.createElement("a");
+      link.href = "/community.html";
+      link.className = "flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-slate-300 hover:bg-white/5";
+      link.innerHTML = '<i class="fa-solid fa-users w-6 text-center"></i><span class="nav-label">Komunitas Beta</span>';
+      desktop.appendChild(link);
+    }
+  }
+
+  function addStyles() {
+    if (document.getElementById("nexa-learning-enhancements-style")) return;
+    const style = document.createElement("style");
+    style.id = "nexa-learning-enhancements-style";
+    style.textContent = [
+      ".nexa-dashboard{display:grid;gap:18px}",
+      ".nexa-hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,.6fr);gap:20px;align-items:center;padding:clamp(20px,4vw,34px);border:1px solid rgba(96,165,250,.17);border-radius:30px;background:radial-gradient(480px 220px at 85% 8%,rgba(59,130,246,.19),transparent 60%),linear-gradient(135deg,rgba(17,31,54,.98),rgba(7,13,25,.98))}",
+      ".nexa-kicker{font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#7dd3fc}",
+      ".nexa-hero h2{font-family:Outfit,sans-serif;font-size:clamp(28px,4vw,42px);font-weight:800;line-height:1.08;color:#fff;margin-top:10px}",
+      ".nexa-hero p{color:#a9bad0;line-height:1.7;margin-top:12px;max-width:680px;font-size:13px}",
+      ".nexa-action-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}",
+      ".nexa-action{border:1px solid rgba(148,163,184,.15);background:rgba(255,255,255,.055);border-radius:13px;padding:11px 14px;font-size:12px;font-weight:700;color:#e2e8f0}",
+      ".nexa-action.primary{background:#2563eb;border-color:#3b82f6;color:white}",
+      ".nexa-panel{border:1px solid rgba(148,163,184,.12);background:linear-gradient(180deg,rgba(15,27,45,.95),rgba(7,14,26,.96));border-radius:24px;padding:18px;min-width:0}",
+      ".nexa-panel h3{font-family:Outfit,sans-serif;font-weight:700;color:#f8fafc;font-size:17px}",
+      ".nexa-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}",
+      ".nexa-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}",
+      ".nexa-metric{border:1px solid rgba(148,163,184,.1);background:rgba(255,255,255,.035);border-radius:18px;padding:15px;min-width:0}",
+      ".nexa-metric strong{display:block;color:#fff;font-size:clamp(20px,3vw,27px);font-weight:800;margin-top:7px}",
+      ".nexa-metric span{color:#94a3b8;font-size:11px}",
+      ".nexa-grid-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:16px}",
+      ".nexa-progress{height:8px;border-radius:99px;background:#1e293b;overflow:hidden;margin-top:9px}",
+      ".nexa-progress>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#38bdf8,#6366f1)}",
+      ".nexa-course-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(148,163,184,.1)}",
+      ".nexa-course-row:last-child{border-bottom:0}",
+      ".nexa-course-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:rgba(59,130,246,.12);color:#93c5fd}",
+      ".nexa-muted{color:#94a3b8;font-size:11px;line-height:1.6}",
+      ".nexa-profile-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:20px}",
+      ".nexa-avatar{width:112px;height:112px;border-radius:28px;overflow:hidden;border:2px solid rgba(96,165,250,.3);background:#091425;display:grid;place-items:center;position:relative}",
+      ".nexa-avatar img{width:100%;height:100%;object-fit:cover}",
+      ".nexa-avatar label{position:absolute;inset:auto 0 0;background:rgba(0,0,0,.68);padding:7px;text-align:center;font-size:10px;color:#fff;cursor:pointer}",
+      ".nexa-profile-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}",
+      ".nexa-profile-actions button{font-size:11px}",
+      ".nexa-subject-link{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(148,163,184,.08)}",
+      ".nexa-subject-link:last-child{border:0}",
+      ".nexa-subject-link button{border:1px solid rgba(96,165,250,.2);border-radius:10px;padding:8px 10px;color:#bfdbfe;font-size:11px}",
+      ".nexa-notice{border:1px solid rgba(245,158,11,.22);background:rgba(120,53,15,.13);color:#fcd9a1;border-radius:16px;padding:13px 15px;font-size:11px;line-height:1.65}",
+      ".nexa-section-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}",
+      ".nexa-mini-card{border:1px solid rgba(148,163,184,.1);background:rgba(255,255,255,.025);border-radius:18px;padding:15px}",
+      ".nexa-mini-card h4{color:#fff;font-weight:700;font-size:13px}",
+      ".nexa-mini-card p{color:#94a3b8;font-size:11px;line-height:1.6;margin-top:7px}",
+      ".nexa-song-status{font-size:10px;color:#93c5fd;margin-top:6px}",
+      "@media(max-width:900px){.nexa-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.nexa-grid-two{grid-template-columns:1fr}.nexa-section-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}",
+      "@media(max-width:640px){.nexa-hero{grid-template-columns:1fr}.nexa-profile-hero{grid-template-columns:auto 1fr}.nexa-profile-hero .nexa-profile-score{grid-column:1/-1}.nexa-avatar{width:84px;height:84px;border-radius:22px}.nexa-section-grid{grid-template-columns:1fr}.nexa-course-row{grid-template-columns:38px minmax(0,1fr) auto}.nexa-panel{padding:15px}.nexa-metric{padding:12px}}"
+    ].join("");
+    document.head.appendChild(style);
+  }
+
+  function install(app, ambient) {
+    if (!app || app.__nexaLearningEnhancementsInstalled) return;
+    app.__nexaLearningEnhancementsInstalled = true;
+    addStyles();
+    addNav(app);
+
+    const baseGetAll = app.getAllSubjects.bind(app);
+    const baseRender = app.render.bind(app);
+    const baseNavigate = app.navigate.bind(app);
+    const generalSubjects = S2;
+    const tavCategory = baseGetAll().map(s => s.category).find(c => c && c.id === "tav");
+    const addOnce = (category, item) => {
+      if (category && !category.subjects.some(s => s.id === item.id)) category.subjects.push(item);
+    };
+    if (tavCategory) {
+      addOnce(tavCategory, tavSemester2);
+      addOnce(tavCategory, encyclopedia);
+    }
+    app.semester2Category = semesterCategory;
+    app.semester2Subjects = generalSubjects;
+    app.getAllSubjects = function () {
+      const base = baseGetAll();
+      return base.concat(generalSubjects.map(s => ({ ...s, category: semesterCategory })));
+    };
+    app.getSubject = function (id) {
+      return this.getAllSubjects().find(s => s.id === id);
+    };
+
+    app.renderDashboard = function () {
+      const user = this.state.user || {};
+      const subjects = this.getAllSubjects();
+      const study = Number(this.state.stats.totalStudySeconds || 0);
+      const today = Number(this.state.stats.todayStudySeconds || 0);
+      const target = Math.max(5, Number(this.state.stats.goalMinutes || 30));
+      const targetPercent = Math.min(100, Math.round(today / (target * 60) * 100));
+      const achievements = this.getAchievements();
+      const best = this.getBestSubject();
+      const weak = this.getWeakSubjects().slice(0, 4);
+      const recent = subjects.filter(s => this.state.progress[s.id] && this.state.progress[s.id].lastOpen)
+        .sort((a,b) => new Date(this.state.progress[b.id].lastOpen) - new Date(this.state.progress[a.id].lastOpen)).slice(0,4);
+      const s2Count = generalSubjects.length;
+      return '<div class="nexa-dashboard fade-in">' +
+        '<section class="nexa-hero">' +
+          '<div><div class="nexa-kicker">Pusat belajar • Pembelajaran AI</div>' +
+            '<h2>Halo, ' + h(user.name || "Pelajar") + '.</h2>' +
+            '<p>Mulai dari konsep yang belum kuat, lanjutkan modul yang tertunda, atau gunakan sesi fokus. Progres belajarmu tetap disimpan pada ruang belajar yang sudah ada.</p>' +
+            '<div class="nexa-action-row"><button class="nexa-action primary" id="startFocusFromDashboard"><i class="fa-solid fa-bullseye mr-2"></i>Mulai fokus</button><button class="nexa-action" id="enhanceMusicOpen"><i class="fa-solid fa-headphones mr-2"></i>Music Studio</button><button class="nexa-action" id="enhanceAmbientToggle"><i class="fa-solid fa-wave-square mr-2"></i>Musik ambient</button><button class="nexa-action" data-enhance-view="semester2"><i class="fa-solid fa-graduation-cap mr-2"></i>Semester 2</button></div>' +
+            '<div class="nexa-song-status" id="enhanceAmbientStatus">Musik ambient mati • tekan tombol untuk mulai</div>' +
+          '</div>' +
+          '<div class="nexa-panel"><div class="nexa-kicker">Target hari ini</div><div class="flex items-end justify-between gap-3 mt-2"><strong class="text-3xl text-white">' + Math.floor(today/60) + '<span class="text-sm text-slate-400"> / ' + target + ' menit</span></strong><button id="editDailyGoal" class="text-xs text-sky-300">Ubah target</button></div><div class="nexa-progress"><i style="width:' + targetPercent + '%"></i></div><p class="nexa-muted mt-3">' + targetPercent + '% tercapai. ' + (targetPercent >= 100 ? "Target harian tercapai." : "Sesi pendek yang konsisten lebih berguna daripada mengejar angka saja.") + '</p><div class="nexa-muted mt-3">Kelas ' + h(user.kelas || "—") + ' • Profil belajar lokal/cloud</div></div>' +
+        '</section>' +
+        '<section class="nexa-metrics">' +
+          '<div class="nexa-metric"><span><i class="fa-regular fa-clock mr-1"></i> Total belajar</span><strong>' + this.fmtTime(study) + '</strong></div>' +
+          '<div class="nexa-metric"><span><i class="fa-solid fa-circle-question mr-1"></i> Quiz selesai</span><strong>' + Number(this.state.stats.quizAttempts || 0) + '</strong></div>' +
+          '<div class="nexa-metric"><span><i class="fa-solid fa-medal mr-1"></i> Pencapaian</span><strong>' + achievements.length + '</strong></div>' +
+          '<div class="nexa-metric"><span><i class="fa-solid fa-book-open mr-1"></i> Mata pelajaran</span><strong>' + subjects.length + '</strong></div>' +
+        '</section>' +
+        '<section class="nexa-grid-two">' +
+          '<div class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Rekomendasi</div><h3 class="mt-1">Lanjutkan belajar</h3></div><button class="nexa-action" data-enhance-view="semester2">Materi terbaru</button></div>' +
+          (weak.length ? weak.map(s => '<div class="nexa-course-row"><div class="nexa-course-icon"><i class="fa-solid ' + h(s.icon || "fa-book") + '"></i></div><div class="min-w-0"><div class="font-bold text-sm text-white">' + h(s.title) + '</div><div class="nexa-muted">Skor terbaik ' + Number(this.state.progress[s.id]?.bestScore || 0) + '% • ' + h(s.category?.title || "Materi") + '</div></div><button class="nexa-action" data-open-subject="' + h(s.id) + '">Buka</button></div>').join("") : '<p class="nexa-muted">Belum ada riwayat. Pilih satu materi untuk memulai.</p>') +
+          '</div>' +
+          '<div class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Jalur belajar</div><h3 class="mt-1">Area utama</h3></div></div>' +
+            '<div class="nexa-section-grid">' +
+              '<button class="nexa-mini-card text-left" data-enhance-view="semester2"><h4><i class="fa-solid fa-graduation-cap text-sky-300 mr-2"></i>Semester 2</h4><p>' + s2Count + ' paket penguatan untuk materi Fase E.</p></button>' +
+              '<button class="nexa-mini-card text-left" data-enhance-view="tav"><h4><i class="fa-solid fa-microchip text-sky-300 mr-2"></i>Jalur TAV</h4><p>Fondasi elektronika, alat ukur, sistem audio-video, dan komponen.</p></button>' +
+              '<button class="nexa-mini-card text-left" data-enhance-view="profile"><h4><i class="fa-solid fa-user text-sky-300 mr-2"></i>Profil belajar</h4><p>Periksa progres, catatan, pencapaian, serta cadangan data.</p></button>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+        '<section class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Aktivitas</div><h3 class="mt-1">Terakhir dibuka</h3></div></div>' +
+          (recent.length ? '<div class="nexa-section-grid">' + recent.map(s => '<div class="nexa-mini-card"><h4>' + h(s.title) + '</h4><p>' + h(s.desc || "") + '</p><button class="nexa-action mt-3" data-open-subject="' + h(s.id) + '">Lanjutkan</button></div>').join("") + '</div>' : '<p class="nexa-muted">Belum ada aktivitas. Mulai dari materi Semester 2 atau pilih mapel di menu belajar.</p>') +
+        '</section>' +
+        '<section class="nexa-notice">Catatan kurikulum: materi Semester 2 di sini adalah rekomendasi penguatan Fase E. Urutan pembelajaran dan asesmen akhir tetap mengikuti ATP serta kebijakan guru/sekolah.</section>' +
+      '</div>';
+    };
+
+    app.renderProfile = function () {
+      const user = this.state.user || {};
+      const total = Number(this.state.stats.totalStudySeconds || 0);
+      const today = Number(this.state.stats.todayStudySeconds || 0);
+      const target = Math.max(5, Number(this.state.stats.goalMinutes || 30));
+      const pct = Math.min(100, Math.round(today/(target*60)*100));
+      const subjects = this.getAllSubjects();
+      const ranked = subjects.map(s => ({
+        subject:s,
+        score:Number(this.state.progress[s.id]?.bestScore || 0),
+        progress:Number(this.courseProgress(s) || 0)
+      })).sort((a,b) => Math.max(b.score,b.progress)-Math.max(a.score,a.progress));
+      const achievements = this.getAchievements();
+      const notes = Object.values(this.state.notes || {}).filter(v => String(v || "").trim()).length;
+      const name = user.name || "Pelajar";
+      const avatar = this.state.profile.photo
+        ? '<img src="' + h(this.state.profile.photo) + '" alt="Foto profil">'
+        : '<span class="text-4xl font-extrabold text-white">' + h(name.charAt(0).toUpperCase()) + '</span>';
+      return '<div class="nexa-dashboard fade-in">' +
+        '<section class="nexa-panel nexa-profile-hero">' +
+          '<div class="nexa-avatar">' + avatar + '<label for="profilePhotoEdit"><i class="fa-solid fa-camera mr-1"></i>Ganti foto<input type="file" id="profilePhotoEdit" accept="image/*" class="hidden"></label></div>' +
+          '<div class="min-w-0"><div class="nexa-kicker">Profil belajar</div><h2 class="title-font text-3xl font-extrabold text-white mt-2 break-words">' + h(name) + '</h2><p class="text-sm text-slate-400 mt-2">' + h(user.kelas || "Kelas belum diisi") + ' • Absen ' + h(user.absen || "—") + '</p><div class="nexa-profile-actions"><button class="nexa-action" data-edit-profile="name">Edit nama</button><button class="nexa-action" data-edit-profile="kelas">Edit kelas</button><button class="nexa-action" data-edit-profile="absen">Edit absen</button></div></div>' +
+          '<div class="nexa-profile-score nexa-panel"><div class="nexa-kicker">Progres materi</div><strong class="block text-4xl text-white mt-2">' + (ranked.length ? Math.round(ranked.reduce((n,x)=>n+x.progress,0)/ranked.length) : 0) + '%</strong><div class="nexa-progress"><i style="width:' + (ranked.length ? Math.round(ranked.reduce((n,x)=>n+x.progress,0)/ranked.length) : 0) + '%"></i></div><p class="nexa-muted mt-2">Rata-rata progres modul yang tercatat.</p></div>' +
+        '</section>' +
+        '<section class="nexa-metrics">' +
+          '<div class="nexa-metric"><span>Total belajar</span><strong>' + h(this.fmtTime(total)) + '</strong></div>' +
+          '<div class="nexa-metric"><span>Quiz selesai</span><strong>' + Number(this.state.stats.quizAttempts || 0) + '</strong></div>' +
+          '<div class="nexa-metric"><span>Sesi fokus</span><strong>' + Number(this.state.stats.focusSessions || 0) + '</strong></div>' +
+          '<div class="nexa-metric"><span>Catatan</span><strong>' + notes + '</strong></div>' +
+        '</section>' +
+        '<section class="nexa-grid-two">' +
+          '<div class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Kebiasaan belajar</div><h3 class="mt-1">Target hari ini</h3></div><span class="text-sky-300 font-bold text-sm">' + pct + '%</span></div><div class="nexa-progress"><i style="width:' + pct + '%"></i></div><p class="nexa-muted mt-3">' + Math.floor(today/60) + ' dari ' + target + ' menit.</p><div class="nexa-action-row"><button class="nexa-action" id="editDailyGoal">Ubah target</button><button class="nexa-action" id="startFocusFromDashboard">Mulai fokus</button></div></div>' +
+          '<div class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Data milikmu</div><h3 class="mt-1">Cadangan & akun</h3></div></div><p class="nexa-muted">Ekspor cadangan secara berkala. Foto dan file musik tetap tersimpan di perangkat ini dan tidak selalu ikut tersinkron ke cloud.</p><div class="space-y-2 mt-4"><button data-export-profile class="nexa-action primary w-full"><i class="fa-solid fa-download mr-2"></i>Ekspor cadangan</button><label class="nexa-action block text-center cursor-pointer">Pulihkan dari cadangan JSON<input id="backupImportInput" type="file" accept="application/json,.json" class="hidden"></label><button id="rawRecoveryExport" class="nexa-action w-full">Ekspor data mentah</button><button id="profileLogoutBtn" class="nexa-action w-full">Keluar dari profil</button><button id="resetLearningDataBtn" class="nexa-action w-full" style="border-color:rgba(245,158,11,.25);color:#fbbf24">Reset semua data</button></div></div>' +
+        '</section>' +
+        '<section class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Peta kemampuan</div><h3 class="mt-1">Materi dan progres</h3></div><button class="nexa-action" data-enhance-view="semester2">Buka Semester 2</button></div>' +
+          ranked.slice(0,10).map(x => '<div class="nexa-subject-link"><div class="nexa-course-icon"><i class="fa-solid ' + h(x.subject.icon || "fa-book") + '"></i></div><div class="min-w-0 flex-1"><div class="text-xs font-bold text-white">' + h(x.subject.title) + '</div><div class="nexa-muted">Skor ' + x.score + '% • Progres ' + x.progress + '%</div><div class="nexa-progress"><i style="width:' + Math.max(x.score,x.progress) + '%"></i></div></div><button data-open-subject="' + h(x.subject.id) + '">Buka</button></div>').join("") +
+        '</section>' +
+        '<section class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Penghargaan</div><h3 class="mt-1">Achievement</h3></div><span class="nexa-muted">' + achievements.length + ' capaian</span></div>' +
+          (achievements.length ? '<div class="nexa-section-grid">' + achievements.slice(0,9).map(a => '<div class="nexa-mini-card">' + this.achievementVisual(a,a.rank-1) + '<h4>' + h(a.title) + '</h4><p>' + h(a.desc) + '</p></div>').join("") + '</div>' : '<p class="nexa-muted">Achievement akan muncul setelah kamu berlatih, menyelesaikan quiz, dan mengeksplorasi materi.</p>') +
+        '</section>' +
+      '</div>';
+    };
+
+    const oldRenderCategory = app.renderCategory.bind(app);
+    app.renderCategory = function (catId) {
+      if (catId !== "tav") return oldRenderCategory(catId);
+      const category = tavCategory;
+      if (!category) return oldRenderCategory(catId);
+      const searchEl = document.getElementById("subjectSearch");
+      const query = String(searchEl?.value || "").trim().toLowerCase();
+      const filtered = category.subjects.filter(s => !query || [s.title,s.desc,(s.overview||[]).join(" "),(s.branches||[]).map(b=>[b.title,b.summary,(b.points||[]).join(" ")].join(" ")).join(" ")].join(" ").toLowerCase().includes(query));
+      return '<div class="space-y-6 pb-24">' +
+        '<section class="nexa-hero"><div><div class="nexa-kicker">Program keahlian elektronika</div><h2>Jalur Dasar Elektronika dan TAV</h2><p>Semua materi dasar, pengukuran, audio-video, mikrokontroler, dan ensiklopedia komponen tersedia di sini. Kelas X membangun fondasi Fase E; konsentrasi Teknik Audio Video berlanjut pada Fase F.</p></div><div class="nexa-notice">Fase E: Dasar-dasar Teknik Elektronika. Fase F: konsentrasi Teknik Audio Video kelas XI–XII. Ikuti ATP dan SOP praktik sekolah.</div></section>' +
+        '<section class="nexa-panel"><div class="flex items-center justify-between gap-3 flex-wrap"><div><div class="nexa-kicker">Cari materi</div><h3 class="mt-1">Pilih modul TAV</h3></div><input id="subjectSearch" data-category="tav" value="' + h(query) + '" class="rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-sm text-white w-full md:w-64" placeholder="Cari komponen, alat ukur..."></section>' +
+        '<section class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">' + (filtered.length ? filtered.map(s => this.subjectCard(s)).join("") : '<div class="nexa-panel col-span-full">Materi tidak ditemukan.</div>') + '</section>' +
+        '<section class="nexa-notice">Catatan: materi audio-video, penguatan power amplifier, dan sistem transmisi dapat menjadi pengantar, tetapi pembelajaran konsentrasi TAV yang mendalam mengikuti CP Fase F.</section>' +
+      '</div>';
+    };
+
+    app.renderSemester2 = function () {
+      const groups = [
+        { title:"Mapel umum", desc:"Penguatan literasi, numerasi, kewarganegaraan, agama, sejarah, sains, dan teknologi.", list:generalSubjects },
+        { title:"Elektronika untuk jalur TAV", desc:"Dasar-dasar Teknik Elektronika Fase E sebagai fondasi konsentrasi.", list:[tavSemester2] },
+        { title:"Referensi praktik", desc:"Gunakan ensiklopedia saat membaca komponen atau menyiapkan praktikum.", list:[encyclopedia] }
+      ];
+      return '<div class="space-y-6 pb-24 fade-in"><section class="nexa-hero"><div><div class="nexa-kicker">Kelas X SMK • Fase E</div><h2>Penguatan Semester 2</h2><p>Modul lanjutan untuk memperluas konsep, latihan, dan aplikasi. Materi ini merupakan peta belajar rekomendasi, bukan pengganti ATP resmi sekolah.</p></div><div class="nexa-notice">Gunakan sesuai urutan guru. Jika suatu bab sudah dipelajari di semester 1, jadikan modulnya sebagai pendalaman atau remedial.</div></section>' +
+        groups.map(g => '<section class="nexa-panel"><div class="nexa-panel-head"><div><div class="nexa-kicker">Koleksi materi</div><h3 class="mt-1">' + h(g.title) + '</h3><p class="nexa-muted mt-1">' + h(g.desc) + '</p></div><span class="source-badge">' + g.list.length + ' mapel</span></div><div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">' + g.list.map(s => this.subjectCard(s)).join("") + '</div></section>').join("") +
+        '<section class="nexa-panel"><div class="nexa-kicker">Sumber dan penyesuaian</div><h3 class="mt-1">Pemeriksaan kurikulum</h3><p class="nexa-muted mt-2">CP menetapkan kompetensi fase; pembagian semester dan urutan bab ditetapkan melalui ATP sekolah. Periksa kembali kesesuaian materi dengan guru dan dokumen ajar yang digunakan.</p><div class="nexa-action-row"><a class="nexa-action" href="https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/" target="_blank" rel="noopener">CP & ATP Kemendikdasmen</a><a class="nexa-action" href="https://buku.kemdikbud.go.id/" target="_blank" rel="noopener">Buku SIBI</a></div></section>' +
+      '</div>';
+    };
+
+    const originalNavigate = app.navigate;
+    app.navigate = function (view, silent, subjectId) {
+      if (view === "semester2") {
+        this.quizState = null;
+        this.view = "semester2";
+        this.subjectId = null;
+        document.querySelectorAll(".navBtn").forEach(btn => btn.classList.toggle("tab-active", btn.dataset.view === "semester2"));
+        const title = document.getElementById("pageTitle");
+        const subtitle = document.getElementById("pageSubtitle");
+        if (title) title.textContent = "Semester 2 • Fase E";
+        if (subtitle) subtitle.textContent = "Materi lanjutan dan penguatan Kelas X SMK";
+        this.render();
+        if (!silent) this.save();
+        return;
+      }
+      return originalNavigate.call(this, view, silent, subjectId);
+    };
+    app.render = function () {
+      if (this.view !== "semester2") return baseRender();
+      this.flushStudyTime();
+      this.updateProfileQuick();
+      this.updateMusicButton();
+      const host = document.getElementById("content");
+      if (host) host.innerHTML = this.renderSemester2();
+      this.bindDynamic();
+    };
+
+    const content = document.getElementById("content");
+    if (content && !content.dataset.nexaActionsBound) {
+      content.dataset.nexaActionsBound = "1";
+      content.addEventListener("click", async (event) => {
+        const view = event.target.closest("[data-enhance-view]");
+        if (view) {
+          event.preventDefault();
+          app.navigate(view.dataset.enhanceView);
+          return;
+        }
+        if (event.target.closest("#enhanceMusicOpen")) {
+          app.openMusicStudio();
+          return;
+        }
+        if (event.target.closest("#enhanceAmbientToggle")) {
+          const button = event.target.closest("#enhanceAmbientToggle");
+          try {
+            if (!ambient) throw new Error("Audio Web API tidak tersedia di browser ini.");
+            await ambient.toggle();
+            const active = ambient.playing;
+            button.innerHTML = active ? '<i class="fa-solid fa-pause mr-2"></i>Matikan ambient' : '<i class="fa-solid fa-wave-square mr-2"></i>Musik ambient';
+            const status = document.getElementById("enhanceAmbientStatus");
+            if (status) status.textContent = active ? "Musik ambient sedang diputar pada volume rendah." : "Musik ambient mati.";
+          } catch (e) {
+            app.toast(e.message || "Musik ambient tidak dapat dijalankan.", "warn");
+          }
+        }
+      });
+    }
+
+    // Beberapa file audio Android/WebView tidak mengisi MIME type. Ekstensi tetap dapat
+    // dikenali, tetapi pemutaran baru dimulai setelah tindakan pengguna.
+    app.setPersistentLocalMusic = function (file) {
+      const allowed = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4)$/i.test(String(file?.name || ""));
+      if (!file || !(String(file.type || "").startsWith("audio/") || allowed)) {
+        this.toast("Pilih file audio yang didukung (MP3, M4A, AAC, WAV, OGG, atau FLAC).", "warn");
+        return;
+      }
+      try {
+        const dock = this.ensurePersistentMusicDock();
+        const audio = document.getElementById("persistentLocalAudio");
+        if (!audio) throw new Error("Pemutar audio tidak ditemukan.");
+        if (this.state.musicObjectUrl) {
+          try { URL.revokeObjectURL(this.state.musicObjectUrl); } catch (_) {}
+        }
+        const url = URL.createObjectURL(file);
+        this.state.musicObjectUrl = url;
+        this.state.musicFileName = file.name || "Audio lokal";
+        this.state.musicLibraryId = null;
+        audio.pause();
+        audio.src = url;
+        audio.load();
+        const track = document.getElementById("musicDockTrack");
+        if (track) track.textContent = (file.name || "Audio lokal") + " • perangkat";
+        const external = document.getElementById("musicDockExternal");
+        if (external) external.classList.add("hidden");
+        dock.classList.remove("hidden");
+        audio.onerror = () => this.toast("Browser tidak mendukung format audio ini atau file rusak.", "warn");
+        audio.play().then(() => {
+          this.state.musicMode = "local-file";
+          this.save();
+        }).catch(() => this.toast("File sudah siap. Tekan tombol putar pada mini-player.", "info"));
+        this.saveMusicToLibrary(file).then(id => {
+          this.state.musicLibraryId = id;
+          this.save();
+          void this.refreshMusicLibraryUI();
+        }).catch(error => console.warn("Could not save music to local library:", error));
+      } catch (e) {
+        this.toast(e.message || "File audio tidak dapat dimuat.", "warn");
+      }
+    };
+
+    // The browser can reject autoplay when reopening a saved URL. Keep it visible
+    // in the mini-player and let the user explicitly resume from the play control.
+    app.resumePersistentMusic = async function () {
+      const audio = document.getElementById("persistentLocalAudio");
+      if (!audio || !audio.src) {
+        this.toast("Pilih lagu dari library atau Music Studio terlebih dahulu.", "info");
+        this.openMusicStudio();
+        return false;
+      }
+      try {
+        await audio.play();
+        return true;
+      } catch (_) {
+        this.toast("Browser menahan autoplay. Tekan putar sekali lagi setelah interaksi pengguna.", "info");
+        return false;
+      }
+    };
+
+    // Update mobile/desktop header accessibility and provide a reliable route to profile.
+    const headerProfile = document.getElementById("quickProfile");
+    if (headerProfile && !headerProfile.dataset.nexaProfileButton) {
+      headerProfile.dataset.nexaProfileButton = "1";
+      headerProfile.style.cursor = "pointer";
+      headerProfile.setAttribute("role", "button");
+      headerProfile.setAttribute("tabindex", "0");
+      headerProfile.setAttribute("aria-label", "Buka profil belajar");
+      headerProfile.addEventListener("click", () => app.navigate("profile"));
+      headerProfile.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); app.navigate("profile"); } });
+    }
+    if (ambient) app.AudioAmbient = ambient;
+  }
+
+  root.NexusLearningEnhancements = { install };
+})(window);
