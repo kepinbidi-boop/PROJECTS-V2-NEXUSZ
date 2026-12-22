@@ -712,6 +712,17 @@
         return;
       }
 
+      if (cloud && localWorkspaceDiffersFromCloud) {
+        // If this browser has no reliable owner marker, do not guess whether
+        // its local data belongs to this account. Keep the explicit safe choice.
+        showChoice(
+          "Data belajar ditemukan di dua tempat",
+          "Data cloud akun tersedia, tetapi kepemilikan data perangkat belum dapat dipastikan. Gunakan data cloud untuk melanjutkan akun ini, atau ekspor dan migrasikan data perangkat hanya bila memang itu progres akun yang benar.",
+          { hasCloud: true, hasLocal: true, cloud, local, raw: parsedLocal.raw }
+        );
+        return;
+      }
+
       if (cloud) {
         localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
         applyToLegacy(makeDeviceState(cloud.state, local));
