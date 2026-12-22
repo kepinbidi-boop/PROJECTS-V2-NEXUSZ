@@ -218,11 +218,14 @@ test('init fails closed after malformed load before normalizing or saving state'
 
 test('reset and restore abort if current-state backup export fails', () => {
   const body = script.slice(appStart, appEnd);
-  const resetStart = body.indexOf("getElementById('resetLearningDataBtn')");
-  const resetEnd = body.indexOf("const profileLogoutBtn", resetStart);
+  const resetStart = body.indexOf('async safeReset()');
+  const resetEnd = body.indexOf('async init()', resetStart);
   const reset = body.slice(resetStart, resetEnd);
-  assert.ok(reset.includes('if(this.exportLearningData()!==true)'), 'reset must require successful backup');
-  assert.ok(reset.includes('return;'), 'reset must abort on backup failure');
+  assert.ok(reset.includes('this.exportLearningData() !== true'), 'reset must require successful backup');
+  assert.ok(reset.includes("this.commitLearningStateTransaction(null, 'reset')"), 'reset must use the transaction journal');
+  const resetHandlerStart = body.indexOf("getElementById('resetLearningDataBtn')");
+  const resetHandlerEnd = body.indexOf('const profileLogoutBtn', resetHandlerStart);
+  assert.match(body.slice(resetHandlerStart, resetHandlerEnd), /this\.safeReset\(\)/, 'reset button delegates to safeReset');
   const importStart = body.indexOf('async importLearningData(file)');
   const importEnd = body.indexOf('showLogin()', importStart);
   const importer = body.slice(importStart, importEnd);
@@ -237,7 +240,7 @@ test('raw recovery export reads and downloads exact persisted bytes, not app sta
   const method = body.slice(methodStart, methodEnd);
   assert.ok(method.includes('localStorage.getItem(STORAGE_KEY)'), 'export must read raw storage');
   assert.ok(method.includes('new Blob([raw]'), 'export must use exact raw value');
-  assert.ok(method.includes('a.download=\x60nexus-tav-recovery-raw-'), 'download should be labeled as raw recovery');
+  assert.ok(method.includes('anchor.download = \x60nexus-tav-recovery-raw-'), 'download should be labeled as raw recovery');
   assert.ok(!method.includes('JSON.stringify(this.state)'), 'export must not serialize default/in-memory state');
 });
 
