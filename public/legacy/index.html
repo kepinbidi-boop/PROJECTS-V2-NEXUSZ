@@ -5313,7 +5313,13 @@ const DEEP_COURSE_BANK = {
                             if (!latest || typeof latest !== 'object' || Array.isArray(latest)) {
                                 throw new Error('Format data tersimpan tidak valid');
                             }
-                            this.state = deepMergeState(this.state, latest);
+                            if (!latest.stats || typeof latest.stats !== 'object' || Array.isArray(latest.stats)) {
+                                throw new Error('Statistik pada snapshot terbaru tidak valid');
+                            }
+                            // Replace the full in-memory state, do not deep-merge it:
+                            // nested maps such as notes/progress must not resurrect
+                            // entries that were deliberately discarded by a cloud refresh.
+                            this.state = latest;
                         }
                     } catch (error) {
                         console.warn('Study-time flush skipped to preserve unreadable stored data:', error);
