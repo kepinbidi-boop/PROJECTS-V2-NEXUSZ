@@ -1,15 +1,15 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id),status=$("status"),root=$("community");
-let client,user,token,currentFriend=null,lastMessageId=null,lastMessageTime=null,pollTimer=null;
+let client,user,token,currentFriend=null,lastMessageId=null,lastMessageTime=null,pollTimer=null,presenceTimer=null;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function say(t,error=false){status.textContent=t;status.className="status"+(error?" error":"");}
 async function api(path,method="GET",body){
  const r=await fetch("/api/community/"+path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
  const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"Permintaan gagal.");return d;
 }
-function person(name,tag,id,actionLabel,action){
- const el=document.createElement("div");el.className="person";const info=document.createElement("div");info.innerHTML="<strong>"+esc(name)+"</strong><small>"+esc(tag)+"</small>";el.append(info);
+function person(name,tag,id,actionLabel,action,statusText){
+ const el=document.createElement("div");el.className="person";const info=document.createElement("div");info.innerHTML="<strong>"+esc(name)+"</strong><small>"+esc(tag)+"</small>"+(statusText?'<small class="presence '+(statusText==="Online"?'online':'offline')+'">'+(statusText==="Online"?'● ':'○ ')+esc(statusText)+'</small>':'');el.append(info);
  const btn=document.createElement("button");btn.textContent=actionLabel;btn.onclick=action;el.append(btn);return el;
 }
 function closeChat(message){
@@ -28,7 +28,7 @@ async function loadFriends(){
  const d=await api("friends");$("friends").replaceChildren();
  if(!d.friends.length)$("friends").innerHTML='<p class="muted">Belum ada teman.</p>';
  for(const f of d.friends){
-   const e=person(f.display_name,f.friend_tag,f.user_id,"Chat",()=>openChat(f));
+   const e=person(f.display_name,f.friend_tag,f.user_id,"Chat",()=>openChat(f),f.online?"Online":"Offline");
    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Hapus";
    remove.onclick=async()=>{if(!confirm("Hapus "+f.display_name+" dari daftar teman? Akses percakapan akan dihentikan."))return;try{await api("remove","POST",{user_id:f.user_id});if(currentFriend?.user_id===f.user_id)closeChat("Pertemanan dihapus. Pilih teman lain untuk chat.");await loadFriends();await loadRequests();say("Pertemanan dihapus.");}catch(e){say(e.message,true);}};
    e.append(remove);$("friends").append(e);
@@ -56,7 +56,10 @@ async function start(){
  const {data,error}=await client.auth.getSession();if(error||!data.session){say("Masuk dulu ke Pembelajaran AI, lalu buka Komunitas.",true);return;}
  user=data.session.user;token=data.session.access_token;
  const d=await api("me");$("myTag").textContent=d.profile.friend_tag;$("discoverable").checked=Boolean(d.profile.discoverable);root.classList.remove("hidden");say("Akun terhubung. Tag privat secara default.");
+ await api("heartbeat","POST",{}).catch(()=>{});
  await loadRequests();await loadFriends();
+ if(presenceTimer)clearInterval(presenceTimer);
+ presenceTimer=setInterval(async()=>{if(document.hidden)return;try{await api("heartbeat","POST",{});await loadFriends();}catch(e){console.warn("Presence refresh skipped:",e);}},90000);
 }
 start().catch(e=>say(e.message||"Gagal memuat komunitas.",true));
 })();
