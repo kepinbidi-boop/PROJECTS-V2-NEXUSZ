@@ -10,12 +10,19 @@ const ASSETS = Object.freeze({
   "/config.js": "/public/config.js",
   "/online-core.js": "/public/online-core.js",
   "/online.js": "/public/online.js",
-  "/legacy/index.html": "/public/legacy/index.html"
+  "/legacy/index.html": "/public/legacy/index.html",
+  "/about.html": "/public/about.html",
+  "/privacy.html": "/public/privacy.html",
+  "/terms.html": "/public/terms.html",
+  "/editorial.html": "/public/editorial.html",
+  "/legal.css": "/public/legal.css",
+  "/favicon.svg": "/public/favicon.svg"
 });
 const TYPES = Object.freeze({
   html: "text/html; charset=utf-8",
   css: "text/css; charset=utf-8",
-  js: "application/javascript; charset=utf-8"
+  js: "application/javascript; charset=utf-8",
+  svg: "image/svg+xml"
 });
 const CSP = [
   "default-src 'self'",
@@ -82,6 +89,9 @@ async function handle(request) {
   headers.set("Content-Security-Policy", CSP);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // This workers.dev deployment is staging only; production indexing must
+  // happen on the future verified custom domain, not this temporary origin.
+  headers.set("X-Robots-Tag", "noindex, nofollow");
   headers.set("X-Frame-Options", "SAMEORIGIN");
 
   return new Response(request.method === "HEAD" ? null : upstream.body, {
