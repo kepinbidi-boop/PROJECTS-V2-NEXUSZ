@@ -556,7 +556,7 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
 
     // Generate a valid short PCM WAV in memory to test local-file and IndexedDB paths
     // without downloading copyrighted audio or depending on network services.
-    const sampleRate=8000, seconds=4, samples=sampleRate*seconds;
+    const sampleRate=8000, seconds=30, samples=sampleRate*seconds;
     const pcm=Buffer.alloc(samples*2);
     for(let i=0;i<samples;i++) pcm.writeInt16LE(Math.round(Math.sin(2*Math.PI*440*i/sampleRate)*5000),i*2);
     const wavHeader=Buffer.alloc(44);
