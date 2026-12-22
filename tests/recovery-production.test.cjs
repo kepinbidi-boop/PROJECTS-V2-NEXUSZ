@@ -327,3 +327,21 @@ test('production importer rejects invalid state container types before restore',
     assert.equal(h.raw, before, 'invalid state types must not replace active storage');
   }
 });
+
+
+test('profile photo rendering only accepts safe image data URLs', () => {
+  const h = harness();
+  h.app.state.profile.photo = '"><img src=x onerror=alert(1)>';
+  assert.equal(h.app.profilePhotoSrc(), null);
+  h.app.state.profile.photo = 'https://example.invalid/tracker.png';
+  assert.equal(h.app.profilePhotoSrc(), null);
+  h.app.state.profile.photo = 'data:image/png;base64,Zm9v';
+  assert.equal(h.app.profilePhotoSrc(), 'data:image/png;base64,Zm9v');
+  assert.doesNotMatch(script, /src="\$\{this\.state\.profile\.photo\}"/);
+});
+
+test('profile photo upload rejects unsupported formats and oversized files', async () => {
+  const h = harness();
+  await assert.rejects(h.app.fileToDataURL({ type: 'image/svg+xml', size: 100 }), /Gunakan gambar PNG/);
+  await assert.rejects(h.app.fileToDataURL({ type: 'image/png', size: 2 * 1024 * 1024 + 1 }), /maksimal 2 MB/);
+});
