@@ -35,3 +35,24 @@ test('Semester 2 and TAV learning enhancements are wired into the legacy app', (
   assert.match(source, /nexaVerifiedSummaryBridge/);
   assert.match(source, /data-verified-summary/);
 });
+
+test('online media additions use official YouTube embeds, playlist URLs and no-scraping search', () => {
+  assert.match(source, /NEXA_ONLINE_MEDIA_PHASE_2/);
+  assert.match(source, /music\.youtube\.com/);
+  assert.match(source, /getYouTubePlaylistId\s*=\s*function/);
+  assert.match(source, /embed\/videoseries/);
+  assert.match(source, /autoplay:\s*"0"/);
+  assert.match(source, /musicSearchYoutube/);
+  assert.match(source, /musicSearchYtMusic/);
+  assert.match(source, /music\.youtube\.com\/search\?q=/);
+  assert.match(source, /youtube\.com\/results\?search_query=/);
+  assert.match(source, /min-width:200px/);
+  assert.match(source, /height:200px/);
+  assert.match(source, /AbortController/);
+  assert.match(source, /6 \* 60 \* 60 \* 1000/);
+  assert.match(source, /await Promise\.all\(\[worker\(\), worker\(\)\]\)/);
+  assert.match(source, /getLiveVisualSearchQuery\s*=\s*function/);
+  assert.match(source, /searchAliases/);
+  assert.match(source, /learningVideoSearch/);
+  assert.match(source, /isCommercialCommonsLicense\(license\)/);
+});
