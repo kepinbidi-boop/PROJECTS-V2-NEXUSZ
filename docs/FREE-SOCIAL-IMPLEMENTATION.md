@@ -13,6 +13,7 @@
 - D1 binding: `COMMUNITY_DB`
 - D1 ID: `30368397-1189-440e-a6b6-615ee6470b8b`
 - Presence migration: `cloudflare/migrations/0003_friend_presence.sql`
+- Friend-only verified XP sharing: `cloudflare/migrations/0004_friend_verified_xp.sql`
 - Schema SQL: `cloudflare/migrations/0001_community.sql`
 - Follow-up migration: `cloudflare/migrations/0002_social_conversation_rate_limit.sql`
 - API source: `cloudflare/worker-v3-social.js`
@@ -26,12 +27,15 @@
 - Friend-only online status uses a throttled D1 heartbeat (write at most once per 120 seconds per account); status expires after 5 minutes without a heartbeat.
 - Message length capped at 500 characters; server rate limit 20/minute.
 - Friend-request rate limit 5/minute.
+- Optional friends-only XP leaderboard. XP is fetched from the authenticated Supabase `get_user_xp_total` RPC, cached in D1, and shown only if both the account owner and accepted friends explicitly opt in.
+- Server-derived XP milestones (100, 500, 1,000, 5,000 XP) are shown as achievement markers; they are learning points, not IQ or overall ability rankings.
+- Verified quiz streak summary source added to `supabase/functions/verified-quiz/index.ts` (`action: summary`) and wired through the strict iframe gateway message bridge. This function version is in the development branch; it is not deployed to the active Supabase project yet.
 - Block and report endpoints.
 - Removing a friend revokes both conversation memberships, so neither former friend can read or send further messages. Existing conversation/message records remain stored; a user-facing deletion/retention workflow is still required.
 - No stranger inbox, public profiles, file/image/audio sharing, public visit ranking or public “smartest” label.
 - Friend-only online status is based on an authenticated heartbeat, with one combined friends/heartbeat refresh every three minutes and a five-minute active window. It is approximate presence, not a WebSocket or second-by-second guarantee.
 - Chat messages refresh every 15 seconds while a conversation is open; this is polling, not WebSocket/Realtime Presence.
-- The UI refreshes messages by polling every five seconds; this is not WebSocket or true realtime Presence.
+- Chat messages refresh every 15 seconds while a conversation is open; this is polling, not WebSocket/Realtime Presence.
 
 ## Important safety and release limits
 - Staging only; Worker currently uses pinned GitHub Raw assets. Replace with Workers Static Assets before production.
