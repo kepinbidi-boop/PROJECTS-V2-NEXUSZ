@@ -1,0 +1,13 @@
+const fs=require('fs'); const vm=require('vm'); const assert=require('assert');
+const online=fs.readFileSync('public/online.js','utf8');
+const discovery=fs.readFileSync('public/online-discovery.js','utf8');
+assert(online.includes('function searchWorkspace(query)'), 'authenticated curriculum search handler exists');
+assert(online.includes('nexus-tav:search-request') && online.includes('nexus-tav:search-result'), 'search bridge request/response contract');
+assert(online.includes('event.origin !== window.location.origin') && online.includes('event.source !== frame.contentWindow'), 'message bridge checks origin and frame source');
+assert(online.includes('replace(/<[^>]*>/g, "")'), 'search snippets strip HTML tags');
+assert(discovery.includes('Wikimedia Commons') && discovery.includes('descriptionurl'), 'image results show Commons source page');
+assert(discovery.includes('LicenseShortName') && discovery.includes('UsageTerms'), 'image results include license metadata cue');
+assert(discovery.includes('youtube.com/results?search_query=') && discovery.includes('official player'), 'music discovery uses official YouTube search/player');
+assert(discovery.includes('nexus-tav:search-request') && discovery.includes('nexus-tav:search-result'), 'search UI uses same-origin bridge');
+assert(discovery.includes('textContent = "Mencari materi…"' ) && discovery.includes('Belum ada hasil'), 'search has loading/no result states');
+console.log('online discovery contract checks passed');
