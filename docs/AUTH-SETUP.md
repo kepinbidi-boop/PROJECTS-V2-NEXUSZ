@@ -52,7 +52,7 @@ When a production domain is selected, add that exact HTTPS origin and its requir
 
 - The forgot-password and new-password UI is implemented, but real signup confirmation, password login, and password recovery have not yet been accepted with a real user-controlled email account. SMTP delivery and redirect allowlisting remain external setup prerequisites.
 - Profile photos and music files remain device-local.
-- The protected server quiz bank currently contains 52 questions across 13 subjects. Subjects without an active seeded bank cannot start a verified cloud quiz.
+- The staging bank currently contains 52 questions across 13 subjects, copied from V2's public `APP_DATA`. Their answer indices are discoverable in the public legacy source, so server-side scoring is not yet anti-cheat. Replace this bank with new reviewed questions stored only in the private database before trusting competitive XP. Subjects without an active bank cannot start a cloud quiz.
 - Legacy achievements are recomputed from synced study statistics; there is not yet a separate server-issued achievement ledger.
 - Cloud XP is awarded only by a server-validated quiz attempt, with at most one award per subject per UTC day and a 25-event total daily cap. The question bank is still small, and the full real-account attempt/submit flow has not yet been acceptance-tested.
 

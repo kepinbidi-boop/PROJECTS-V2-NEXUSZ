@@ -28,11 +28,13 @@ Leaked-password protection is a separate Auth configuration warning. The connect
 
 Cloud quiz XP now follows a server-validated attempt flow. The browser receives a question snapshot without the correct option, submits one choice per question, and receives correctness and explanations only after submission. The completion transaction locks the attempt, validates one-time submission and expiry, checks the protected answer key, applies the XP tier, and writes the XP ledger. The old browser-callable award RPC is no longer executable by student sessions.
 
-The first protected bank contains 52 questions from 13 existing subjects. XP is now awarded only once per subject per UTC day; repeat attempts remain available for practice and explanation review but award no additional XP. A user can still earn from other subjects, within the overall daily XP and attempt caps. This is a meaningful security improvement, not proof against all abuse: the question bank is small, and real-user online/offline and multi-device behavior still needs acceptance testing.
+The first database bank contains 52 questions from 13 existing subjects. However, these questions and their answer indices were copied from the original V2 `APP_DATA`, which is still present in the public legacy HTML and public Git history. The Edge Function does not return `correct_option`, but the underlying answers are therefore discoverable by inspecting the public V2 source. Server-side scoring prevents a modified browser from submitting a fabricated score; it does **not** make this question bank secret or provide meaningful anti-cheat.
+
+XP is now awarded only once per subject per UTC day; repeat attempts remain available for practice and explanation review but award no additional XP. A user can still earn from other subjects, within the overall daily XP and attempt caps. Treat the current implementation as a server-scored staging prototype, not a secure competitive assessment. Before leaderboard XP is trusted, replace the 52 mirrored questions with a new, reviewed question bank whose answer keys exist only in the private database and are not committed to public HTML, JavaScript, SQL seed files, or Git history. Real-user online/offline and multi-device behavior also needs acceptance testing.
 
 ## Required before production
 
-1. Expand and maintain the protected question bank; add more questions and validate that all active subject IDs map correctly to the course catalog.
+1. Replace the 52 mirrored questions with newly authored/reviewed questions and keep their answer keys out of the public repository and browser assets. Only then treat XP as a meaningful competitive measure.
 2. Retain the database advisory-lock admission check for the 20 daily attempt limit and include it in release regression tests.
 3. Re-review the remaining three privileged RPCs and their grants. Do not switch them to `SECURITY INVOKER` blindly; the current browser role intentionally lacks direct write privileges on the underlying tables.
 4. Complete SMTP setup and test real email confirmation and password recovery with a non-owner test account.
