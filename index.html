@@ -4908,8 +4908,10 @@ const DEEP_COURSE_BANK = {
                         AudioAmbient.init().then(() => {
                             const photo = document.getElementById('photoInput').files?.[0];
                             if (photo) {
-                                this.fileToDataURL(photo).then((dataUrl) => this.login(
-                                    dataUrl));
+                                this.fileToDataURL(photo).then(dataUrl => this.login(dataUrl)).catch(() => {
+                                    this.toast('Foto tidak dapat digunakan. Anda tetap bisa masuk tanpa foto.', 'warn');
+                                    this.login(null);
+                                });
                             } else {
                                 this.login(null);
                             }
@@ -4996,12 +4998,19 @@ const DEEP_COURSE_BANK = {
                 },
 
                 async fileToDataURL(file) {
+                    if(!file||!/^image\/(?:png|jpeg|webp|gif|avif)$/i.test(file.type||''))throw new Error('Gunakan gambar PNG, JPEG, WEBP, GIF, atau AVIF.');
+                    if(file.size>2*1024*1024)throw new Error('Ukuran foto maksimal 2 MB.');
                     return new Promise((resolve, reject) => {
                         const reader = new FileReader();
                         reader.onload = () => resolve(reader.result);
-                        reader.onerror = reject;
+                        reader.onerror = () => reject(new Error('Foto gagal dibaca oleh browser.'));
                         reader.readAsDataURL(file);
                     });
+                },
+
+                profilePhotoSrc() {
+                    const photo=this.state?.profile?.photo;
+                    return typeof photo==='string'&&/^data:image\/(?:png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)?photo:null;
                 },
 
                 escapeHtml(str) {
@@ -5313,7 +5322,7 @@ const DEEP_COURSE_BANK = {
                     if (!container) return;
                     container.innerHTML = `
                         <div class="w-10 h-10 rounded-2xl overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0">
-                            ${this.state.profile.photo ? `<img src="${this.state.profile.photo}" alt="profile" class="w-full h-full object-cover" />` : `<span class="font-bold text-white text-xs">${this.escapeHtml((p?.name || '?').charAt(0).toUpperCase())}</span>`}
+                            ${this.profilePhotoSrc() ? `<img src="${this.escapeHtml(this.profilePhotoSrc())}" alt="profile" class="w-full h-full object-cover" />` : `<span class="font-bold text-white text-xs">${this.escapeHtml((p?.name || '?').charAt(0).toUpperCase())}</span>`}
                         </div>
                         <div class="leading-tight">
                             <div class="text-sm font-semibold text-white">${this.escapeHtml(p?.name || 'User')}</div>
@@ -5520,10 +5529,14 @@ const DEEP_COURSE_BANK = {
                         photoEdit.addEventListener('change', async (e) => {
                             const file = e.target.files?.[0];
                             if (!file) return;
-                            this.state.profile.photo = await this.fileToDataURL(file);
-                            this.save();
-                            this.render();
-                            this.toast('Foto profil diperbarui.', 'success');
+                            try {
+                                this.state.profile.photo = await this.fileToDataURL(file);
+                                this.save();
+                                this.render();
+                                this.toast('Foto profil diperbarui.', 'success');
+                            } catch (error) {
+                                this.toast(error?.message || 'Foto profil gagal diperbarui.', 'warn');
+                            }
                         });
                     }
 
@@ -6982,7 +6995,7 @@ const DEEP_COURSE_BANK = {
                                     <div class="glass-strong rounded-[24px] p-4 border border-slate-800">
                                         <div class="flex items-center gap-4">
                                             <div class="w-16 h-16 rounded-3xl bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0" style="min-width:64px;min-height:64px;">
-                                                ${this.state.profile.photo ? `<img src="${this.state.profile.photo}" class="w-full h-full object-cover"/>` : `<div class="text-3xl font-extrabold text-white">${this.escapeHtml((user.name || '?').charAt(0).toUpperCase())}</div>`}
+                                                ${this.profilePhotoSrc() ? `<img src="${this.escapeHtml(this.profilePhotoSrc())}" class="w-full h-full object-cover"/>` : `<div class="text-3xl font-extrabold text-white">${this.escapeHtml((user.name || '?').charAt(0).toUpperCase())}</div>`}
                                             </div>
                                             <div>
                                                 <div class="text-xs text-slate-400">Profil aktif</div>
@@ -7670,7 +7683,7 @@ const DEEP_COURSE_BANK = {
                                 <div class="absolute inset-0 pointer-events-none soft-grid opacity-40"></div>
                                 <div class="relative grid lg:grid-cols-[auto_1fr_auto] gap-6 items-center">
                                     <div class="w-28 h-28 rounded-[30px] bg-slate-950 border border-brand-500/30 overflow-hidden shadow-xl flex items-center justify-center relative group">
-                                        ${this.state.profile.photo ? `<img src="${this.state.profile.photo}" alt="Foto profil" class="w-full h-full object-cover"/>` : `<span class="text-5xl font-extrabold text-white">${this.escapeHtml((user.name||'?').charAt(0).toUpperCase())}</span>`}
+                                        ${this.profilePhotoSrc() ? `<img src="${this.escapeHtml(this.profilePhotoSrc())}" alt="Foto profil" class="w-full h-full object-cover"/>` : `<span class="text-5xl font-extrabold text-white">${this.escapeHtml((user.name||'?').charAt(0).toUpperCase())}</span>`}
                                         <label class="absolute inset-0 bg-black/55 flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer"><i class="fa-solid fa-camera text-white text-xl"></i><input type="file" id="profilePhotoEdit" accept="image/*" class="hidden"/></label>
                                     </div>
                                     <div>
