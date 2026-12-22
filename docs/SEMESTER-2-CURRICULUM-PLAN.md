@@ -23,3 +23,10 @@ Fase E should focus on core foundational competencies: K3LH and workshop practic
 
 ## Component encyclopedia
 Expanded introductory entries include breadboard, PCB, buzzer, DC motor, servo, ultrasonic/Hall/temperature sensors, microcontroller, 555 timer, buck/boost converter, battery safety, resettable PTC, MOV, audio potentiometer, TRS/TRRS jack, antenna/RF safety, and camera/image sensor modules. Exact specifications and pinouts require a manufacturer's datasheet.
+
+## Official references
+- [CP Dasar-dasar Teknik Elektronika Fase E — Kemendikdasmen / Kurikulum](https://kurikulum.kemdikbud.go.id/file/cp/smk/11.%20CP%20Mata%20Pelajaran%20Dasar%20-%20Dasar%20Teknik%20Elektronika.pdf)
+- [Inspirasi ATP Dasar-dasar Teknik Elektronika — Guru Kemendikdasmen](https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/mata-pelajaran/?level=SMK&subject=Dasar-dasar+Teknik+Elektronika)
+- [CP Projek IPAS Fase E — Kemendikdasmen](https://kurikulum.kemendikdasmen.go.id/file/cp/smk/1.%20CP%20Projek%20Ilmu%20Pengetahuan%20Alam%20dan%20Sosial.pdf)
+
+CP describes phase-level competence; it does not dictate an identical Semester 1/2 split for every school. Verify each sequence with the school's ATP, teacher, and current academic guide.
