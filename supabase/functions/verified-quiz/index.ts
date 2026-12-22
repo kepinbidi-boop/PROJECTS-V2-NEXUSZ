@@ -90,18 +90,6 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, error: "invalid_subject" }, 400);
       }
 
-      const utcDayStart = new Date();
-      utcDayStart.setUTCHours(0, 0, 0, 0);
-      const { count, error: countError } = await admin
-        .from("verified_quiz_attempts")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id)
-        .gte("created_at", utcDayStart.toISOString());
-      if (countError) throw countError;
-      if ((count || 0) >= 20) {
-        return json({ ok: false, error: "daily_attempt_limit_reached" }, 429);
-      }
-
       const { data: bank, error: bankError } = await admin
         .from("verified_quiz_questions")
         .select("id,prompt,options,correct_option")
@@ -119,17 +107,18 @@ Deno.serve(async (req: Request) => {
       }));
 
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-      const { data: attempt, error: attemptError } = await admin
-        .from("verified_quiz_attempts")
-        .insert({
-          user_id: user.id,
-          subject_id: subjectId,
-          question_snapshot: snapshot,
-          expires_at: expiresAt
-        })
-        .select("id")
-        .single();
-      if (attemptError) throw attemptError;
+      const { data: attemptId, error: attemptError } = await admin.rpc("create_verified_quiz_attempt", {
+        p_user_id: user.id,
+        p_subject_id: subjectId,
+        p_question_snapshot: snapshot,
+        p_expires_at: expiresAt
+      });
+      if (attemptError) {
+        if (String(attemptError.message || "").includes("daily_attempt_limit_reached")) {
+          return json({ ok: false, error: "daily_attempt_limit_reached" }, 429);
+        }
+        throw attemptError;
+      }
 
       const questions = selected.map((question: any, index: number) => ({
         questionId: question.id,
@@ -139,7 +128,7 @@ Deno.serve(async (req: Request) => {
 
       return json({
         ok: true,
-        attemptId: attempt.id,
+        attemptId,
         subjectId,
         expiresAt,
         questions
