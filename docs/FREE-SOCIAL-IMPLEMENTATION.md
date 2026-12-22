@@ -12,6 +12,7 @@
 - URL: https://nexus-tav-v3.nexus-tav-online.workers.dev/
 - D1 binding: `COMMUNITY_DB`
 - D1 ID: `30368397-1189-440e-a6b6-615ee6470b8b`
+- Presence migration: `cloudflare/migrations/0003_friend_presence.sql`
 - Schema SQL: `cloudflare/migrations/0001_community.sql`
 - Follow-up migration: `cloudflare/migrations/0002_social_conversation_rate_limit.sql`
 - API source: `cloudflare/worker-v3-social.js`
@@ -22,12 +23,14 @@
 - Exact tag lookup is possible only when user voluntarily enables discoverability.
 - Friend requests, accept/decline, cancel pending outgoing requests, remove accepted friends, friend list and private one-to-one text chat.
 - Chat access requires a valid Supabase Auth bearer token and accepted conversation membership.
+- Friend-only online status uses a throttled D1 heartbeat (write at most once per 120 seconds per account); status expires after 5 minutes without a heartbeat.
 - Message length capped at 500 characters; server rate limit 20/minute.
 - Friend-request rate limit 5/minute.
 - Block and report endpoints.
 - Removing a friend revokes both conversation memberships, so neither former friend can read or send further messages. Existing conversation/message records remain stored; a user-facing deletion/retention workflow is still required.
 - No stranger inbox, public profiles, file/image/audio sharing, public visit ranking or public “smartest” label.
-- No public online-presence status yet. Community message refresh uses 5-second polling rather than WebSocket/Presence.
+- Friend-only online status is based on an authenticated heartbeat, with one combined friends/heartbeat refresh every three minutes and a five-minute active window. It is approximate presence, not a WebSocket or second-by-second guarantee.
+- Chat messages refresh every 15 seconds while a conversation is open; this is polling, not WebSocket/Realtime Presence.
 - The UI refreshes messages by polling every five seconds; this is not WebSocket or true realtime Presence.
 
 ## Important safety and release limits
@@ -43,4 +46,4 @@
 - CI checks Worker and community JavaScript syntax.
 - Staging smoke test verifies community HTML/CSS/JS routes.
 - Staging API test verifies requests without a Supabase bearer token are rejected with HTTP 401.
-- Still required: authenticated two-account friend request/accept/cancel/remove/chat test, block/report workflow, rate limit test, SQL schema review, child privacy review and production hosting migration.
+- Still required: authenticated two-account friend request/accept/cancel/remove/chat/presence test, block/report workflow, rate limit test, SQL schema review, child privacy review and production hosting migration.
