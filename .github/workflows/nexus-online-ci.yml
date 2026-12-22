@@ -65,4 +65,4 @@ jobs:
       - name: Run verified quiz client contract checks
         run: node --test tests/verified-quiz-client.test.cjs
       - name: Run brand, privacy, visual, game and media readiness checks
-        run: node --test tests/brand-monetization.test.cjs tests/learning-enhancements.test.cjs
+        run: node --test tests/brand-monetization.test.cjs tests/learning-enhancements.test.cjs tests/social-xp-sharing.test.cjs tests/verified-quiz-summary.test.cjs
