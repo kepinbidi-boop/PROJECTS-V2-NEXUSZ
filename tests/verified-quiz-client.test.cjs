@@ -39,8 +39,8 @@ test('protected attempt tables are not directly exposed to browser roles', () =>
 });
 
 test('verified quiz XP cannot be farmed by repeating one subject per day', () => {
-  assert.match(dailyXpMigration, /prior\\.subject_id = v_attempt\\.subject_id/);
+  assert.match(dailyXpMigration, /prior\.subject_id = v_attempt\.subject_id/);
   assert.match(dailyXpMigration, /xpAlreadyEarnedForSubject/);
-  assert.match(legacy, /result\\.xpAlreadyEarnedForSubject/);
+  assert.match(legacy, /result\.xpAlreadyEarnedForSubject/);
   assert.match(dailyXpMigration, /pg_advisory_xact_lock/);
 });
