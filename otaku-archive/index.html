@@ -86,7 +86,7 @@ const KITSU="https://kitsu.io/api/edge";
 const SUPABASE_URL="https://lhcuosjclpsabtbkphsv.supabase.co";
 const SUPABASE_KEY="sb_publishable_3vhpWzR9aOt6keP069pSOA_KzgZ2NNv";
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
-let authUser=null,authReady=false,cloudHydrating=false,cloudTimer=null,cloudSyncInFlight=false,cloudSyncPending=false,hydrationToken=0,assistantConversationId=null,assistantMessages=[],assistantSending=false,pendingConfirmAction=null;
+let authUser=null,authReady=false,cloudHydrating=false,cloudTimer=null,cloudSyncInFlight=false,cloudSyncPending=false,hydrationToken=0,cloudHydratedUid=null,cloudHydrationUid=null,cloudHydrationPromise=null,assistantConversationId=null,assistantMessages=[],assistantSending=false,pendingConfirmAction=null;
 const state={page:"home",catalog:[],query:"",category:"anime",filter:"all",selected:null,loading:false,searchTimer:null};
 const blankData=()=>({version:1,profile:{name:"Narevv",bio:"Collecting stories, one episode at a time.",joined:new Date().toISOString()},library:[],reviews:[],diary:[],lists:[]});
 function loadDataFromKey(key){try{const raw=localStorage.getItem(key);if(!raw)return blankData();const d=JSON.parse(raw);return {...blankData(),...d,profile:{...blankData().profile,...(d.profile||{})},library:Array.isArray(d.library)?d.library:[],reviews:Array.isArray(d.reviews)?d.reviews:[],diary:Array.isArray(d.diary)?d.diary:[],lists:Array.isArray(d.lists)?d.lists:[]};}catch(e){console.warn("Local archive could not be read",e);return blankData();}}
@@ -139,6 +139,21 @@ async function syncToCloud(){
   if(cloudSyncPending){cloudSyncPending=false;scheduleCloudSync();}
  }
 }
+async function ensureCloudHydrated(){
+ const uid=authUser?.id;
+ if(!uid)return;
+ if(cloudHydratedUid===uid)return;
+ if(cloudHydrationPromise&&cloudHydrationUid===uid)return cloudHydrationPromise;
+ cloudHydrationUid=uid;
+ const promise=hydrateCloud();
+ cloudHydrationPromise=promise;
+ try{await promise;}finally{
+  if(cloudHydrationUid===uid){
+   cloudHydrationPromise=null;
+   cloudHydrationUid=null;
+  }
+ }
+}
 async function hydrateCloud(){
  if(!authUser)return;
  const runToken=++hydrationToken;
@@ -185,8 +200,8 @@ async function hydrateCloud(){
   cloudHydrating=false;
   if(hadLocal)await syncToCloud();
   if(migrateGuest){localStorage.setItem(migrationKey(uid),"1");localStorage.removeItem(STORE_KEY);}
-  updateAuthButton();render();toast("Cloud archive loaded.");
- }catch(error){if(runToken!==hydrationToken)return;cloudHydrating=false;if(migrateGuest)data=guestSnapshot;console.error("Cloud hydration failed",error);setCloudStatus("Cloud sync unavailable");render();toast("Cloud sync error: "+(error.message||"unknown error"));}
+  cloudHydratedUid=uid;updateAuthButton();render();toast("Cloud archive loaded.");
+ }catch(error){if(runToken!==hydrationToken)return;cloudHydrating=false;cloudHydratedUid=null;if(migrateGuest)data=guestSnapshot;console.error("Cloud hydration failed",error);setCloudStatus("Cloud sync unavailable");render();toast("Cloud sync error: "+(error.message||"unknown error"));}
 }
 function openAuthModal(mode){
  const signup=mode==="signup";
@@ -207,12 +222,12 @@ async function submitAuth(mode){
    const name=document.getElementById("authDisplayName")?.value.trim()||"Narevv";
    const result=await supabase.auth.signUp({email,password,options:{data:{display_name:name}}});
    if(result.error)throw result.error;
-   if(result.data.session){authUser=result.data.user;data.profile.name=name;await hydrateCloud();closeModal();toast("Account created.");}
+   if(result.data.session){authUser=result.data.user;data.profile.name=name;await ensureCloudHydrated();closeModal();toast("Account created.");}
    else{message.textContent="Account created. Check your email for a confirmation link, then return and sign in.";button.disabled=false;button.textContent="Create account";}
   }else{
    const result=await supabase.auth.signInWithPassword({email,password});
    if(result.error)throw result.error;
-   authUser=result.data.user;await hydrateCloud();closeModal();toast("Signed in.");
+   authUser=result.data.user;await ensureCloudHydrated();closeModal();toast("Signed in.");
   }
  }catch(error){const raw=error.message||"Authentication failed.";message.textContent=(raw.toLowerCase().includes("rate limit")||raw.toLowerCase().includes("over_email_send_rate_limit"))?"Supabase's built-in email sender allows only 2 emails per hour and only to team-authorized addresses. Set up Custom SMTP in Supabase Authentication → Emails → SMTP Settings before accepting general signups.":raw;button.disabled=false;button.textContent=mode==="signup"?"Create account":"Sign in";}
 }
@@ -378,8 +393,8 @@ if(state.loading){results.innerHTML='<div class="source-note">Searching catalogu
 results.innerHTML=state.catalog.slice(0,6).map(m=>'<article class="media-card" data-catalog-add="'+esc(m.id)+'"><div class="poster">'+poster(m)+'</div><div class="media-info"><div class="media-title">'+esc(mediaTitle(m))+'</div><div class="media-sub"><span>'+esc(m.type)+'</span><span class="rating">'+(m.rating?"★ "+esc(m.rating):"")+'</span></div></div></article>').join("") || '<div class="source-note">No result yet. Try another title or add it manually.</div>';
 }
 render();updateAuthButton();
-supabase.auth.onAuthStateChange((event,session)=>{authUser=session?.user||null;updateAuthButton();if(event==="SIGNED_OUT"){hydrationToken++;authReady=true;cloudHydrating=false;assistantConversationId=null;assistantMessages=[];data=loadData();render();}});
-supabase.auth.getSession().then(async({data:sessionData})=>{authUser=sessionData.session?.user||null;authReady=true;updateAuthButton();if(authUser)await hydrateCloud();else render();}).catch(error=>{authUser=null;authReady=true;updateAuthButton();console.error("Auth session lookup failed",error);render();});
+supabase.auth.onAuthStateChange((event,session)=>{authUser=session?.user||null;updateAuthButton();if(event==="SIGNED_OUT"){hydrationToken++;cloudHydratedUid=null;cloudHydrationPromise=null;cloudHydrationUid=null;authReady=true;cloudHydrating=false;assistantConversationId=null;assistantMessages=[];data=loadData();render();}else if(event==="SIGNED_IN"&&authUser){authReady=true;ensureCloudHydrated().catch(error=>console.error("Sign-in hydration failed",error));}});
+supabase.auth.getSession().then(async({data:sessionData})=>{authUser=sessionData.session?.user||null;authReady=true;updateAuthButton();if(authUser)await ensureCloudHydrated();else render();}).catch(error=>{authUser=null;authReady=true;updateAuthButton();console.error("Auth session lookup failed",error);render();});
 loadTrending();
 if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 })();
