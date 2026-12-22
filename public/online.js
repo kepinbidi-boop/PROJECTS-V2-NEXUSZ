@@ -390,6 +390,7 @@
       const state = makeDeviceState(cloud.state, local);
       revision = Number(cloud.revision);
       applyToLegacy(state);
+      subscribeWorkspaceRealtime(currentUser.id);
       setWarning("Progres tersinkron dari cloud. Foto profil dan file musik yang tersimpan di perangkat tidak dipindahkan otomatis.");
     } catch (error) {
       setMessage(choiceMessage, error.message || "Gagal memuat data cloud.", true);
@@ -413,6 +414,7 @@
 
       const state = Core.mergeForDevice(Core.sanitizeForCloud(local), serverXp, local);
       applyToLegacy(state);
+      subscribeWorkspaceRealtime(currentUser.id);
       setWarning("Data perangkat berhasil dimasukkan ke akun. Saldo XP tetap mengikuti ledger akun cloud; angka XP di file lokal tidak dapat menambah atau mengganti XP cloud. File musik IndexedDB tetap berada di perangkat asal.");
     } catch (error) {
       setMessage(choiceMessage, error.message || "Migrasi data gagal.", true);
@@ -515,7 +517,6 @@
     if (passwordRecoveryMode || activeSessionBoot) return;
     activeSessionBoot = true;
     currentUser = session.user;
-    subscribeWorkspaceRealtime(currentUser.id);
     setMessage(authMessage, "");
     setSync("Memuat workspace");
     try {
@@ -547,6 +548,7 @@
       if (cloud) {
         applyToLegacy(makeDeviceState(cloud.state, local));
         revision = Number(cloud.revision);
+        subscribeWorkspaceRealtime(currentUser.id);
         setWarning("Akun aktif. File musik dan foto profil tetap lokal pada setiap perangkat.");
       } else if (local) {
         showChoice(
@@ -560,6 +562,7 @@
         showApp();
         frame.src = "/legacy/index.html";
         setSync("Akun siap — menunggu aktivitas", "ok");
+        subscribeWorkspaceRealtime(currentUser.id);
       }
     } catch (error) {
       console.error("Nexus cloud boot failed:", error);
