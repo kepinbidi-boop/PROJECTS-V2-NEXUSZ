@@ -36,6 +36,9 @@ test('community Worker enforces abuse limits, presence minimization, and report-
   assert.match(source, /INSERT INTO rate_limits\(user_id,action,created_at\) SELECT \?,\?,\? WHERE \(SELECT COUNT\(\*\) FROM rate_limits/);
   assert.match(source, /rate\(db,user\.id,"block",10\)/);
   assert.match(source, /rate\(db,user\.id,"report",5\)/);
+  assert.match(source, /rate\(db,user\.id,"heartbeat",10\)/);
+  assert.match(source, /rate\(db,user\.id,"friend_search",30\)/);
+  assert.match(source, /Access-Control-Allow-Origin":"https:\/\/nexus-tav-v3\.nexus-tav-online\.workers\.dev/);
   assert.match(source, /DELETE FROM presence WHERE last_seen < \?/);
   assert.match(source, /SELECT COUNT\(\*\) AS total FROM message_reports r JOIN messages m ON m\.id=r\.message_id WHERE m\.conversation_id=\?/);
   assert.match(source, /DELETE FROM conversation_members WHERE conversation_id=\?/);
