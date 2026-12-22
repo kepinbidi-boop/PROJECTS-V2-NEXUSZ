@@ -65,7 +65,7 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
 
   try {
     browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
 
@@ -124,7 +124,8 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     });
     assert.equal(savedName, 'E2E Learner', 'learning profile must persist to LocalStorage');
 
-    await learningFrame.locator('.navBtn[data-view="game"]').first().click();
+    await learningFrame.locator('#mobileMoreBtn').click();
+    await learningFrame.locator('#mobileMoreMenu [data-view="game"]').click();
     await learningFrame.locator('#pageTitle').waitFor({ state: 'visible' });
     assert.equal((await learningFrame.locator('#pageTitle').innerText()).trim(), 'Game Edukasi');
     await learningFrame.locator('[data-open-game][data-game-mode="challenge"]').click();
