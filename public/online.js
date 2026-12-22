@@ -691,7 +691,9 @@
         const localClean = Core.sanitizeForCloud(local);
         const cloudJson = Core.stableStringify(cloud.state);
         const localJson = Core.stableStringify(localClean);
-        if (cloudJson !== localJson || Number(local.stats?.xp || 0) !== serverXp) {
+        // XP is a server-owned ledger, excluded from the workspace payload.
+        // A stale device XP total must not trigger a workspace conflict prompt.
+        if (cloudJson !== localJson) {
           showChoice(
             "Data belajar ditemukan di dua tempat",
             "Pilih sumber yang akan digunakan. Data cloud adalah versi akun; data perangkat mungkin berisi progres yang belum pernah disinkronkan. Pilihan data perangkat akan mengganti workspace cloud dan membuat cadangan lokal.",
