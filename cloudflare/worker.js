@@ -1,8 +1,8 @@
-// Nexus TAV V3 staging origin.
+// Pembelajaran AI staging origin.
  // This first deployment is a pinned GitHub Raw proxy. It keeps the staged
  // gateway and byte-for-byte V2 legacy app online without replacing V2.1.
  // Replace it with a Workers Static Assets bundle before production.
-const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/e1dc218c19695fadf958099cc237c0d4ad6ecf32";
+const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/96120caaceb34a6b47b57ab0d9ee7e03fd560082";
 const ASSETS = Object.freeze({
   "/": "/public/index.html",
   "/index.html": "/public/index.html",
@@ -58,7 +58,7 @@ async function handle(request) {
       cf: { cacheEverything: true, cacheTtl: 60 }
     });
   } catch {
-    return new Response("Nexus TAV staging upstream unavailable", {
+    return new Response("Pembelajaran AI staging upstream unavailable", {
       status: 502,
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
@@ -68,7 +68,7 @@ async function handle(request) {
   }
 
   if (!upstream.ok) {
-    return new Response("Nexus TAV staging asset unavailable", {
+    return new Response("Pembelajaran AI staging asset unavailable", {
       status: upstream.status === 404 ? 404 : 502,
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
