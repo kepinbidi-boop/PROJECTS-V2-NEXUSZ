@@ -244,3 +244,14 @@ grant execute on function public.award_learning_xp(uuid, text) to authenticated;
 
 -- There are no direct table write grants for anon/authenticated. The SECURITY DEFINER
 -- functions above validate auth.uid(), constrain the payload and provide atomic writes.
+
+
+-- The existing project included a public leaderboard RPC and an event-trigger helper.
+-- Keep the leaderboard available only to signed-in app users; never expose the event trigger as an RPC.
+alter function public.get_leaderboard(text) set search_path = '';
+revoke execute on function public.get_leaderboard(text) from public, anon;
+grant execute on function public.get_leaderboard(text) to authenticated;
+
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+revoke execute on function public.touch_updated_at() from public, anon, authenticated;
+alter function public.touch_updated_at() set search_path = pg_catalog;

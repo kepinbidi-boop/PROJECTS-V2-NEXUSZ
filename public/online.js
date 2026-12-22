@@ -286,9 +286,11 @@
         p_reason: event.reason
       });
       if (error) {
-        remaining.push(event);
-        remaining.push(...queue.slice(queue.indexOf(event) + 1).filter(item => item.userId === currentUser.id));
-        writePending(remaining);
+        const failedIndex = queue.indexOf(event);
+        const retryQueue = queue.filter((item, index) =>
+          item.userId !== currentUser.id || index >= failedIndex
+        );
+        writePending(retryQueue);
         throw error;
       }
       const returned = Array.isArray(data) ? data[0] : data;
@@ -308,14 +310,21 @@
     if (delta > 0) {
       try {
         queueXpAwards(delta);
-        await flushXpQueue();
       } catch (error) {
-        console.error("XP sync queued:", error);
-        setSync("XP menunggu jaringan", "error");
-        setWarning("Aktivitas XP tersimpan dalam antrean lokal. Jangan hapus data situs sebelum sinkronisasi selesai.");
+        console.error("XP delta rejected:", error);
+        setWarning("Perubahan XP lokal tidak sesuai aturan. Saldo XP cloud tetap menjadi sumber utama.");
       }
     } else if (delta < 0) {
       setWarning("Perubahan saldo XP lokal ditolak. Saldo XP cloud tetap menjadi sumber utama.");
+    }
+
+    // Always retry queued XP events, including when the browser has just reconnected.
+    try {
+      await flushXpQueue();
+    } catch (error) {
+      console.error("XP sync queued:", error);
+      setSync("XP menunggu jaringan", "error");
+      setWarning("Aktivitas XP tersimpan dalam antrean lokal. Jangan hapus data situs sebelum sinkronisasi selesai.");
     }
 
     if (localXp !== serverXp) {
@@ -476,7 +485,7 @@
 
   $("useCloudBtn").addEventListener("click", useCloudData);
   $("useDeviceBtn").addEventListener("click", useDeviceData);
-  $("cancelChoiceBtn").addEventListener("click", () => showAuth("Pilihan migrasi dibatalkan. Akun tetap masuk; pilih sumber data untuk melanjutkan."));
+  $("cancelChoiceBtn").addEventListener("click", signOut);
   $("signOutBtn").addEventListener("click", signOut);
   $("refreshCloudBtn").addEventListener("click", refreshFromCloud);
   $("localModeBtn").addEventListener("click", enableLocalMode);
@@ -484,6 +493,7 @@
   window.addEventListener("storage", event => {
     if (event.key === KEY && !isApplyingCloud) scheduleSync();
   });
+  window.addEventListener("online", () => scheduleSync());
 
   connect();
 })();

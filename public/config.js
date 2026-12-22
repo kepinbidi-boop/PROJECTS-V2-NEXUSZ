@@ -1,5 +1,5 @@
 window.NEXUS_ONLINE_CONFIG = Object.freeze({
-  // Public project URL. The publishable key is designed for browser use; never place a service_role/secret key here.
+  // Supabase publishable keys are intended for browser clients. Never put service_role or secret keys here.
   supabaseUrl: "https://fxvbvyhxtprfxwgocnnn.supabase.co",
-  supabasePublishableKey: ""
+  supabasePublishableKey: "sb_publishable_RlvFkykEZqlTmmwmcsRNPQ_xV5ieVjl"
 });

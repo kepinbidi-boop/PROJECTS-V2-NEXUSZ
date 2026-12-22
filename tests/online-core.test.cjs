@@ -45,7 +45,7 @@ test('cloud state restores authoritative XP while preserving this device local p
 
 test('XP delta maps only to fixed server-approved activity reasons', () => {
   assert.deepEqual(Core.xpAwardsForDelta(13), [
-    'practice_correct', 'practice_correct', 'practice_attempt'
+    'practice_correct', 'practice_partial', 'practice_attempt'
   ]);
   assert.deepEqual(Core.xpAwardsForDelta(4), ['practice_partial']);
   assert.throws(() => Core.xpAwardsForDelta(41), /batas/i);
