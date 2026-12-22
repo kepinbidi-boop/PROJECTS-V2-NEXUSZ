@@ -20,6 +20,15 @@ insert into auth.users (
   now(), '{}'::jsonb, '{}'::jsonb, now(), now(), false
 );
 
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_anonymous
+) values (
+  'ffffffff-ffff-4fff-8fff-ffffffffffff',
+  'authenticated', 'authenticated', 'nexus-quiz-limit@example.invalid', '',
+  now(), '{}'::jsonb, '{}'::jsonb, now(), now(), false
+);
+
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
 
@@ -135,15 +144,6 @@ begin
     not has_function_privilege('authenticated',
       'public.complete_verified_quiz_attempt(uuid,uuid,jsonb)','EXECUTE'),
     'function execute is service_role only'
-  );
-
-  insert into auth.users (
-    id, aud, role, email, encrypted_password, email_confirmed_at,
-    raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_anonymous
-  ) values (
-    'ffffffff-ffff-4fff-8fff-ffffffffffff',
-    'authenticated', 'authenticated', 'nexus-quiz-limit@example.invalid', '',
-    now(), '{}'::jsonb, '{}'::jsonb, now(), now(), false
   );
 
   for i in 1..20 loop
