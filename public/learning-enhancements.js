@@ -110,6 +110,24 @@
         Q("Toleransi dalam diskusi berarti...", ["Menghormati orang yang berbeda dan berdialog secara adil", "Memaksa teman setuju", "Menghina pendapat lawan", "Menghindari kerja sama"], 0, "Toleransi menghormati martabat orang lain.")
       ], sourceMap
     ),
+    makeSubject("s2-pjok", "PJOK • Semester 2", "fa-person-running",
+      "Kebugaran jasmani, aktivitas fisik aman, permainan, dan keputusan sehat yang dapat diterapkan sehari-hari.",
+      ["PJOK mengembangkan keterampilan gerak, kebugaran, pengetahuan kesehatan, serta sikap sportif dan bertanggung jawab.", "Pilih aktivitas sesuai kondisi tubuh, lakukan pemanasan dan pendinginan, serta tingkatkan beban bertahap."],
+      [
+        L("Kebugaran Jasmani dan Prinsip Latihan", "Kebugaran jasmani membantu tubuh menjalankan aktivitas harian dengan lebih efektif.", ["Komponen kebugaran meliputi daya tahan kardiorespirasi, kekuatan, daya tahan otot, fleksibilitas, dan komposisi tubuh.", "Prinsip FITT berarti frequency, intensity, time, dan type.", "Mulai dari intensitas ringan-sedang, tingkatkan bertahap, dan beri waktu pemulihan.", "Tes kebugaran perlu dilakukan dengan prosedur aman serta tidak digunakan untuk mempermalukan siswa."], "Rencana berjalan cepat 20 menit tiga kali seminggu dapat disesuaikan dari kemampuan awal.", ["Berlatih terlalu berat secara mendadak.", "Mengabaikan rasa nyeri atau pusing.", "Menganggap satu ukuran kebugaran mewakili seluruh kesehatan."], "Buat rencana aktivitas 1 minggu memakai prinsip FITT dan jelaskan cara meningkatkan intensitas secara aman.", ["kebugaran", "FITT", "daya tahan", "pemulihan"], "Kebugaran dipengaruhi latihan, tidur, asupan, kondisi kesehatan, dan konsistensi."),
+        L("Permainan, Strategi, dan Sportivitas", "Permainan olahraga melatih keterampilan, kerja sama, strategi, dan pengambilan keputusan.", ["Pahami aturan dan tujuan permainan sebelum berlatih.", "Pilih strategi berdasarkan ruang, posisi rekan, lawan, dan situasi permainan.", "Komunikasi dan peran tim membantu koordinasi.", "Sportivitas berarti jujur, menghormati lawan, dan menerima keputusan wasit."], "Dalam permainan bola, pemain tanpa bola harus bergerak membuka ruang, bukan hanya menunggu umpan.", ["Mengutamakan menang dengan melanggar aturan.", "Menyalahkan rekan saat gagal.", "Tidak melakukan pemanasan atau menggunakan alat yang aman."], "Jelaskan satu strategi sederhana untuk membuat ruang saat bermain dalam tim.", ["permainan", "strategi", "kerja sama", "sportivitas"], "Keberhasilan permainan tidak hanya dilihat dari skor, tetapi juga kerja sama dan kepatuhan terhadap aturan."),
+        L("Kesehatan, Aktivitas Fisik, dan Pencegahan Cedera", "Kebiasaan sehat menggabungkan aktivitas fisik, pemulihan, kebersihan, dan pencegahan risiko.", ["Lakukan pemanasan dinamis sebelum aktivitas dan pendinginan setelah aktivitas.", "Penuhi kebutuhan cairan secara wajar dan kenali tanda dehidrasi.", "Gunakan perlengkapan sesuai jenis olahraga dan kondisi lapangan.", "Hentikan aktivitas dan cari bantuan bila muncul nyeri tajam, sesak tidak biasa, pusing berat, atau cedera."], "Sebelum latihan di lapangan, periksa permukaan, sepatu, cuaca, dan ketersediaan air.", ["Memaksakan latihan saat sakit atau cedera.", "Mengabaikan kondisi lingkungan.", "Menganggap minuman energi menggantikan tidur dan pola hidup sehat."], "Buat daftar pemeriksaan keselamatan sebelum melakukan aktivitas olahraga di sekolah.", ["kesehatan", "hidrasi", "pemanasan", "cedera", "keselamatan"], "Latihan yang aman harus disesuaikan dengan kemampuan individu dan arahan guru PJOK.")
+      ],
+      [
+        Q("FITT dalam prinsip latihan berarti...", ["Frequency, Intensity, Time, Type", "Fast, Instant, Track, Train", "Force, Interval, Target, Test", "Flexibility, Injury, Tempo, Timing"], 0, "FITT membantu merencanakan frekuensi, intensitas, durasi, dan jenis latihan."),
+        Q("Sebelum melakukan aktivitas olahraga, sebaiknya...", ["Melakukan pemanasan dan memeriksa keamanan area", "Langsung memaksakan intensitas tinggi", "Mengabaikan kondisi tubuh", "Tidak perlu memahami aturan"], 0, "Pemanasan dan pemeriksaan risiko membantu menyiapkan tubuh."),
+        Q("Sikap sportif ditunjukkan dengan...", ["Jujur dan menghormati lawan serta aturan", "Menyalahkan rekan", "Melanggar aturan demi menang", "Mengejek lawan"], 0, "Sportivitas menekankan kejujuran dan rasa hormat.")
+      ],
+      [
+        { label: "CP/ATP PJOK Fase E Kelas X — Kemendikdasmen", url: "https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/sd-sma/pendidikan-jasmani-olahraga-dan-kesehatan-pjok/fase-e/" },
+        ...sourceMap
+      ]
+    ),
     makeSubject("s2-informatika", "Informatika • Semester 2", "fa-laptop-code",
       "Literasi data, keamanan digital, algoritma, dan pengenalan kecerdasan artifisial secara kritis.",
       ["Informatika mengembangkan cara berpikir komputasional dan tanggung jawab menggunakan teknologi.", "Teknologi adalah alat; hasilnya tetap perlu diperiksa, diuji, dan dipahami batasnya."],
@@ -346,6 +364,7 @@
       "s2-mtk": phaseESources.mtk,
       "s2-sejarah": phaseESources.sejarah,
       "s2-informatika": phaseESources.informatika,
+      "s2-pjok": { label: "PJOK Fase E Kelas X", url: "https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/sd-sma/pendidikan-jasmani-olahraga-dan-kesehatan-pjok/fase-e/" },
       "s2-pipas": phaseESources.pipas,
       "tav-s2-fase-e": phaseESources.dle
     };
