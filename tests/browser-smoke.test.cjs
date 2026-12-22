@@ -123,7 +123,14 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     await page.locator('#onlineLessonQuery').waitFor({ state: 'visible' });
     await page.locator('#onlineLessonQuery').fill('Hukum Ohm');
     await page.locator('#onlineLessonSearchBtn').click();
+    await page.waitForFunction(() => {
+      const output = document.getElementById('onlineLessonResults');
+      return Boolean(output?.querySelector('a[data-subject][data-lesson]')) ||
+        /Belum ada hasil|Pencarian gagal|Pencarian belum merespons/.test(output?.textContent || '');
+    }, null, { timeout: 10000 });
+    const searchOutput = await page.locator('#onlineLessonResults').innerText();
     const firstSearchResult = page.locator('#onlineLessonResults a[data-subject][data-lesson]').first();
+    assert.ok(await firstSearchResult.count() > 0, 'Hukum Ohm search should return curriculum results; output=' + searchOutput);
     await firstSearchResult.waitFor({ state: 'visible', timeout: 10000 });
     const selectedLesson = await firstSearchResult.evaluate(link => ({
       subject: link.dataset.subject,
