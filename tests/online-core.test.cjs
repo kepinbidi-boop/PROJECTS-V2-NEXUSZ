@@ -120,3 +120,19 @@ test('XP retry helper rejects invalid queue offsets', () => {
   assert.throws(() => Core.retainPendingAfterFailure([], [], -1), /antrean/i);
   assert.throws(() => Core.retainPendingAfterFailure({}, [], 0), /antrean/i);
 });
+
+
+test('stable workspace serialization ignores object-key order but preserves array order', () => {
+  const local = { user: { name: 'A', kelas: 'X TE 1' }, stats: { totalStudySeconds: 30 }, progress: { math: { done: true, score: 80 } } };
+  const jsonbLike = { progress: { math: { score: 80, done: true } }, stats: { totalStudySeconds: 30 }, user: { kelas: 'X TE 1', name: 'A' } };
+  assert.equal(Core.stableStringify(local), Core.stableStringify(jsonbLike));
+  assert.notEqual(Core.stableStringify({ queue: ['a', 'b'] }), Core.stableStringify({ queue: ['b', 'a'] }));
+});
+
+test('workspace owner mismatch is detected only when both account IDs are known', () => {
+  assert.equal(Core.isWorkspaceOwnerMismatch('account-old', 'account-new'), true);
+  assert.equal(Core.isWorkspaceOwnerMismatch('same-account', 'same-account'), false);
+  assert.equal(Core.isWorkspaceOwnerMismatch('', 'account-new'), false);
+  assert.equal(Core.isWorkspaceOwnerMismatch('account-old', ''), false);
+  assert.equal(Core.isWorkspaceOwnerMismatch(null, 'account-new'), false);
+});
