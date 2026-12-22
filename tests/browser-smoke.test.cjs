@@ -538,13 +538,13 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
     await frame.locator('#content').getByText('Matematika • Semester 2').waitFor({state:'visible'});
     await frame.locator('#content [data-open-subject="s2-mtk"]').click();
     await frame.locator('#content').getByText('Fase E • Kelas X SMK').waitFor({state:'visible'});
-    await frame.locator('#content').getByText('Persamaan Linear dan Pertidaksamaan').waitFor({state:'visible'});
+    await frame.locator('#content').getByRole('heading', {name:'Persamaan Linear dan Pertidaksamaan'}).waitFor({state:'visible'});
 
     await frame.locator('[data-view="tav"]').last().click();
     await frame.locator('#content').getByText('Jalur Dasar Elektronika dan TAV').waitFor({state:'visible'});
     await frame.locator('#content [data-open-subject="ensiklopedia-komponen"]').click();
     await frame.locator('#content').getByText('Ensiklopedia Komponen Elektronika').waitFor({state:'visible'});
-    await frame.locator('#content').getByText('Kapasitor Elektrolit').waitFor({state:'visible'});
+    await frame.locator('#content').getByRole('heading', {name:'Kapasitor Elektrolit'}).waitFor({state:'visible'});
     
     await frame.locator('#mobileMoreBtn').click();
     await frame.locator('#mobileMoreMenu [data-view="profile"]').click();
@@ -552,7 +552,7 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
     await frame.locator('#content [data-edit-profile="name"]').click();
     await frame.locator('#nexaProfileFieldValue').fill('Learner Updated');
     await frame.locator('#nexaProfileEditDialog button[type="submit"]').click();
-    await frame.locator('#content').getByText('Learner Updated').waitFor({state:'visible'});
+    await frame.locator('#content').getByRole('heading', {name:'Learner Updated'}).waitFor({state:'visible'});
 
     // Generate a valid short PCM WAV in memory to test local-file and IndexedDB paths
     // without downloading copyrighted audio or depending on network services.
