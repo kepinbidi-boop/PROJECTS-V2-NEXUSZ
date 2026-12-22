@@ -69,18 +69,6 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
 
-    // Keep this E2E deterministic and offline: local assets are served normally,
-    // while optional third-party CDN assets are replaced with harmless stubs.
-    await page.addInitScript(() => {
-      window.__authState = {user:{id:"existing-user",email:"existing@example.test"}};
-      localStorage.setItem('nexus_tav_ultra_detail_v2', JSON.stringify({
-        user:{name:'Previous Learner',kelas:'X TEST',absen:'8'},
-        stats:{xp:24,totalStudySeconds:360,todayStudySeconds:60,quizAttempts:2},
-        progress:{oldSubject:{bestScore:75}},
-        notes:{important:'must remain recoverable'}
-      }));
-    });
-
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin === origin) {
@@ -701,6 +689,16 @@ test('browser smoke: fresh signup separates and archives an existing device work
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
+
+    await page.addInitScript(() => {
+      window.__authState = {user:{id:"existing-user",email:"existing@example.test"}};
+      localStorage.setItem('nexus_tav_ultra_detail_v2', JSON.stringify({
+        user:{name:'Previous Learner',kelas:'X TEST',absen:'8'},
+        stats:{xp:24,totalStudySeconds:360,todayStudySeconds:60,quizAttempts:2},
+        progress:{oldSubject:{bestScore:75}},
+        notes:{important:'must remain recoverable'}
+      }));
+    });
 
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
