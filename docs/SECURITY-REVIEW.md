@@ -28,17 +28,28 @@ Leaked-password protection is a separate Auth configuration warning. The connect
 
 Cloud quiz XP now follows a server-validated attempt flow. The browser receives a question snapshot without the correct option, submits one choice per question, and receives correctness and explanations only after submission. The completion transaction locks the attempt, validates one-time submission and expiry, checks the protected answer key, applies the XP tier, and writes the XP ledger. The old browser-callable award RPC is no longer executable by student sessions.
 
-The first database bank contains 52 questions from 13 existing subjects. However, these questions and their answer indices were copied from the original V2 `APP_DATA`, which is still present in the public legacy HTML and public Git history. The Edge Function does not return `correct_option`, but the underlying answers are therefore discoverable by inspecting the public V2 source. Server-side scoring prevents a modified browser from submitting a fabricated score; it does **not** make this question bank secret or provide meaningful anti-cheat.
+The active cloud bank now contains 52 newly authored questions across 13 subjects, stored directly in Supabase and not committed to the public repository. The Edge Function reads only active rows and returns prompts/options; correct indices and explanations are released only after server-side completion. The previous 52 questions copied from V2 `APP_DATA` have been marked inactive in the database. Their keys remain visible in the public legacy V2 source and Git history because local mode still uses that legacy bank, but those inactive rows are not used by the cloud quiz route.
 
-XP is now awarded only once per subject per UTC day; repeat attempts remain available for practice and explanation review but award no additional XP. A user can still earn from other subjects, within the overall daily XP and attempt caps. Treat the current implementation as a server-scored staging prototype, not a secure competitive assessment. Before leaderboard XP is trusted, replace the 52 mirrored questions with a new, reviewed question bank whose answer keys exist only in the private database and are not committed to public HTML, JavaScript, SQL seed files, or Git history. Real-user online/offline and multi-device behavior also needs acceptance testing.
+The replacement bank is freshly authored against the subject topic scope already present in the application. It has not yet been reviewed by the relevant subject teachers or cross-checked against current official teaching modules; treat it as a first private draft, not an exam-ready question set. XP is awarded only once per subject per UTC day; repeat attempts remain available for practice and explanation review but award no additional XP. A user can still earn from other subjects, within the overall daily XP and attempt caps.
+
+Server-side scoring now protects the active cloud bank from direct browser answer-key access, but content quality and real-account acceptance remain open. Real-user start/submit, online/offline, and multi-device behavior still needs testing before production.
 
 ## Required before production
 
-1. Replace the 52 mirrored questions with newly authored/reviewed questions and keep their answer keys out of the public repository and browser assets. Only then treat XP as a meaningful competitive measure.
+1. Have the 52 private questions reviewed by the relevant teachers against the official current modules; revise ambiguous items and add more questions before competitive release. Keep all answer keys and private question-bank payloads out of the public repository and browser assets.
 2. Retain the database advisory-lock admission check for the 20 daily attempt limit and include it in release regression tests.
 3. Re-review the remaining three privileged RPCs and their grants. Do not switch them to `SECURITY INVOKER` blindly; the current browser role intentionally lacks direct write privileges on the underlying tables.
 4. Complete SMTP setup and test real email confirmation and password recovery with a non-owner test account.
-5. Complete real-account, multi-device, online/offline end-to-end tests, including a full verified quiz attempt.
-6. Migrate the staging Worker from the GitHub Raw proxy to Workers Static Assets before production.
+5. Execute the SQL transaction suites recorded below after every schema change.
+6. Complete real-account, multi-device, online/offline end-to-end tests, including a full verified quiz attempt.
+7. Migrate the staging Worker from the GitHub Raw proxy to Workers Static Assets before production.
+
+## Database regression tests
+
+The following database transaction suites were executed against the project on 22 December 2026. Each used synthetic users inside a transaction and ended with `ROLLBACK`; follow-up queries confirmed zero synthetic users, workspace rows, XP rows, and quiz attempts remained.
+
+- `nexus_verified_quiz.test.sql`: **6/6 passed** — server score, repeat-submit idempotency, one award per subject/day, different-subject awards, browser execute denial, and atomic 20-attempt cap.
+- `nexus_xp_integrity.test.sql`: **4/4 passed** — imported XP remains in the personal balance but stays outside verified ranking and cannot be granted through the retired browser RPC.
+- `nexus_online_transaction.test.sql`: **10/10 passed** — one-time import, XP stripping, stale revision rejection, direct-write denial, cross-user isolation, and anonymous-user denial.
 
 This document records a point-in-time review. Re-run Supabase security advisors after every database change.
