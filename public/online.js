@@ -697,11 +697,12 @@
         localWorkspaceDiffersFromCloud = cloudJson !== localJson;
       }
 
-      if (cloud && localWorkspaceDiffersFromCloud) {
-        // Existing-account sign-in should not force users through a confusing
-        // data-source dialog. Cloud is the account's canonical workspace.
-        // Preserve the differing device snapshot in a separate local archive
-        // before applying cloud; never migrate/overwrite cloud implicitly.
+      if (cloud && localWorkspaceDiffersFromCloud &&
+          storedLocalOwner === String(currentUser.id)) {
+        // When this browser explicitly records the same account as the owner,
+        // treat a different local snapshot as stale/unsynced device cache.
+        // Cloud is canonical for normal returning-account sign-in. Archive the
+        // exact local bytes before applying cloud; never overwrite cloud here.
         if (parsedLocal.raw) archiveForeignLocalWorkspace(parsedLocal.raw);
         applyToLegacy(makeDeviceState(cloud.state, local));
         revision = Number(cloud.revision);
