@@ -5,7 +5,9 @@ test('community API rejects unauthenticated requests', {timeout:60000}, async ()
   for (const [path,init] of [
     ['/api/community/me',{}],
     ['/api/community/search?tag=PAI-1234567',{}],
-    ['/api/community/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tag:'PAI-1234567'})}]
+    ['/api/community/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tag:'PAI-1234567'})}],
+    ['/api/community/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'request-id'})}],
+    ['/api/community/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:'other-user'})}]
   ]) {
     const r=await fetch(baseUrl+path,{...init,signal:AbortSignal.timeout(20000)});
     assert.equal(r.status,401,path+' must require a valid Supabase account token');
