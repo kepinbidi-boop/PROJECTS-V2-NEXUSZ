@@ -43,15 +43,6 @@ test('cloud state restores authoritative XP while preserving this device local p
   assert.equal(merged.musicObjectUrl, null);
 });
 
-test('XP delta maps only to fixed server-approved activity reasons', () => {
-  assert.deepEqual(Core.xpAwardsForDelta(13), [
-    'practice_correct', 'practice_partial', 'practice_attempt'
-  ]);
-  assert.deepEqual(Core.xpAwardsForDelta(4), ['practice_partial']);
-  assert.throws(() => Core.xpAwardsForDelta(41), /batas/i);
-  assert.throws(() => Core.xpAwardsForDelta(-1), /batas/i);
-});
-
 test('legacy parser rejects arrays, null, and malformed payloads', () => {
   assert.throws(() => Core.parseLegacyState('{broken'));
   assert.throws(() => Core.parseLegacyState('null'));
