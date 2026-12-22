@@ -8538,7 +8538,7 @@ const DEEP_COURSE_BANK = {
 
             window.__NEXUS_ONLINE_AUTHENTICATED__ = false;
             window.addEventListener('message', (event) => {
-                if (event.origin !== window.location.origin || event.source !== window.parent) return;
+                if (event.origin !== window.location.origin) return;
                 const message = event.data;
                 if (!message || typeof message !== 'object') return;
                 if (message.type === 'nexus-tav:session-mode') {
