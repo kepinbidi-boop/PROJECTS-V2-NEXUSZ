@@ -31,7 +31,7 @@ test('Semester 2 and TAV learning enhancements are wired into the legacy app', (
   for (const lesson of ['Negara Kesatuan Republik Indonesia dan Desentralisasi','Hak Asasi Manusia dan Perlindungan Martabat','Teks Eksposisi dan Argumentasi Berbasis Bukti','Presentasi dan Diskusi Kritis','Giving Instructions and Safety Advice','Recount: Reporting a Past Activity','Barisan dan Deret Aritmetika','Trigonometri pada Segitiga Siku-siku','Pergerakan Nasional dan Perubahan Strategi','Proklamasi dan Pembentukan Negara','Amanah, Adil, dan Tanggung Jawab dalam Kehidupan','Tabayyun dan Etika Informasi','Perencanaan Kebugaran dan Prinsip FITT','Sportivitas, Kerja Sama, dan Strategi Permainan','Data, Representasi, dan Kualitas Informasi','Keamanan Akun dan Privasi Digital','Perubahan Lingkungan dan Pencemaran','Energi, Teknologi, dan Dampak Sosial','Besaran Listrik, Hukum Ohm, dan Daya','Rangkaian Seri, Paralel, dan Pembacaan Skema','Datasheet, Identifikasi, dan ESD']) {
     assert.ok(source.includes(lesson), 'missing course expansion ' + lesson);
   }
-  assert.match(source, /app\\.playMusicUrl = async function/);
+  assert.match(source, /app\.playMusicUrl = async function/);
   assert.match(source, /nexaVerifiedSummaryBridge/);
   assert.match(source, /data-verified-summary/);
 });
