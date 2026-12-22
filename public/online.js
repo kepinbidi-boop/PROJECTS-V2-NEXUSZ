@@ -470,7 +470,17 @@
         frame.addEventListener("load", onLoad, { once: true });
         frame.src = "about:blank";
       });
-      if (context.raw) localStorage.removeItem(KEY);
+      if (context.raw) {
+        localStorage.removeItem(KEY);
+        // Clear through the iframe's Storage object as well. This guards
+        // WebViews that retain a separate browsing-context wrapper during
+        // iframe navigation even when both documents share the same origin.
+        try { frame.contentWindow?.localStorage.removeItem(KEY); }
+        catch (storageError) { console.warn("Could not clear legacy frame storage wrapper:", storageError); }
+        if (localStorage.getItem(KEY) !== null) {
+          throw new Error("Arsip data lama sudah dibuat, tetapi workspace aktif belum bisa dikosongkan. Data asli tetap aman; coba lagi.");
+        }
+      }
       revision = 0;
       serverXp = 0;
       lastLocalXp = 0;
@@ -965,7 +975,7 @@
           localStorage.setItem(NEW_ACCOUNT_MARKER_KEY, String(data.user.id));
           setMessage(authMessage, "Akun dibuat. Periksa email untuk konfirmasi, lalu masuk kembali. Data perangkat lama akan dipisahkan dari workspace akun baru.");
         } else {
-          setMessage(authMessage, "Pendaftaran diproses. Periksa email untuk konfirmasi sebelum masuk.");
+          setMessage(authMessage, "Akun dibuat. Periksa email untuk konfirmasi, lalu masuk kembali. Data perangkat lama akan dipisahkan dari workspace akun baru.");
         }
       } catch (error) {
         setMessage(authMessage, error.message || "Gagal membuat akun.", true);
