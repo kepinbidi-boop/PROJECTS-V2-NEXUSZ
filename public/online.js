@@ -31,6 +31,7 @@
   let workspaceChannel = null;
   let lastSyncedWorkspaceJson = null;
   let syncInFlight = false;
+  let syncRequestedWhileBusy = false;
 
   function setMessage(el, message, isError = false) {
     if (!el) return;
@@ -617,14 +618,18 @@
         setWarning("Belum berhasil menyimpan perubahan ke cloud. Progres lokal tetap ada dan akan dicoba kembali saat ada perubahan berikutnya.");
       }
       console.error("Workspace sync failed:", error);
-    }
     } finally {
       syncInFlight = false;
+      if (syncRequestedWhileBusy) {
+        syncRequestedWhileBusy = false;
+        scheduleSync();
+      }
     }
   }
 
   function scheduleSync() {
     if (!currentUser || syncPaused || isApplyingCloud) return;
+    if (syncInFlight) { syncRequestedWhileBusy = true; return; }
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(() => {
       pendingTimer = null;
