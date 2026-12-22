@@ -5,6 +5,8 @@
   const Config = window.NEXUS_ONLINE_CONFIG || {};
   const KEY = Core?.LEGACY_STORAGE_KEY || "nexus_tav_ultra_detail_v2";
   const PENDING_XP_KEY = "nexus_tav_v3_pending_xp";
+  const NEW_ACCOUNT_MARKER_KEY = "nexus_tav_v3_fresh_signup_user";
+  const DETACHED_DEVICE_BACKUP_PREFIX = "nexus_tav_detached_device_workspace_v1_";
   const $ = (id) => document.getElementById(id);
 
   const authPanel = $("authPanel");
@@ -51,6 +53,7 @@
     authPanel.classList.remove("hidden");
     choicePanel.classList.add("hidden");
     appShell.classList.add("hidden");
+    $("gatewayFooter")?.classList.remove("hidden");
     $("authForm").classList.remove("hidden");
     $("forgotPasswordBtn").classList.remove("hidden");
     $("recoveryPanel").classList.add("hidden");
@@ -62,6 +65,7 @@
     authPanel.classList.remove("hidden");
     choicePanel.classList.add("hidden");
     appShell.classList.add("hidden");
+    $("gatewayFooter")?.classList.remove("hidden");
     $("authForm").classList.add("hidden");
     $("forgotPasswordBtn").classList.add("hidden");
     $("recoveryPanel").classList.remove("hidden");
@@ -74,17 +78,20 @@
     choiceContext = context;
     authPanel.classList.add("hidden");
     appShell.classList.add("hidden");
+    $("gatewayFooter")?.classList.remove("hidden");
     choicePanel.classList.remove("hidden");
     $("choiceTitle").textContent = title;
     $("choiceDescription").textContent = description;
     setMessage(choiceMessage, "");
     $("useCloudBtn").classList.toggle("hidden", !context.hasCloud);
     $("useDeviceBtn").classList.toggle("hidden", !context.hasLocal);
+    $("startFreshBtn")?.classList.toggle("hidden", !(context.freshAccount && (context.hasLocal || context.raw)));
   }
 
   function showApp() {
     authPanel.classList.add("hidden");
     choicePanel.classList.add("hidden");
+    $("gatewayFooter")?.classList.add("hidden");
     appShell.classList.remove("hidden");
     $("accountLabel").textContent = currentUser?.email || "Akun terhubung";
     $("cloudControls").classList.toggle("hidden", !currentUser);
@@ -391,6 +398,7 @@
       revision = Number(cloud.revision);
       applyToLegacy(state);
       subscribeWorkspaceRealtime(currentUser.id);
+      localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
       setWarning("Progres tersinkron dari cloud. Foto profil dan file musik yang tersimpan di perangkat tidak dipindahkan otomatis.");
     } catch (error) {
       setMessage(choiceMessage, error.message || "Gagal memuat data cloud.", true);
@@ -415,12 +423,47 @@
       const state = Core.mergeForDevice(Core.sanitizeForCloud(local), serverXp, local);
       applyToLegacy(state);
       subscribeWorkspaceRealtime(currentUser.id);
+      localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
       setWarning("Data perangkat berhasil dimasukkan ke akun. Saldo XP tetap mengikuti ledger akun cloud; angka XP di file lokal tidak dapat menambah atau mengganti XP cloud. File musik IndexedDB tetap berada di perangkat asal.");
     } catch (error) {
       setMessage(choiceMessage, error.message || "Migrasi data gagal.", true);
     }
   }
 
+
+  async function startFreshWorkspace() {
+    const context = choiceContext;
+    if (!context?.freshAccount || !(context.local || context.raw)) return;
+    const proceed = confirm(
+      "Akun baru akan dimulai dengan workspace cloud kosong. Progres lama pada perangkat ini akan dipindahkan ke arsip lokal dan diunduh sebagai cadangan. Progres lama tidak akan dihapus dari arsip. Lanjutkan?"
+    );
+    if (!proceed) return;
+
+    try {
+      if (context.raw) {
+        const stamp = new Date().toISOString().replace(/[^0-9]/g, "").slice(0, 14);
+        const archiveKey = DETACHED_DEVICE_BACKUP_PREFIX + stamp;
+        // Archive first. If storage is full, stop without removing the original data.
+        localStorage.setItem(archiveKey, context.raw);
+        downloadLocalRecovery(context.raw, "akun-baru");
+        localStorage.removeItem(KEY);
+      }
+      revision = 0;
+      serverXp = 0;
+      lastLocalXp = 0;
+      syncPaused = false;
+      lastSyncedWorkspaceJson = null;
+      localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
+      showApp();
+      frame.src = "/legacy/index.html";
+      subscribeWorkspaceRealtime(currentUser.id);
+      setSync("Workspace baru siap", "ok");
+      setWarning("Akun baru memakai workspace cloud kosong. Data perangkat sebelumnya tetap tersimpan dalam arsip lokal dan file cadangan; buka menu Apresiasi Developer untuk mengekspor arsip tersebut.");
+    } catch (error) {
+      console.error("Could not preserve the previous device workspace:", error);
+      setMessage(choiceMessage, "Cadangan lokal tidak berhasil disimpan. Data lama tidak dihapus. Kosongkan ruang penyimpanan atau unduh cadangan melalui browser, lalu coba lagi.", true);
+    }
+  }
 
   async function applyRealtimeWorkspaceChange(payload, userId) {
     const incomingRevision = Number(payload?.new?.revision || 0);
@@ -513,8 +556,10 @@
     lastSyncedWorkspaceJson = null;
   }
 
-  async function bootAuthenticatedSession(session) {
+  async function bootAuthenticatedSession(session, options = {}) {
     if (passwordRecoveryMode || activeSessionBoot) return;
+    const freshAccount = options.freshAccount === true ||
+      localStorage.getItem(NEW_ACCOUNT_MARKER_KEY) === String(session?.user?.id || "");
     activeSessionBoot = true;
     currentUser = session.user;
     setMessage(authMessage, "");
@@ -523,7 +568,13 @@
       const [cloud, xpTotal, parsedLocal] = await Promise.all([
         readWorkspace(),
         readXpTotal(),
-        Promise.resolve(parseLocal())
+        Promise.resolve().then(() => {
+          try { return parseLocal(); }
+          catch (error) {
+            if (!freshAccount) throw error;
+            return { raw: localStorage.getItem(KEY), state: null, parseError: error };
+          }
+        })
       ]);
       // A password-recovery callback can arrive while the account bootstrap
       // requests are in flight. Never let that bootstrap replace the recovery UI.
@@ -546,10 +597,17 @@
       }
 
       if (cloud) {
+        localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
         applyToLegacy(makeDeviceState(cloud.state, local));
         revision = Number(cloud.revision);
         subscribeWorkspaceRealtime(currentUser.id);
         setWarning("Akun aktif. File musik dan foto profil tetap lokal pada setiap perangkat.");
+      } else if (freshAccount && parsedLocal.raw) {
+        showChoice(
+          "Akun baru siap — data perangkat lama ditemukan",
+          "Akun sudah berhasil dibuat. Perangkat ini masih menyimpan progres dari sesi sebelumnya. Kamu dapat memulai workspace cloud yang benar-benar baru tanpa mencampur progres tersebut, atau memilih untuk memigrasikan data lokal. Progres lama akan dicadangkan sebelum perubahan.",
+          { hasCloud: false, hasLocal: Boolean(local), local, raw: parsedLocal.raw, freshAccount: true }
+        );
       } else if (local) {
         showChoice(
           "Migrasikan progres perangkat?",
@@ -559,6 +617,7 @@
       } else {
         revision = 0;
         lastLocalXp = 0;
+        localStorage.removeItem(NEW_ACCOUNT_MARKER_KEY);
         showApp();
         frame.src = "/legacy/index.html";
         setSync("Akun siap — menunggu aktivitas", "ok");
@@ -837,7 +896,9 @@
       try {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        await bootAuthenticatedSession(data.session);
+        await bootAuthenticatedSession(data.session, {
+          freshAccount: localStorage.getItem(NEW_ACCOUNT_MARKER_KEY) === String(data.session?.user?.id || "")
+        });
       } catch (error) {
         setMessage(authMessage, error.message || "Gagal masuk.", true);
       } finally {
@@ -862,7 +923,8 @@
           options: { emailRedirectTo: window.location.origin + "/" }
         });
         if (error) throw error;
-        if (data.session) await bootAuthenticatedSession(data.session);
+        if (data.user?.id) localStorage.setItem(NEW_ACCOUNT_MARKER_KEY, String(data.user.id));
+        if (data.session) await bootAuthenticatedSession(data.session, { freshAccount: true });
         else setMessage(authMessage, "Akun dibuat. Periksa email untuk konfirmasi, lalu masuk kembali.");
       } catch (error) {
         setMessage(authMessage, error.message || "Gagal membuat akun.", true);
@@ -938,7 +1000,9 @@
         unsubscribeWorkspaceRealtime();
         showAuth("Sesi akun telah berakhir.");
       } else if (event === "SIGNED_IN" && session && !passwordRecoveryMode && !activeSessionBoot && !currentUser) {
-        setTimeout(() => bootAuthenticatedSession(session), 0);
+        setTimeout(() => bootAuthenticatedSession(session, {
+          freshAccount: localStorage.getItem(NEW_ACCOUNT_MARKER_KEY) === String(session.user.id)
+        }), 0);
       }
     });
 
@@ -948,7 +1012,9 @@
         return;
       }
       if (passwordRecoveryMode) showPasswordRecovery();
-      else if (data.session) bootAuthenticatedSession(data.session);
+      else if (data.session) bootAuthenticatedSession(data.session, {
+        freshAccount: localStorage.getItem(NEW_ACCOUNT_MARKER_KEY) === String(data.session.user.id)
+      });
       else showAuth();
     }).catch(error => showAuth(error.message || "Gagal memeriksa sesi akun."));
   }
@@ -996,6 +1062,7 @@
     }
   });
 
+  $("startFreshBtn")?.addEventListener("click", startFreshWorkspace);
   $("refreshCloudBtn").addEventListener("click", refreshFromCloud);
   $("localModeBtn").addEventListener("click", enableLocalMode);
 
