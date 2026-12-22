@@ -59,7 +59,11 @@ test('beta account recovery and interface regressions remain covered', () => {
   assert.match(online, /Kembali ke login/);
 
   // A fresh account may only start clean when it has no cloud workspace.
-  assert.match(online, /context\.freshAccount && !context\.hasCloud/);
+  assert.match(online, /\(context\.freshAccount \|\| context\.localBelongsToAnotherAccount\) && !context\.hasCloud/);
+  assert.match(online, /Core\.stableStringify\(cloud\.state\)/);
+  assert.match(online, /Core\.isWorkspaceOwnerMismatch\(storedLocalOwner, session\?\.user\?\.id\)/);
+  assert.match(online, /archiveForeignLocalWorkspace\(parsedLocal\.raw\)/);
+  assert.match(online, /nexus_tav_v3_workspace_owner_v1/);
   assert.match(online, /Akun baru siap — data perangkat lama ditemukan/);
   assert.match(online, /DETACHED_DEVICE_BACKUP_PREFIX \+ stamp/);
   assert.match(online, /8000\)/);
