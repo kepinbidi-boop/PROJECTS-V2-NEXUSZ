@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Nexus TAV — platform belajar dengan penyimpanan cloud dan dukungan perangkat.">
+  <title>Nexus TAV — Online Learning Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/online.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+  <script defer src="/config.js"></script>
+  <script defer src="/online-core.js"></script>
+  <script defer src="/online.js"></script>
+</head>
+<body>
+  <main id="gateway" class="gateway">
+    <section id="authPanel" class="auth-card">
+      <div class="brand-mark">N</div>
+      <p class="eyebrow">ULTRA DETAIL LEARNING HUB</p>
+      <h1>Nexus TAV</h1>
+      <p class="intro">Belajar, simpan progres, dan lanjutkan dari perangkat lain. Akun cloud menjaga data belajar tetap terhubung.</p>
+      <div class="feature-row">
+        <span>Cloud progress</span><span>Backup recovery</span><span>Offline-friendly</span>
+      </div>
+      <form id="authForm" autocomplete="on">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="nama@email.com">
+        <label for="password">Kata sandi</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="Minimal 8 karakter">
+        <div class="auth-actions">
+          <button id="signInBtn" type="submit" class="primary">Masuk</button>
+          <button id="signUpBtn" type="button" class="secondary">Buat akun</button>
+        </div>
+      </form>
+      <p id="authMessage" class="message" role="status" aria-live="polite"></p>
+      <div id="backendNotice" class="notice hidden"></div>
+      <button id="localModeBtn" type="button" class="local-link">Buka versi lokal (tanpa sinkronisasi cloud)</button>
+      <p class="fine-print">Jangan gunakan kata sandi yang sama dengan akun penting lainnya.</p>
+    </section>
+
+    <section id="choicePanel" class="choice-card hidden">
+      <p class="eyebrow">PERSIAPAN DATA</p>
+      <h2 id="choiceTitle">Pilih data belajar</h2>
+      <p id="choiceDescription" class="intro"></p>
+      <div class="choice-actions">
+        <button id="useCloudBtn" class="primary" type="button">Gunakan data cloud</button>
+        <button id="useDeviceBtn" class="secondary" type="button">Gunakan data perangkat ini</button>
+      </div>
+      <button id="cancelChoiceBtn" type="button" class="local-link">Kembali</button>
+      <p id="choiceMessage" class="message" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <section id="appShell" class="app-shell hidden">
+    <header class="online-bar">
+      <div class="bar-brand"><span class="small-mark">N</span><div><strong>Nexus TAV</strong><small>ONLINE WORKSPACE</small></div></div>
+      <div class="bar-right">
+        <span id="syncStatus" class="sync-status"><i></i> Menyiapkan akun</span>
+        <span id="accountLabel" class="account-label"></span>
+        <button id="refreshCloudBtn" type="button" class="bar-btn">Muat cloud</button>
+        <button id="signOutBtn" type="button" class="bar-btn danger">Keluar akun</button>
+      </div>
+    </header>
+    <div id="syncWarning" class="sync-warning hidden" role="status"></div>
+    <iframe id="legacyFrame" title="Nexus TAV learning application" src="/legacy/index.html" loading="eager"></iframe>
+  </section>
+
+  <noscript><p class="noscript">Nexus TAV Online membutuhkan JavaScript aktif.</p></noscript>
+</body>
+</html>
