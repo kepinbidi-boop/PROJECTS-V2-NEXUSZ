@@ -189,6 +189,32 @@
     }
   }
 
+  function searchWorkspace(query) {
+    const needle = String(query || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("id").trim();
+    if (!needle || needle.length < 2) return [];
+    const cloud = choiceContext?.cloud?.state;
+    const parsed = (() => { try { return parseLocal().state; } catch { return null; } })();
+    const state = parsed || cloud;
+    const subjects = Array.isArray(state?.subjects) ? state.subjects : [];
+    const results = [];
+    for (const subject of subjects) {
+      const lessons = Array.isArray(subject.lessons) ? subject.lessons : [];
+      const subjectTitle = String(subject.title || subject.name || subject.id || "");
+      if (subjectTitle.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("id").includes(needle)) {
+        results.push({ type: "subject", id: String(subject.id || ""), title: subjectTitle, excerpt: "Mapel dan materi terkait", subjectId: String(subject.id || "") });
+      }
+      for (const lesson of lessons) {
+        const title = String(lesson.title || lesson.name || "");
+        const text = [title, lesson.summary, lesson.content, ...(Array.isArray(lesson.keywords) ? lesson.keywords : [])].filter(Boolean).join(" ");
+        if (text.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("id").includes(needle)) {
+          results.push({ type: "lesson", id: String(lesson.id || ""), title, excerpt: String(lesson.summary || lesson.content || "").replace(/<[^>]*>/g, "").slice(0, 220), subjectId: String(subject.id || ""), subjectTitle });
+        }
+        if (results.length >= 30) return results;
+      }
+    }
+    return results;
+  }
+
   function parseLocal() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { raw: null, state: null };
@@ -812,28 +838,26 @@
         // cloud-state application writes through this frame's Storage object
         // and performs one explicit navigation, avoiding a duplicate reload.
         try { legacyWindow.location.reload(); } catch (error) {
-          console.error("Legacy state refresh failed:", error);
-        }
-      });
-    } catch (error) {
-      console.warn("Could not attach legacy storage listener:", error);
+        if (event.data.type === "nexus-tav:xp-award") {
+      console.warn("Ignored browser-originated XP message; cloud XP requires a verified quiz.");
+      return;
     }
-  }
 
-  frame.addEventListener("load", () => {
-    attachLegacyStorageReconciliation();
-    sendSessionMode();
-    resumePendingXp();
+    if (!currentUser) return;
+    if (event.data.type === "nexus-tav:verified-quiz-start") {
+      void handleVerifiedQuizStart(event.data.requestId, event.data.subjectId);
+    } else if (event.data.type === "nexus-tav:verified-quiz-submit") {
+      void handleVerifiedQuizSubmit(
+        event.data.requestId,
+        event.data.attemptId,
+        event.data.answers
+      );
+    } else if (event.data.type === "nexus-tav:verified-quiz-summary") {
+      void handleVerifiedQuizSummary(event.data.requestId);
+    }
   });
-  attachLegacyStorageReconciliation();
 
-  $("useCloudBtn").addEventListener("click", useCloudData);
-  $("useDeviceBtn").addEventListener("click", useDeviceData);
-  $("cancelChoiceBtn").addEventListener("click", signOut);
-  $("signOutBtn").addEventListener("click", signOut);
-  $("exportCloudBtn").addEventListener("click", () => {
-    exportCloudBackup().catch(error => {
-      console.error("Cloud export failed:", error);
+     console.error("Cloud export failed:", error);
       setWarning("Ekspor cloud gagal: " + (error.message || "kesalahan tidak diketahui"));
     });
   });
