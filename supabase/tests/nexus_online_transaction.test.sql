@@ -72,6 +72,22 @@ begin
     insert into pg_temp.v3_test_results values ('stale workspace revision rejected', true, 'revision conflict returned');
   end;
 
+  begin
+    insert into public.user_workspaces(user_id,state,revision)
+    values (auth.uid(),'{"client_write":true}'::jsonb,1);
+    insert into pg_temp.v3_test_results values ('direct workspace table write denied', false, 'direct insert unexpectedly succeeded');
+  exception when insufficient_privilege then
+    insert into pg_temp.v3_test_results values ('direct workspace table write denied', true, 'table DML is revoked; use RPC');
+  end;
+
+  begin
+    insert into public.xp_events(user_id,event_id,reason,points)
+    values (auth.uid(),'66666666-6666-4666-8666-666666666666'::uuid,'practice_correct',8);
+    insert into pg_temp.v3_test_results values ('direct XP ledger write denied', false, 'direct insert unexpectedly succeeded');
+  exception when insufficient_privilege then
+    insert into pg_temp.v3_test_results values ('direct XP ledger write denied', true, 'table DML is revoked; use RPC');
+  end;
+
   perform set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated","is_anonymous":false}',true);
   perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
   select count(*) into v_count from public.user_workspaces;
