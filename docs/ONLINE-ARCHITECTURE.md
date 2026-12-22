@@ -3,44 +3,38 @@
 ## Staging entry point
 - Public staging URL: https://nexus-tav-v3.nexus-tav-online.workers.dev/
 - Cloudflare Worker: `nexus-tav-v3`; source tracked at `cloudflare/worker.js`.
-- Current staging Worker is a pinned GitHub Raw proxy for the assets at commit `a3047a270836ff2c030b2276ae771efa926eed98`. This is a bootstrap/staging arrangement, not a production static-asset deployment. Before production, package the files as Cloudflare Workers Static Assets and remove the runtime GitHub Raw dependency.
-- A Cloudflare Pages Git integration attempt returned provider-side internal installation error; no Pages project was created.
+- Current staging Worker is a pinned GitHub Raw proxy, not yet a self-contained Workers Static Assets build. Replace before production.
 
 ## Migration-safe application shell
-- The V2 learning application remains the source of the existing screens and learning content.
-- A byte-for-byte legacy copy is served at `/legacy/index.html`.
-- The V3 shell provides account login, signup, local/cloud source selection, and hosts the legacy app in a same-origin iframe.
-- Parent page observes changes to the existing LocalStorage key `nexus_tav_ultra_detail_v2` and syncs a sanitized snapshot.
-- V2.1 Stability remains the fallback branch.
+- V2 learning screens and content remain unchanged in `public/legacy/index.html`.
+- V3 gateway offers account login/signup, local/cloud source selection, sync status, and a same-origin iframe for the legacy app.
+- The legacy source uses LocalStorage key `nexus_tav_ultra_detail_v2`; the V3 parent detects writes and synchronizes a sanitized copy.
+- Parent-side reconciliation can reload the legacy iframe so offline XP queue retries and cloud restores become visible in the V2 in-memory interface.
+- V2.1 Stability remains the fallback.
 
-## Runtime and trust boundaries
-- Cloudflare Workers serves the staging origin. Supabase Auth + PostgreSQL stores account identity, cloud workspace state, and XP events.
-- Browser code uses only the Supabase publishable key. No service-role/secret key is shipped to users.
-- Every cloud-owned table has RLS and user ownership rules.
-- Anonymous-auth users are rejected by restrictive RLS policies and privileged RPC checks; regular registered accounts are required.
-- Workspace writes go through a constrained RPC with optimistic revision checks. Client XP and device-only media fields are stripped.
-- XP is a separate append-only event ledger. RPC accepts fixed activity reasons, assigns fixed values, deduplicates event IDs, and caps at 25 events per user per database day.
-- The current legacy compatibility bridge detects the local XP delta. A modified client can still imitate fixed event reasons up to the daily cap. This limits abuse but does not prove quiz completion; leaderboard XP is gamification, not a proctored assessment. A later release must issue quiz attempts from a trusted server and validate answers there.
-- Profile photos, music blobs, object URLs and IndexedDB track IDs remain device-local in this stage.
+## Cloud data model
+- Supabase Auth + PostgreSQL is the source of truth for account identity, cloud workspace and XP ledger.
+- The cloud workspace preserves the V2 study state, including lesson progress, notes, favorites, practice answers, study statistics, game stats and other inputs used to calculate legacy achievements.
+- V2 `getAchievements()` derives badges from those synchronized study fields; it is not yet a separate server-issued achievement ledger. The profile-photo achievement is device-specific because photos remain local.
+- `xp_events` is a separate append-only ledger. XP is excluded from editable workspace JSON.
+- Workspace writes use an ownership-checked SECURITY DEFINER RPC with a locked search_path and optimistic revision checks.
+- RPC accepts only fixed XP reasons (+8/+4/+1), de-duplicates event UUIDs and caps awards at 25 per user per database day.
+- The current V2 bridge detects the resulting local XP delta. A modified browser can imitate these fixed events up to the daily cap. This is an abuse limit, not proof of correct quiz answers; XP is still gamification, not proctored assessment.
+- Anonymous-auth users are rejected by explicit JWT is_anonymous checks in both RLS and privileged RPCs.
 
-## Sync behavior
-- Local learning state remains the V2 JSON model in LocalStorage; the adapter caches it locally.
-- Cloud payload removes `stats.xp`, local photo, and local music properties.
-- Server returns a monotonic revision. Writes compare expected revision; stale writers are rejected rather than overwriting newer cloud state.
-- On a revision conflict, auto-sync pauses and the learner must choose to load cloud or overwrite after downloading a local recovery file.
-- Pending XP awards are queued with UUID idempotency keys and retried after reconnect.
+## Sync and recovery
+- LocalState stays in LocalStorage as V2-compatible cache.
+- Cloud sanitizer strips client XP, local profile photo and device-local music blob/object URL metadata.
+- Server returns a monotonic workspace revision. Stale writes are rejected rather than overwriting another device.
+- Revision conflict pauses sync until learner explicitly loads cloud or overwrites after a local recovery download.
+- XP event queue uses stable UUID event IDs and retries when connectivity returns.
+- V2 raw state is not deleted during migration. Local export/import remains available in the legacy app; cloud writes observe the imported LocalStorage state.
+- Music bytes in IndexedDB store `nexus_tav_music_library_v1/tracks` are not migrated in this release.
 
-## Legacy migration and recovery
-- First sign-in checks for existing local V2 data. Learner can choose cloud or device state.
-- Raw LocalStorage bytes are downloaded before importing or overwriting.
-- One DB transaction creates a cloud workspace and records historical XP once; existing local data is not deleted.
-- IndexedDB music bytes are not migrated in this stage; moving its metadata is not proof that file blobs were moved.
-
-## Release gates still required
-- Set Supabase Auth Site URL and Redirect URL allowlist for the Workers staging URL and production domain.
-- Verify actual email signup confirmation and password login with a real test account.
-- Browser test multi-device save/sync, XP idempotency, import conflict, offline queue, and sign-out.
-- Move from GitHub Raw proxy to immutable Workers Static Assets bundle.
-- Add proper server-issued practice attempts before treating XP as tamper-resistant.
-- Add migration/backup for IndexedDB music and device photos.
-- Run RLS isolation tests, Supabase advisors, E2E tests and rollback verification before public production.
+## Hosting and launch gates
+- Current Worker fetches pinned GitHub Raw assets; package into Workers Static Assets before production.
+- Supabase Auth Site URL and Redirect URLs must include the staging origin `https://nexus-tav-v3.nexus-tav-online.workers.dev/` before real email confirmation flow is relied upon.
+- Actual account signup/login, second-device sync, offline retry and complete import/export round-trip still need acceptance with a real test account.
+- No custom production domain has been configured.
+- Add server-issued quiz attempts before claiming XP is tamper-resistant; add a dedicated achievement ledger if authoritative cross-device unlock records are required.
+- Run Supabase advisors, browser E2E, RLS isolation and rollback tests before production.

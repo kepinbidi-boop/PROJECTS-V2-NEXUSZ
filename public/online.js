@@ -200,7 +200,7 @@
 
       const state = Core.mergeForDevice(Core.sanitizeForCloud(local), serverXp, local);
       applyToLegacy(state);
-      setWarning("Data perangkat berhasil dimasukkan ke akun. File musik IndexedDB tetap berada di perangkat asal dan tidak ikut dipindahkan.");
+      setWarning("Data perangkat berhasil dimasukkan ke akun. Saldo XP tetap mengikuti ledger akun cloud; angka XP di file lokal tidak dapat menambah atau mengganti XP cloud. File musik IndexedDB tetap berada di perangkat asal.");
     } catch (error) {
       setMessage(choiceMessage, error.message || "Migrasi data gagal.", true);
     }
@@ -482,6 +482,28 @@
       else showAuth();
     }).catch(error => showAuth(error.message || "Gagal memeriksa sesi akun."));
   }
+
+  function attachLegacyStorageReconciliation() {
+    try {
+      const legacyWindow = frame.contentWindow;
+      if (!legacyWindow || legacyWindow.__NEXUS_STORAGE_RECONCILIATION_INSTALLED) return;
+      legacyWindow.__NEXUS_STORAGE_RECONCILIATION_INSTALLED = true;
+      legacyWindow.addEventListener("storage", event => {
+        if (event.key !== KEY) return;
+        // Parent-side cloud reconciliation writes LocalStorage in a different
+        // browsing context. Reload the legacy app so in-memory V2 state and XP
+        // reflect the reconciled value after offline retries or cloud reload.
+        try { legacyWindow.location.reload(); } catch (error) {
+          console.error("Legacy state refresh failed:", error);
+        }
+      });
+    } catch (error) {
+      console.warn("Could not attach legacy storage listener:", error);
+    }
+  }
+
+  frame.addEventListener("load", attachLegacyStorageReconciliation);
+  attachLegacyStorageReconciliation();
 
   $("useCloudBtn").addEventListener("click", useCloudData);
   $("useDeviceBtn").addEventListener("click", useDeviceData);

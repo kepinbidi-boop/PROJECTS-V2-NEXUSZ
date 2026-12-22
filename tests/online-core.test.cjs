@@ -68,3 +68,23 @@ test('legacy migration only treats meaningful learning data as importable', () =
   assert.equal(Core.hasMeaningfulLegacyData({ user: null, stats: { xp: 0 }, progress: {} }), false);
   assert.equal(Core.hasMeaningfulLegacyData({ user: { name: 'A' } }), true);
 });
+
+test('cloud sanitizer preserves progress inputs used by derived achievements', () => {
+  const state = {
+    stats: { xp: 12, totalStudySeconds: 7200, quizAttempts: 3, streak: 5, totalLogins: 8 },
+    progress: { math: { opened: true, bestScore: 85 }, english: { opened: true, bestScore: 75 } },
+    practiceAnswers: { a: 'answer one', b: 'answer two', c: 'answer three' },
+    notes: { math: 'note one', english: 'note two' },
+    favorites: ['math', 'english'],
+    gameStats: { played: 2, bestScore: 90 }
+  };
+  const cloud = Core.sanitizeForCloud(state);
+  assert.equal(cloud.stats.xp, undefined);
+  assert.equal(cloud.stats.totalStudySeconds, 7200);
+  assert.equal(cloud.stats.quizAttempts, 3);
+  assert.deepEqual(cloud.progress, state.progress);
+  assert.deepEqual(cloud.practiceAnswers, state.practiceAnswers);
+  assert.deepEqual(cloud.notes, state.notes);
+  assert.deepEqual(cloud.favorites, state.favorites);
+  assert.deepEqual(cloud.gameStats, state.gameStats);
+});
