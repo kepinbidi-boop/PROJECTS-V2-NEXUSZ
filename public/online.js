@@ -86,6 +86,7 @@
     $("useCloudBtn").classList.toggle("hidden", !context.hasCloud);
     $("useDeviceBtn").classList.toggle("hidden", !context.hasLocal);
     $("startFreshBtn")?.classList.toggle("hidden", !(context.freshAccount && (context.hasLocal || context.raw)));
+    $("createAnotherAccountBtn")?.classList.toggle("hidden", !currentUser);
   }
 
   function showApp() {
@@ -846,6 +847,18 @@
     }
   }
 
+  async function createAnotherAccount() {
+    if (!currentUser || !client) return;
+    const confirmed = confirm(
+      "Kamu akan keluar dari akun saat ini. Data cloud akun lama TIDAK dihapus, dan data perangkat tetap disimpan. Setelah keluar, kamu bisa membuat akun baru. Lanjutkan?"
+    );
+    if (!confirmed) return;
+    await signOut();
+    if (!currentUser) {
+      setMessage(authMessage, "Kamu sudah keluar. Masukkan email dan kata sandi untuk membuat akun baru. Data cloud akun lama tetap aman dan tidak dihapus.");
+    }
+  }
+
   async function signOut() {
     if (!client) return;
     const { error } = await client.auth.signOut();
@@ -1063,6 +1076,8 @@
   });
 
   $("startFreshBtn")?.addEventListener("click", startFreshWorkspace);
+  $("createAnotherAccountBtn")?.addEventListener("click", createAnotherAccount);
+  $("signOutBtn").addEventListener("click", signOut);
   $("refreshCloudBtn").addEventListener("click", refreshFromCloud);
   $("localModeBtn").addEventListener("click", enableLocalMode);
 
