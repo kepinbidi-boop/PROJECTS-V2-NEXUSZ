@@ -73,7 +73,7 @@ function mediaTitle(m){return m.title||m.canonicalTitle||"Untitled";}
 function cover(m){return safeImage(m.cover||"");}
 function mapKitsu(x,type){const a=x.attributes||{};const title=(a.titles&& (a.titles.en||a.titles.en_jp||a.titles.ja_jp))||a.canonicalTitle||"Untitled";return {id:"kitsu-"+type+"-"+x.id,externalId:String(x.id),provider:"Kitsu",type:type,title:title,altTitle:a.canonicalTitle||"",synopsis:plain(a.synopsis||a.description||"No synopsis provided."),cover:(a.posterImage&& (a.posterImage.large||a.posterImage.medium||a.posterImage.small))||"",rating:a.averageRating?Math.round(Number(a.averageRating)/10*10)/10:null,episodes:a.episodeCount||null,chapters:a.chapterCount||null,year:a.startDate?String(a.startDate).slice(0,4):"",status:a.status||"",url:"https://kitsu.io/"+(type==="anime"?"anime/":"manga/")+a.slug};}
 async function api(path,signal){const r=await fetch(KITSU+path,{headers:{Accept:"application/vnd.api+json"},signal:signal});if(!r.ok){if(r.status===429)throw new Error("Kitsu sedang membatasi permintaan. Coba lagi sebentar.");throw new Error("Katalog tidak dapat dijangkau ("+r.status+").");}return r.json();}
-async function searchCatalog(q,type){state.loading=true;render();try{const endpoint=type==="manga"?"manga":"anime";const p="/"+endpoint+"?filter%5Btext%5D="+encodeURIComponent(q)+"&page%5Blimit%5D=18&sort=-userCount";const result=await api(p);state.catalog=(result.data||[]).map(x=>mapKitsu(x,type));}catch(e){state.catalog=[];toast(e.message||"Pencarian gagal.");}finally{state.loading=false;render();}}
+async function searchCatalog(q,type){state.loading=true;render();try{const endpoint=type==="manga"?"manga":"anime";const p="/"+endpoint+"?filter%5Btext%5D="+encodeURIComponent(q)+"&page%5Blimit%5D=18&sort=-userCount";const result=await api(p);state.catalog=(result.data||[]).map(x=>mapKitsu(x,type));}catch(e){state.catalog=[];toast(e.message||"Pencarian gagal.");}finally{state.loading=false;render();updateAddResults();}}
 async function loadTrending(){state.loading=true;render();try{const result=await api("/anime?sort=-userCount&page%5Blimit%5D=10");state.catalog=(result.data||[]).map(x=>mapKitsu(x,"anime"));}catch(e){state.catalog=[];}finally{state.loading=false;render();}}
 function stats(){const all=data.library;return {total:all.length,watching:all.filter(x=>x.status==="watching").length,completed:all.filter(x=>x.status==="completed").length,reading:all.filter(x=>x.status==="reading").length,plan:all.filter(x=>x.status==="planned").length};}
 function empty(icon,title,desc,button,action){return '<div class="empty-state"><div class="empty-icon">'+icon+'</div><strong>'+title+'</strong><p>'+desc+'</p>'+(button?'<button class="button small" data-action="'+action+'">'+button+'</button>':"")+'</div>';}
@@ -123,10 +123,12 @@ document.addEventListener("click",e=>{if(e.target.id==="discoverSearch"){state.q
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="addQuery"){const q=e.target.value.trim();if(q){const t=document.getElementById("addType").value;if(t==="novel")return;state.query=q;searchCatalog(q,t);const results=document.getElementById("addResults");if(results)results.innerHTML="Searching catalogue...";}}});
 document.addEventListener("change",e=>{if(e.target.id==="addType"){state.category=e.target.value;}}); 
 document.addEventListener("click",e=>{const card=e.target.closest("#addResults [data-catalog-add]");if(card){const m=state.catalog.find(x=>x.id===card.dataset.catalogAdd);if(m)saveFromCatalog(m);}});
-const originalRender=render;
-function renderWithAddResults(){originalRender();}
-const observer=new MutationObserver(()=>{const results=document.getElementById("addResults");if(results&&state.catalog.length){results.innerHTML=state.catalog.slice(0,6).map(m=>'<article class="media-card" data-catalog-add="'+esc(m.id)+'"><div class="poster">'+poster(m)+'</div><div class="media-info"><div class="media-title">'+esc(mediaTitle(m))+'</div><div class="media-sub"><span>'+esc(m.type)+'</span><span class="rating">'+(m.rating?"★ "+esc(m.rating):"")+'</span></div></div></article>').join("");}});
-observer.observe(document.getElementById("modalBody"),{childList:true,subtree:true});
+function updateAddResults(){
+const results=document.getElementById("addResults");
+if(!results)return;
+if(state.loading){results.innerHTML='<div class="source-note">Searching catalogue…</div>';return;}
+results.innerHTML=state.catalog.slice(0,6).map(m=>'<article class="media-card" data-catalog-add="'+esc(m.id)+'"><div class="poster">'+poster(m)+'</div><div class="media-info"><div class="media-title">'+esc(mediaTitle(m))+'</div><div class="media-sub"><span>'+esc(m.type)+'</span><span class="rating">'+(m.rating?"★ "+esc(m.rating):"")+'</span></div></div></article>').join("") || '<div class="source-note">No result yet. Try another title or add it manually.</div>';
+}
 render();loadTrending();
 if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 })();
