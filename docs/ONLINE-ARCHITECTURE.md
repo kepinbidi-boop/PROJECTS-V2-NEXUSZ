@@ -6,7 +6,9 @@
 - The 17 named website routes are attached through Cloudflare Workers Static Assets: gateway, CSS/config/JS modules, legacy learning app, learning enhancements, favicon, about, privacy, terms, editorial and community pages.
 - D1 `COMMUNITY_DB` and static asset `ASSETS` bindings are attached to the same Worker.
 - `/` and `/api/community/*` are Worker-first. The root handler explicitly fetches `/index.html`; other matching files are served directly by the static asset layer.
-- The live Worker retains a defensive GitHub Raw fallback for a missing mapped asset; normal known-page requests should match the 17-file static bundle and not require that fallback. Remove the fallback in the deployed Worker source after the final live smoke test.
+- Root HTML handling is `none` so the Worker can map `/` to `/index.html` without a Cloudflare auto-trailing-slash redirect loop.
+- `cloudflare/_headers` is the source of truth for response security headers and is included as a `_headers` text module in each Worker version upload; do not replace the Worker module list without carrying this module forward.
+- The current Worker source fetches static pages through `ASSETS`; the old GitHub Raw fallback has been removed.
 
 ## Migration-safe app shell
 - V2 learning screens/content stay unchanged in `public/legacy/index.html`.
@@ -32,8 +34,9 @@
 - Music blobs in IndexedDB store `nexus_tav_music_library_v1/tracks` and profile photos remain device-local in this release.
 
 ## Hosting and launch gates
-- Cloudflare Worker version 34 serves 100% staging traffic; all 17 named public routes are present in the native Static Assets manifest.
-- Static headers include CSP, nosniff, referrer policy, frame protection and noindex.
+- Cloudflare Worker version 38 serves 100% staging traffic; all 17 named public routes are present in the native Static Assets manifest.
+- Version 38 combines the no-redirect root fix with community atomic rate limiting, throttling for block/report actions, and cascade deletion of private conversation history on block or friend removal.
+- Static headers include CSP, nosniff, referrer policy, frame protection and noindex; these are materialized from the tracked `cloudflare/_headers` module.
 - The Worker runs first for `/` and `/api/community/*`; static asset requests are served directly.
 - Configure Supabase Auth Site URL/Redirect URLs and custom SMTP for `https://nexus-tav-v3.nexus-tav-online.workers.dev/`; see `docs/AUTH-SETUP.md`.
 - Real signup/login, two-device sync, offline retry, restore and RLS isolation still require acceptance with controlled real accounts.
