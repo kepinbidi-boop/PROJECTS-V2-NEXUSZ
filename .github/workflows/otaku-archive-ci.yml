@@ -60,8 +60,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-
           html = Path("otaku-archive/index.html").read_text(encoding="utf-8")
           required = [
               '<meta name="description"',
@@ -83,7 +81,7 @@ jobs:
           nav_start = html.index('<nav class="mobile-nav" id="mobileNav">')
           nav_end = html.index("</nav>", nav_start)
           nav = html[nav_start:nav_end]
-          button_count = len(re.findall(r"<button\\b", nav))
+          button_count = nav.count("<button data-page=")
           if button_count != 6:
               raise SystemExit(f"Expected 6 mobile navigation buttons, found {button_count}")
 
