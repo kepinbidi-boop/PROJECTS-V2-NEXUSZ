@@ -173,6 +173,19 @@
     }
   }
 
+  async function handleVerifiedQuizSummary(requestId) {
+    try {
+      if (!currentUser || !client) throw new Error("Masuk ke akun untuk melihat rekap terverifikasi.");
+      if (typeof requestId !== "string" || requestId.length > 100) throw new Error("Permintaan rekap tidak valid.");
+      const { data, error } = await client.functions.invoke("verified-quiz", { body: { action: "summary" } });
+      if (error) throw error;
+      if (!data?.ok || !data.summary?.serverVerified) throw new Error(data?.error || "Rekap terverifikasi belum tersedia.");
+      postToLegacy({ type: "nexus-tav:verified-quiz-summary-result", requestId, ok: true, summary: data.summary });
+    } catch (error) {
+      postToLegacy({ type: "nexus-tav:verified-quiz-summary-result", requestId, ok: false, error: error?.message || "Gagal memuat rekap terverifikasi." });
+    }
+  }
+
   function parseLocal() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { raw: null, state: null };
@@ -855,6 +868,8 @@
         event.data.attemptId,
         event.data.answers
       );
+    } else if (event.data.type === "nexus-tav:verified-quiz-summary") {
+      void handleVerifiedQuizSummary(event.data.requestId);
     }
   });
 
