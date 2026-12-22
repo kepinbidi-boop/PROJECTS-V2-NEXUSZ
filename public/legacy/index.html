@@ -571,8 +571,27 @@
                 isPlaying: false,
                 volume: 0.045,
 
+                openRecoveryJournalDB() {
+                    return new Promise((resolve, reject) => {
+                        if (!window.indexedDB) {
+                            reject(new Error('IndexedDB tidak didukung browser; transaksi aman tidak dapat dijalankan.'));
+                            return;
+                        }
+                        const request = indexedDB.open('nexus_tav_recovery_journal_v1', 1);
+                        request.onupgradeneeded = () => {
+                            const db = request.result;
+                            if (!db.objectStoreNames.contains('transactions')) {
+                                db.createObjectStore('transactions', { keyPath: 'id' });
+                            }
+                        };
+                        request.onsuccess = () => resolve(request.result);
+                        request.onerror = () => reject(request.error || new Error('Gagal membuka jurnal pemulihan.'));
+                        request.onblocked = () => reject(new Error('Jurnal pemulihan sedang digunakan tab lain.'));
+                    });
+                },
+
                 async putRecoveryJournal(record) {
-                    const db = await this.openMusicLibraryDB();
+                    const db = await this.openRecoveryJournalDB();
                     try {
                         const tx = db.transaction('transactions', 'readwrite');
                         tx.objectStore('transactions').put(record);
@@ -587,7 +606,7 @@
                 },
 
                 async readRecoveryJournal() {
-                    const db = await this.openMusicLibraryDB();
+                    const db = await this.openRecoveryJournalDB();
                     try {
                         return await new Promise((resolve, reject) => {
                             const tx = db.transaction('transactions', 'readonly');
@@ -601,7 +620,7 @@
                 },
 
                 async deleteRecoveryJournal() {
-                    const db = await this.openMusicLibraryDB();
+                    const db = await this.openRecoveryJournalDB();
                     try {
                         const tx = db.transaction('transactions', 'readwrite');
                         tx.objectStore('transactions').delete('active-learning-state');
@@ -643,6 +662,7 @@
                 },
 
                 async commitLearningStateTransaction(nextRaw, purpose = 'restore') {
+                    if (this.transactionRecoveryFailed) throw new Error('Pemulihan transaksi sebelumnya belum selesai; perubahan baru diblokir.');
                     const beforeRaw = localStorage.getItem(STORAGE_KEY);
                     const journal = {
                         id: 'active-learning-state',
@@ -5171,6 +5191,11 @@ const DEEP_COURSE_BANK = {
                 },
 
                 load() {
+                    // Never load or normalize data while a previous transaction is unresolved.
+                    if (this.transactionRecoveryFailed) {
+                        this.loadFailed = true;
+                        return false;
+                    }
                     // Explicit status lets init fail closed and prevents startup from overwriting unreadable saved data.
                     try {
                         const raw = localStorage.getItem(STORAGE_KEY);
@@ -6900,16 +6925,13 @@ const DEEP_COURSE_BANK = {
                             reject(new Error('IndexedDB tidak didukung browser.'));
                             return;
                         }
-                        const req = indexedDB.open('nexus_tav_music_library_v1', 2);
+                        const req = indexedDB.open('nexus_tav_music_library_v1', 1);
                         req.onupgradeneeded = () => {
                             const db = req.result;
                             if (!db.objectStoreNames.contains('tracks')) {
                                 const store = db.createObjectStore('tracks', { keyPath: 'id' });
                                 store.createIndex('createdAt', 'createdAt');
                                 store.createIndex('name', 'name');
-                            }
-                            if (!db.objectStoreNames.contains('transactions')) {
-                                db.createObjectStore('transactions', { keyPath: 'id' });
                             }
                         };
                         req.onsuccess = () => resolve(req.result);
@@ -6918,7 +6940,7 @@ const DEEP_COURSE_BANK = {
                 },
 
                 async saveMusicToLibrary(file) {
-                    const db = await this.openMusicLibraryDB();
+                    const db = await this.openRecoveryJournalDB();
                     const id = `track-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
                     const tx = db.transaction('tracks', 'readwrite');
                     tx.objectStore('tracks').put({
@@ -6940,7 +6962,7 @@ const DEEP_COURSE_BANK = {
 
                 async listMusicLibrary() {
                     try {
-                        const db = await this.openMusicLibraryDB();
+                        const db = await this.openRecoveryJournalDB();
                         const items = await new Promise((resolve,reject)=>{
                             const req=db.transaction('tracks','readonly').objectStore('tracks').getAll();
                             req.onsuccess=()=>resolve(req.result||[]);
@@ -6955,7 +6977,7 @@ const DEEP_COURSE_BANK = {
                 },
 
                 async getMusicFromLibrary(id) {
-                    const db = await this.openMusicLibraryDB();
+                    const db = await this.openRecoveryJournalDB();
                     const item = await new Promise((resolve,reject)=>{
                         const req=db.transaction('tracks','readonly').objectStore('tracks').get(id);
                         req.onsuccess=()=>resolve(req.result||null);
@@ -6968,7 +6990,7 @@ const DEEP_COURSE_BANK = {
                 async deleteMusicFromLibrary(id) {
                     try {
                         if (this.state?.musicLibraryId === id) this.stopPersistentMusic();
-                        const db = await this.openMusicLibraryDB();
+                        const db = await this.openRecoveryJournalDB();
                         const tx=db.transaction('tracks','readwrite');
                         tx.objectStore('tracks').delete(id);
                         await new Promise((resolve,reject)=>{
@@ -7135,7 +7157,7 @@ const DEEP_COURSE_BANK = {
 
                 async saveMusicUrlToLibrary(url) {
                     try {
-                        const db=await this.openMusicLibraryDB();
+                        const db=await this.openRecoveryJournalDB();
                         const id=`url-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
                         const name=this.getYouTubeId(url) ? 'YouTube • '+url : url;
                         const tx=db.transaction('tracks','readwrite');
