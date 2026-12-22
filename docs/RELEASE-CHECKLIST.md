@@ -18,6 +18,8 @@
 ## Community safety controls
 - [x] Per-user rate limit enforced with one atomic conditional insert
 - [x] Block and message-report actions throttled
+- [x] Heartbeat and exact friend-tag search throttled
+- [x] CORS preflight restricted to the staging site origin
 - [x] Friend removal/block revokes both parties' conversation access
 - [x] Unreported chat deletion cascades to members and messages
 - [x] Reported chat evidence is retained while participant access is revoked
@@ -57,7 +59,7 @@
 - [ ] Android WebView local audio and YouTube playback verified
 
 ## Release
-- [x] CI run #288 and live staging endpoint smoke passed on Worker version 39
+- [x] CI run #293 and live staging endpoint smoke passed on Worker version 40
 - [ ] Staging acceptance completed
 - [ ] Backup restore and rollback tested
 - [ ] Course content and quiz keys reviewed against current curriculum sources
