@@ -85,8 +85,13 @@
     setMessage(choiceMessage, "");
     $("useCloudBtn").classList.toggle("hidden", !context.hasCloud);
     $("useDeviceBtn").classList.toggle("hidden", !context.hasLocal);
-    $("startFreshBtn")?.classList.toggle("hidden", !(context.freshAccount && (context.hasLocal || context.raw)));
-    $("createAnotherAccountBtn")?.classList.toggle("hidden", !currentUser);
+    // A fresh workspace is safe only when this account has no existing cloud row.
+    $("startFreshBtn")?.classList.toggle("hidden", !(context.freshAccount && !context.hasCloud && (context.hasLocal || context.raw)));
+    // Keep one clear exit action on the choice screen; the separate auth panel
+    // handles account creation after sign-out.
+    $("createAnotherAccountBtn")?.classList.add("hidden");
+    const backButton = $("cancelChoiceBtn");
+    if (backButton) backButton.textContent = currentUser ? "Keluar & kembali ke login" : "Kembali ke login";
   }
 
   function showApp() {
@@ -449,8 +454,20 @@
       }
       // Unload the old learning app before removing its workspace. Otherwise its
       // in-memory state can write the old progress back into LocalStorage.
-      await new Promise(resolve => {
-        frame.addEventListener("load", resolve, { once: true });
+      // Mobile WebViews can occasionally miss the iframe load event: timeout
+      // means abort safely, never delete the original workspace.
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          frame.removeEventListener("load", onLoad);
+          if (error) reject(error); else resolve();
+        };
+        const onLoad = () => finish();
+        const timer = setTimeout(() => finish(new Error("Halaman belajar lama belum selesai ditutup. Data asli tetap aman; coba lagi.")), 8000);
+        frame.addEventListener("load", onLoad, { once: true });
         frame.src = "about:blank";
       });
       if (context.raw) localStorage.removeItem(KEY);
@@ -467,7 +484,7 @@
       setWarning("Akun baru memakai workspace cloud kosong. Data perangkat sebelumnya tetap tersimpan dalam arsip lokal; buka menu Apresiasi Developer untuk mengekspornya sebagai file cadangan.");
     } catch (error) {
       console.error("Could not preserve the previous device workspace:", error);
-      setMessage(choiceMessage, "Cadangan lokal tidak berhasil disimpan. Data lama tidak dihapus. Kosongkan ruang penyimpanan atau unduh cadangan melalui browser, lalu coba lagi.", true);
+      setMessage(choiceMessage, error.message || "Cadangan lokal tidak berhasil disimpan. Data lama tidak dihapus. Coba lagi.", true);
     }
   }
 
@@ -610,8 +627,8 @@
         setWarning("Akun aktif. File musik dan foto profil tetap lokal pada setiap perangkat.");
       } else if (freshAccount && parsedLocal.raw) {
         showChoice(
-          "Akun baru siap — data perangkat lama ditemukan",
-          "Akun sudah berhasil dibuat. Perangkat ini masih menyimpan progres dari sesi sebelumnya. Kamu dapat memulai workspace cloud yang benar-benar baru tanpa mencampur progres tersebut, atau memilih untuk memigrasikan data lokal. Progres lama akan dicadangkan sebelum perubahan.",
+          "Akun baru berhasil dibuat",
+          "Akun ini belum memiliki workspace cloud. Browser ini masih menyimpan data dari sesi sebelumnya; itu adalah data perangkat, bukan data cloud akun baru. Pilih mulai bersih untuk mengarsipkannya tanpa menghapus file, atau impor progres lama secara sadar ke akun baru.",
           { hasCloud: false, hasLocal: Boolean(local), local, raw: parsedLocal.raw, freshAccount: true }
         );
       } else if (local) {
@@ -941,9 +958,15 @@
           options: { emailRedirectTo: window.location.origin + "/" }
         });
         if (error) throw error;
-        if (data.user?.id) localStorage.setItem(NEW_ACCOUNT_MARKER_KEY, String(data.user.id));
-        if (data.session) await bootAuthenticatedSession(data.session, { freshAccount: true });
-        else setMessage(authMessage, "Akun dibuat. Periksa email untuk konfirmasi, lalu masuk kembali.");
+        if (data.session && data.user?.id) {
+          localStorage.setItem(NEW_ACCOUNT_MARKER_KEY, String(data.user.id));
+          await bootAuthenticatedSession(data.session, { freshAccount: true });
+        } else if (data.user?.id) {
+          localStorage.setItem(NEW_ACCOUNT_MARKER_KEY, String(data.user.id));
+          setMessage(authMessage, "Permintaan pendaftaran diterima. Periksa email untuk konfirmasi. Setelah dikonfirmasi, masuk kembali untuk memisahkan data perangkat lama dari workspace akun baru.");
+        } else {
+          setMessage(authMessage, "Pendaftaran diproses. Periksa email untuk konfirmasi sebelum masuk.");
+        }
       } catch (error) {
         setMessage(authMessage, error.message || "Gagal membuat akun.", true);
       } finally {
@@ -1082,6 +1105,14 @@
 
   $("startFreshBtn")?.addEventListener("click", startFreshWorkspace);
   $("createAnotherAccountBtn")?.addEventListener("click", createAnotherAccount);
+  $("cancelChoiceBtn")?.addEventListener("click", async () => {
+    if (currentUser) {
+      await createAnotherAccount();
+      return;
+    }
+    choiceContext = null;
+    showAuth("Kembali ke halaman masuk. Data cloud dan data perangkat tidak dihapus.");
+  });
   $("signOutBtn").addEventListener("click", signOut);
   $("refreshCloudBtn").addEventListener("click", refreshFromCloud);
   $("localModeBtn").addEventListener("click", enableLocalMode);
