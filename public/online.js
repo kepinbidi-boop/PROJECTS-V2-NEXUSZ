@@ -1,0 +1,489 @@
+(() => {
+  "use strict";
+
+  const Core = window.NexusOnlineCore;
+  const Config = window.NEXUS_ONLINE_CONFIG || {};
+  const KEY = Core?.LEGACY_STORAGE_KEY || "nexus_tav_ultra_detail_v2";
+  const PENDING_XP_KEY = "nexus_tav_v3_pending_xp";
+  const $ = (id) => document.getElementById(id);
+
+  const authPanel = $("authPanel");
+  const choicePanel = $("choicePanel");
+  const appShell = $("appShell");
+  const authMessage = $("authMessage");
+  const choiceMessage = $("choiceMessage");
+  const syncStatus = $("syncStatus");
+  const syncWarning = $("syncWarning");
+  const frame = $("legacyFrame");
+
+  let client = null;
+  let currentUser = null;
+  let revision = 0;
+  let serverXp = 0;
+  let lastLocalXp = 0;
+  let choiceContext = null;
+  let pendingTimer = null;
+  let syncChain = Promise.resolve();
+  let syncPaused = false;
+  let isApplyingCloud = false;
+  let activeSessionBoot = false;
+
+  function setMessage(el, message, isError = false) {
+    if (!el) return;
+    el.textContent = message || "";
+    el.classList.toggle("error", Boolean(isError));
+  }
+
+  function setSync(message, mode = "") {
+    syncStatus.textContent = message;
+    syncStatus.className = "sync-status" + (mode ? " " + mode : "");
+  }
+
+  function showAuth(message = "") {
+    authPanel.classList.remove("hidden");
+    choicePanel.classList.add("hidden");
+    appShell.classList.add("hidden");
+    setMessage(authMessage, message);
+  }
+
+  function showChoice(title, description, context) {
+    choiceContext = context;
+    authPanel.classList.add("hidden");
+    appShell.classList.add("hidden");
+    choicePanel.classList.remove("hidden");
+    $("choiceTitle").textContent = title;
+    $("choiceDescription").textContent = description;
+    setMessage(choiceMessage, "");
+    $("useCloudBtn").classList.toggle("hidden", !context.hasCloud);
+    $("useDeviceBtn").classList.toggle("hidden", !context.hasLocal);
+  }
+
+  function showApp() {
+    authPanel.classList.add("hidden");
+    choicePanel.classList.add("hidden");
+    appShell.classList.remove("hidden");
+    $("accountLabel").textContent = currentUser?.email || "Akun terhubung";
+  }
+
+  function setWarning(message) {
+    syncWarning.textContent = message || "";
+    syncWarning.classList.toggle("hidden", !message);
+  }
+
+  function parseLocal() {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return { raw: null, state: null };
+    return { raw, state: Core.parseLegacyState(raw) };
+  }
+
+  function readPending() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PENDING_XP_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writePending(items) {
+    localStorage.setItem(PENDING_XP_KEY, JSON.stringify(items));
+  }
+
+  function downloadLocalRecovery(raw, label = "sebelum-cloud") {
+    if (!raw) return;
+    const blob = new Blob([raw], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `nexus-tav-recovery-${label}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function readXpTotal() {
+    const { data, error } = await client
+      .from("xp_events")
+      .select("points")
+      .eq("user_id", currentUser.id);
+    if (error) throw error;
+    return (data || []).reduce((sum, item) => sum + Number(item.points || 0), 0);
+  }
+
+  async function readWorkspace() {
+    const { data, error } = await client
+      .from("user_workspaces")
+      .select("state,revision,updated_at")
+      .eq("user_id", currentUser.id)
+      .maybeSingle();
+    if (error) throw error;
+    return data || null;
+  }
+
+  function applyToLegacy(state) {
+    const serialized = JSON.stringify(state);
+    isApplyingCloud = true;
+    localStorage.setItem(KEY, serialized);
+    lastLocalXp = Number(state.stats?.xp || 0);
+    frame.src = "/legacy/index.html";
+    showApp();
+    setSync("Cloud tersambung", "ok");
+    isApplyingCloud = false;
+  }
+
+  function localStateOrNull(parsed) {
+    if (!parsed?.state || !Core.hasMeaningfulLegacyData(parsed.state)) return null;
+    return parsed.state;
+  }
+
+  async function saveWorkspace(state, expectedRevision) {
+    const clean = Core.sanitizeForCloud(state);
+    const { data, error } = await client.rpc("save_user_workspace", {
+      p_state: clean,
+      p_expected_revision: expectedRevision
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || !Number.isSafeInteger(Number(row.revision))) {
+      throw new Error("Server tidak mengembalikan revision workspace yang valid.");
+    }
+    revision = Number(row.revision);
+  }
+
+  async function importLegacyWorkspace(state) {
+    const legacyXp = Math.max(0, Math.min(50000, Math.floor(Number(state.stats?.xp || 0))));
+    const clean = Core.sanitizeForCloud(state);
+    const { data, error } = await client.rpc("import_legacy_workspace", {
+      p_state: clean,
+      p_legacy_xp: legacyXp
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || !Number.isSafeInteger(Number(row.revision))) {
+      throw new Error("Migrasi tidak mengembalikan revision workspace yang valid.");
+    }
+    revision = Number(row.revision);
+    serverXp = Number(row.xp_total || legacyXp);
+  }
+
+  function makeDeviceState(cloudState, localState) {
+    return Core.mergeForDevice(cloudState, serverXp, localState);
+  }
+
+  async function useCloudData() {
+    try {
+      const { local, raw, cloud } = choiceContext;
+      if (raw) downloadLocalRecovery(raw, "sebelum-cloud");
+      const state = makeDeviceState(cloud.state, local);
+      revision = Number(cloud.revision);
+      applyToLegacy(state);
+      setWarning("Progres tersinkron dari cloud. Foto profil dan file musik yang tersimpan di perangkat tidak dipindahkan otomatis.");
+    } catch (error) {
+      setMessage(choiceMessage, error.message || "Gagal memuat data cloud.", true);
+    }
+  }
+
+  async function useDeviceData() {
+    try {
+      const { local, raw, cloud } = choiceContext;
+      if (!local) throw new Error("Tidak ditemukan data lokal yang dapat dimigrasikan.");
+      if (raw) downloadLocalRecovery(raw, "migrasi-v3");
+
+      if (!cloud) {
+        await importLegacyWorkspace(local);
+      } else {
+        if (!confirm("Workspace cloud yang ada akan diganti dengan data perangkat ini. Cadangan lokal sudah diunduh. Lanjutkan?")) return;
+        await saveWorkspace(local, Number(cloud.revision));
+        serverXp = await readXpTotal();
+      }
+
+      const state = Core.mergeForDevice(Core.sanitizeForCloud(local), serverXp, local);
+      applyToLegacy(state);
+      setWarning("Data perangkat berhasil dimasukkan ke akun. File musik IndexedDB tetap berada di perangkat asal dan tidak ikut dipindahkan.");
+    } catch (error) {
+      setMessage(choiceMessage, error.message || "Migrasi data gagal.", true);
+    }
+  }
+
+  async function bootAuthenticatedSession(session) {
+    if (activeSessionBoot) return;
+    activeSessionBoot = true;
+    currentUser = session.user;
+    setMessage(authMessage, "");
+    setSync("Memuat workspace");
+    try {
+      const [cloud, xpTotal, parsedLocal] = await Promise.all([
+        readWorkspace(),
+        readXpTotal(),
+        Promise.resolve(parseLocal())
+      ]);
+      serverXp = xpTotal;
+      const local = localStateOrNull(parsedLocal);
+
+      if (cloud && local) {
+        const localClean = Core.sanitizeForCloud(local);
+        const cloudJson = JSON.stringify(cloud.state);
+        const localJson = JSON.stringify(localClean);
+        if (cloudJson !== localJson || Number(local.stats?.xp || 0) !== serverXp) {
+          showChoice(
+            "Data belajar ditemukan di dua tempat",
+            "Pilih sumber yang akan digunakan. Data cloud adalah versi akun; data perangkat mungkin berisi progres yang belum pernah disinkronkan. Pilihan data perangkat akan mengganti workspace cloud dan membuat cadangan lokal.",
+            { hasCloud: true, hasLocal: true, cloud, local, raw: parsedLocal.raw }
+          );
+          return;
+        }
+      }
+
+      if (cloud) {
+        applyToLegacy(makeDeviceState(cloud.state, local));
+        revision = Number(cloud.revision);
+        setWarning("Akun aktif. File musik dan foto profil tetap lokal pada setiap perangkat.");
+      } else if (local) {
+        showChoice(
+          "Migrasikan progres perangkat?",
+          "Akun ini belum memiliki workspace cloud, tetapi data belajar lama ditemukan di perangkat ini. Impor data akan mempertahankan progres, catatan, dan statistik; XP lama dicatat sebagai saldo migrasi satu kali.",
+          { hasCloud: false, hasLocal: true, local, raw: parsedLocal.raw }
+        );
+      } else {
+        revision = 0;
+        lastLocalXp = 0;
+        showApp();
+        frame.src = "/legacy/index.html";
+        setSync("Akun siap — menunggu aktivitas", "ok");
+      }
+    } catch (error) {
+      console.error("Nexus cloud boot failed:", error);
+      showAuth("Gagal memuat akun cloud: " + (error.message || "periksa koneksi dan status backend."));
+    } finally {
+      activeSessionBoot = false;
+    }
+  }
+
+  function queueXpAwards(delta) {
+    const reasons = Core.xpAwardsForDelta(delta);
+    const queue = readPending();
+    const currentIds = new Set(queue.filter(item => item.userId === currentUser.id).map(item => item.id));
+    for (const reason of reasons) {
+      let id = crypto.randomUUID();
+      while (currentIds.has(id)) id = crypto.randomUUID();
+      currentIds.add(id);
+      queue.push({ id, reason, userId: currentUser.id, createdAt: new Date().toISOString() });
+    }
+    writePending(queue);
+  }
+
+  async function flushXpQueue() {
+    const queue = readPending();
+    const remaining = [];
+    for (const event of queue) {
+      if (event.userId !== currentUser.id) {
+        remaining.push(event);
+        continue;
+      }
+      const { data, error } = await client.rpc("award_learning_xp", {
+        p_event_id: event.id,
+        p_reason: event.reason
+      });
+      if (error) {
+        remaining.push(event);
+        remaining.push(...queue.slice(queue.indexOf(event) + 1).filter(item => item.userId === currentUser.id));
+        writePending(remaining);
+        throw error;
+      }
+      const returned = Array.isArray(data) ? data[0] : data;
+      const total = Number(returned?.xp_total ?? returned);
+      if (Number.isSafeInteger(total) && total >= 0) serverXp = total;
+    }
+    writePending(remaining);
+  }
+
+  async function processLocalChange() {
+    if (!currentUser || syncPaused || isApplyingCloud || appShell.classList.contains("hidden")) return;
+    const parsed = parseLocal();
+    if (!parsed.state) return;
+    const localXp = Math.max(0, Math.floor(Number(parsed.state.stats?.xp || 0)));
+    const delta = localXp - lastLocalXp;
+
+    if (delta > 0) {
+      try {
+        queueXpAwards(delta);
+        await flushXpQueue();
+      } catch (error) {
+        console.error("XP sync queued:", error);
+        setSync("XP menunggu jaringan", "error");
+        setWarning("Aktivitas XP tersimpan dalam antrean lokal. Jangan hapus data situs sebelum sinkronisasi selesai.");
+      }
+    } else if (delta < 0) {
+      setWarning("Perubahan saldo XP lokal ditolak. Saldo XP cloud tetap menjadi sumber utama.");
+    }
+
+    if (localXp !== serverXp) {
+      parsed.state.stats = parsed.state.stats || {};
+      parsed.state.stats.xp = serverXp;
+      isApplyingCloud = true;
+      localStorage.setItem(KEY, JSON.stringify(parsed.state));
+      isApplyingCloud = false;
+    }
+    lastLocalXp = serverXp;
+
+    try {
+      await saveWorkspace(parsed.state, revision);
+      setSync("Tersinkron", "ok");
+      setWarning("");
+    } catch (error) {
+      if (String(error.message || error).includes("workspace_revision_conflict") || error.code === "40001") {
+        syncPaused = true;
+        setSync("Konflik sinkronisasi", "error");
+        setWarning("Workspace berubah dari perangkat lain. Sinkronisasi dihentikan agar data tidak tertimpa. Gunakan tombol Muat cloud setelah mengekspor cadangan lokal.");
+      } else {
+        setSync("Menunggu jaringan", "error");
+        setWarning("Belum berhasil menyimpan perubahan ke cloud. Progres lokal tetap ada dan akan dicoba kembali saat ada perubahan berikutnya.");
+      }
+      console.error("Workspace sync failed:", error);
+    }
+  }
+
+  function scheduleSync() {
+    if (!currentUser || syncPaused || isApplyingCloud) return;
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(() => {
+      syncChain = syncChain.then(processLocalChange).catch(error => console.error(error));
+    }, 900);
+  }
+
+  async function refreshFromCloud() {
+    if (!currentUser) return;
+    try {
+      const parsed = parseLocal();
+      const [cloud, xpTotal] = await Promise.all([readWorkspace(), readXpTotal()]);
+      if (!cloud) {
+        setWarning("Belum ada workspace cloud untuk akun ini.");
+        return;
+      }
+      if (parsed.raw) downloadLocalRecovery(parsed.raw, "sebelum-refresh-cloud");
+      serverXp = xpTotal;
+      revision = Number(cloud.revision);
+      syncPaused = false;
+      applyToLegacy(makeDeviceState(cloud.state, parsed.state));
+      setWarning("Workspace cloud dimuat ulang. Data lokal sebelumnya telah diunduh sebagai cadangan.");
+    } catch (error) {
+      setWarning("Gagal memuat ulang cloud: " + (error.message || "kesalahan tidak diketahui"));
+    }
+  }
+
+  async function signOut() {
+    if (!client) return;
+    const { error } = await client.auth.signOut();
+    if (error) {
+      setWarning("Gagal keluar: " + error.message);
+      return;
+    }
+    currentUser = null;
+    revision = 0;
+    serverXp = 0;
+    syncPaused = false;
+    showAuth("Anda telah keluar dari akun.");
+    setSync("Tidak terhubung");
+  }
+
+  function enableLocalMode() {
+    currentUser = null;
+    authPanel.classList.add("hidden");
+    choicePanel.classList.add("hidden");
+    appShell.classList.remove("hidden");
+    $("accountLabel").textContent = "Mode lokal";
+    setSync("Penyimpanan perangkat", "");
+    setWarning("Mode lokal aktif. Progres hanya tersimpan di browser ini dan tidak disinkronkan ke akun cloud.");
+    frame.src = "/legacy/index.html";
+  }
+
+  function connect() {
+    const configured = Config.supabaseUrl && Config.supabasePublishableKey;
+    if (!configured || !window.supabase?.createClient) {
+      $("backendNotice").classList.remove("hidden");
+      $("backendNotice").textContent = "Koneksi backend belum siap atau publishable key belum dikonfigurasi. Aplikasi lokal tetap bisa dibuka, tetapi sinkronisasi cloud belum tersedia.";
+      showAuth();
+      return;
+    }
+
+    client = window.supabase.createClient(Config.supabaseUrl, Config.supabasePublishableKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+
+    $("authForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      $("signInBtn").disabled = true;
+      $("signUpBtn").disabled = true;
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        await bootAuthenticatedSession(data.session);
+      } catch (error) {
+        setMessage(authMessage, error.message || "Gagal masuk.", true);
+      } finally {
+        $("signInBtn").disabled = false;
+        $("signUpBtn").disabled = false;
+      }
+    });
+
+    $("signUpBtn").addEventListener("click", async () => {
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      if (!email || password.length < 8) {
+        setMessage(authMessage, "Isi email dan kata sandi minimal 8 karakter terlebih dahulu.", true);
+        return;
+      }
+      $("signInBtn").disabled = true;
+      $("signUpBtn").disabled = true;
+      try {
+        const { data, error } = await client.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin + "/" }
+        });
+        if (error) throw error;
+        if (data.session) await bootAuthenticatedSession(data.session);
+        else setMessage(authMessage, "Akun dibuat. Periksa email untuk konfirmasi, lalu masuk kembali.");
+      } catch (error) {
+        setMessage(authMessage, error.message || "Gagal membuat akun.", true);
+      } finally {
+        $("signInBtn").disabled = false;
+        $("signUpBtn").disabled = false;
+      }
+    });
+
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        currentUser = null;
+        showAuth("Sesi akun telah berakhir.");
+      } else if (event === "SIGNED_IN" && session && !activeSessionBoot && !currentUser) {
+        setTimeout(() => bootAuthenticatedSession(session), 0);
+      }
+    });
+
+    client.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        showAuth(error.message);
+        return;
+      }
+      if (data.session) bootAuthenticatedSession(data.session);
+      else showAuth();
+    }).catch(error => showAuth(error.message || "Gagal memeriksa sesi akun."));
+  }
+
+  $("useCloudBtn").addEventListener("click", useCloudData);
+  $("useDeviceBtn").addEventListener("click", useDeviceData);
+  $("cancelChoiceBtn").addEventListener("click", () => showAuth("Pilihan migrasi dibatalkan. Akun tetap masuk; pilih sumber data untuk melanjutkan."));
+  $("signOutBtn").addEventListener("click", signOut);
+  $("refreshCloudBtn").addEventListener("click", refreshFromCloud);
+  $("localModeBtn").addEventListener("click", enableLocalMode);
+
+  window.addEventListener("storage", event => {
+    if (event.key === KEY && !isApplyingCloud) scheduleSync();
+  });
+
+  connect();
+})();
