@@ -13,6 +13,7 @@
 - [x] Aggregate XP read avoids REST row-limit truncation
 - [x] XP backup export paginates the complete ledger
 - [x] Legacy imported XP excluded from verified leaderboard ranking
+- [x] XP RPC acceptance, duplicate replay, 25-event daily cap, aggregate total, and leaderboard accounting (6/6 passed; transaction rolled back)
 
 ## Data/security
 - [x] Transaction smoke test: one-time migration, XP idempotency, workspace XP stripping, revision conflicts, cross-user isolation and anonymous rejection (9/9 passed; transaction rolled back)
