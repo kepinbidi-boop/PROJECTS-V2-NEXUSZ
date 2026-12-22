@@ -34,6 +34,18 @@ async function profile(db,user){
   }
   return p;
 }
+async function closeConversation(db,conversationId){
+  if(!conversationId) return false;
+  const reports=await db.prepare("SELECT COUNT(*) AS total FROM message_reports r JOIN messages m ON m.id=r.message_id WHERE m.conversation_id=?").bind(conversationId).first();
+  if(Number(reports?.total||0)>0){
+    // Keep reported evidence for moderation, but revoke both participants' chat access.
+    await db.prepare("DELETE FROM conversation_members WHERE conversation_id=?").bind(conversationId).run();
+    return true;
+  }
+  // With no reports to preserve, erase the private chat through FK cascades.
+  await db.prepare("DELETE FROM conversations WHERE id=?").bind(conversationId).run();
+  return false;
+}
 async function social(request,env,url){
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
   const user=await auth(request); if(!user) return json({ok:false,error:"Login akun diperlukan."},401);
@@ -45,6 +57,9 @@ async function social(request,env,url){
     if(path==="heartbeat"&&method==="POST"){
       const now=Math.floor(Date.now()/1000);
       await db.prepare("INSERT INTO presence(user_id,last_seen) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET last_seen=excluded.last_seen WHERE presence.last_seen <= excluded.last_seen - 120").bind(user.id,now).run();
+      // Presence is short-lived metadata, not an activity history. Retain at
+      // most one day and use the last_seen index for bounded cleanup.
+      await db.prepare("DELETE FROM presence WHERE last_seen < ?").bind(now-86400).run();
       const onlineCutoff=now-300;
       const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,c.id conversation_id,CASE WHEN pr.last_seen>=? THEN 1 ELSE 0 END online FROM friend_requests r JOIN community_profiles p ON p.user_id=CASE WHEN r.requester_id=? THEN r.recipient_id ELSE r.requester_id END JOIN conversations c ON c.pair_key=CASE WHEN r.requester_id < r.recipient_id THEN r.requester_id || ':' || r.recipient_id ELSE r.recipient_id || ':' || r.requester_id END LEFT JOIN presence pr ON pr.user_id=p.user_id WHERE r.status='accepted' AND (r.requester_id=? OR r.recipient_id=?) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY online DESC,p.display_name LIMIT 100").bind(onlineCutoff,user.id,user.id,user.id,user.id,user.id).all();
       return json({ok:true,friends:rows.results||[],heartbeatIntervalSeconds:180,onlineWindowSeconds:300});
@@ -138,9 +153,9 @@ async function social(request,env,url){
       const pair=[user.id,peer].sort().join(":");
       const conversation=await db.prepare("SELECT id FROM conversations WHERE pair_key=?").bind(pair).first();
       await db.prepare("UPDATE friend_requests SET status='declined',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(relation.id).run();
-      // Removing a friend ends the conversation and lets FK cascades erase its
-      // messages and reports instead of retaining inaccessible chat data forever.
-      if(conversation) await db.prepare("DELETE FROM conversations WHERE id=?").bind(conversation.id).run();
+      // Unreported chat is erased. If a message was reported, preserve the
+      // evidence for moderation but immediately revoke both members' access.
+      const retainedForReview=conversation ? await closeConversation(db,conversation.id) : false;
       return json({ok:true,message:"Pertemanan dihapus. Akses chat dihentikan."});
     }
     if(path==="friends"&&method==="GET"){
@@ -178,10 +193,11 @@ async function social(request,env,url){
       await db.prepare("INSERT OR IGNORE INTO blocks(blocker_id,blocked_id) VALUES(?,?)").bind(user.id,target).run();
       await db.prepare("UPDATE friend_requests SET status='declined',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE status IN ('pending','accepted') AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(user.id,target,target,user.id).run();
       const pair=[user.id,target].sort().join(":");
-      // A block immediately closes the private conversation and deletes its
-      // message history through the configured ON DELETE CASCADE relationships.
-      await db.prepare("DELETE FROM conversations WHERE pair_key=?").bind(pair).run();
-      return json({ok:true});
+      const conversation=await db.prepare("SELECT id FROM conversations WHERE pair_key=?").bind(pair).first();
+      // A block immediately revokes chat access. Preserve conversations only
+      // when reports exist so abuse evidence is not destroyed by blocking.
+      const retainedForReview=conversation ? await closeConversation(db,conversation.id) : false;
+      return json({ok:true,retainedForReview});
     }
     if(path==="report"&&method==="POST"){
       if(!await rate(db,user.id,"report",5)) return json({ok:false,error:"Batas laporan tercapai. Coba lagi sebentar."},429);
