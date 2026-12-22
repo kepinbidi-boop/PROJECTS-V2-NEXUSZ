@@ -15,7 +15,7 @@
   <title>Pembelajaran AI — Belajar sampai paham</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/online.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script defer src="/config.js"></script>
@@ -26,7 +26,8 @@
 <body>
   <main id="gateway" class="gateway">
     <section id="authPanel" class="auth-card">
-      <div class="brand-mark">P</div>
+      <div class="auth-kicker"><span class="beta-pill"><i class="pulse-dot"></i> BETA TESTING</span><span class="auth-kicker-label">ONLINE LEARNING SPACE</span></div>
+      <div class="brand-mark" aria-hidden="true">P</div>
       <p class="eyebrow">BELAJAR SAMPAI PAHAM</p>
       <h1>Pembelajaran AI</h1>
       <p class="intro">Belajar melalui materi terstruktur, sumber rujukan, visual kontekstual, latihan, dan game edukasi. Progres cloud membantu melanjutkan belajar dari perangkat lain.</p>
@@ -65,7 +66,8 @@
       <p id="choiceDescription" class="intro"></p>
       <div class="choice-actions">
         <button id="useCloudBtn" class="primary" type="button">Gunakan data cloud</button>
-        <button id="useDeviceBtn" class="secondary" type="button">Gunakan data perangkat ini</button>
+        <button id="useDeviceBtn" class="secondary" type="button">Migrasikan data perangkat</button>
+        <button id="startFreshBtn" class="fresh-start-btn hidden" type="button"><span>Mulai workspace baru</span><small>Arsipkan progres lama, mulai bersih</small></button>
       </div>
       <button id="cancelChoiceBtn" type="button" class="local-link">Kembali</button>
       <p id="choiceMessage" class="message" role="status" aria-live="polite"></p>
@@ -91,7 +93,7 @@
     <iframe id="legacyFrame" title="Pembelajaran AI learning application" src="/legacy/index.html" loading="eager"></iframe>
   </section>
 
-  <footer class="gateway-footer"><a href="/about.html">Tentang</a><a href="/privacy.html">Privasi</a><a href="/terms.html">Ketentuan</a><a href="/editorial.html">Kebijakan Editorial</a><a href="/community.html">Komunitas beta</a><span>© <span id="gatewayYear"></span> Pembelajaran AI • Narevv</span></footer>
+  <footer id="gatewayFooter" class="gateway-footer"><a href="/about.html">Tentang</a><a href="/privacy.html">Privasi</a><a href="/terms.html">Ketentuan</a><a href="/editorial.html">Kebijakan Editorial</a><a href="/community.html">Komunitas beta</a><span>© <span id="gatewayYear"></span> Pembelajaran AI • Narevv</span></footer>
   <noscript><p class="noscript">Pembelajaran AI membutuhkan JavaScript aktif.</p></noscript>
 </body>
 </html>
