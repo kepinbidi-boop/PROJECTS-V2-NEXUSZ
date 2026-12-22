@@ -146,6 +146,15 @@ begin
     'function execute is service_role only'
   );
 
+  v_snapshot := (
+    select jsonb_agg(
+      jsonb_build_object('question_id',q.id,'option_order',jsonb_build_array(0,1,2,3))
+      order by q.id
+    )
+    from (select id from public.verified_quiz_questions
+          where subject_id='ppkn' and active=true order by id limit 4) q
+  );
+
   for i in 1..20 loop
     perform public.create_verified_quiz_attempt(
       'ffffffff-ffff-4fff-8fff-ffffffffffff',
