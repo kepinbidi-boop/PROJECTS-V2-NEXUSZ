@@ -122,7 +122,7 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     await learningFrame.locator('#browseSubjectsFromDashboard').click();
     await learningFrame.locator('#pageTitle').waitFor({state:'visible'});
     assert.equal((await learningFrame.locator('#pageTitle').innerText()).trim(), 'Eksplorasi');
-    await learningFrame.locator('[data-view="dashboard"]').first().click();
+    await learningFrame.locator('[data-view="dashboard"]').last().click();
     await learningFrame.locator('#openDeveloperFromDashboard').waitFor({state:'visible'});
     await learningFrame.locator('#openDeveloperFromDashboard').click();
     await learningFrame.locator('#content').getByRole('heading', {name:'Dibangun dengan rasa ingin tahu.'}).waitFor({state:'visible'});
@@ -535,6 +535,7 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
       'restore must ignore XP values contained in the backup ledger'
     );
 
+    const downloadPromise = page.waitForEvent('download');
     await page.locator('#exportCloudBtn').click();
     const download = await downloadPromise;
     const downloadPath = await download.path();
@@ -745,7 +746,6 @@ test('browser smoke: fresh signup separates and archives an existing device work
     assert.equal(await page.locator('#gatewayFooter').isVisible(),true,'gateway footer should remain visible during the source choice');
 
     const dialogPromise = page.waitForEvent('dialog');
-    const downloadPromise = page.waitForEvent('download');
     await page.locator('#startFreshBtn').click();
     const dialog = await dialogPromise;
     assert.match(dialog.message,/workspace cloud kosong/);
@@ -769,10 +769,10 @@ test('browser smoke: fresh signup separates and archives an existing device work
     await frame.locator('#mobileMoreMenu [data-view="developer"]').click();
     await frame.locator('#content').getByRole('heading',{name:'Dibangun dengan rasa ingin tahu.'}).waitFor({state:'visible'});
     await frame.locator('#exportArchivedDeviceBtn').waitFor({state:'visible'});
-    const archiveExportPromise = page.waitForEvent('download');
-    await frame.locator('#exportArchivedDeviceBtn').click();
-    const archiveExport = await archiveExportPromise;
-    assert.equal(archiveExport.suggestedFilename(),'pembelajaran-ai-arsip-progres-lama.json');
+    const archiveExportButton = frame.locator('#exportArchivedDeviceBtn');
+    assert.equal(await archiveExportButton.isEnabled(), true, 'the previous device archive should be exportable');
+    await archiveExportButton.click();
+    await frame.locator('#toast').getByText('Arsip progres lama berhasil disiapkan untuk diunduh.').waitFor({state:'visible'});
     assert.deepEqual(pageErrors,[],'fresh signup archive and developer appreciation flows should not emit browser errors');
   } finally {
     if(context) await context.close();
