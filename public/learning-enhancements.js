@@ -1096,6 +1096,457 @@
       if (this.refreshMusicLibraryUI) await this.refreshMusicLibraryUI();
       return true;
     };
+
+    // NEXA_ONLINE_MEDIA_PHASE_2
+    // Official YouTube / YouTube Music link library. No scraping, stream extraction or downloads.
+    app.getYouTubeId = function (rawUrl) {
+      try {
+        const u = new URL(String(rawUrl || ""));
+        if (u.protocol !== "https:") return null;
+        const host = u.hostname.toLowerCase();
+        if (host === "youtu.be") return u.pathname.replace(/^\/+/, "").split("/")[0] || null;
+        if (!["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtube-nocookie.com","www.youtube-nocookie.com"].includes(host)) return null;
+        if (u.pathname === "/watch") return u.searchParams.get("v");
+        const parts = u.pathname.split("/").filter(Boolean);
+        const marker = parts.findIndex(x => ["embed","shorts","live"].includes(x));
+        return marker >= 0 ? (parts[marker + 1] || null) : null;
+      } catch (_) { return null; }
+    };
+    app.getYouTubePlaylistId = function (rawUrl) {
+      try {
+        const u = new URL(String(rawUrl || ""));
+        if (u.protocol !== "https:") return null;
+        if (!["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"].includes(u.hostname.toLowerCase())) return null;
+        const id = String(u.searchParams.get("list") || "").trim();
+        return /^[A-Za-z0-9_-]{2,128}$/.test(id) ? id : null;
+      } catch (_) { return null; }
+    };
+
+    app.saveMusicUrlToLibrary = async function (rawUrl) {
+      const url = String(rawUrl || "").trim();
+      let parsed;
+      try {
+        parsed = new URL(url);
+        if (parsed.protocol !== "https:") return null;
+      } catch (_) { return null; }
+      const videoId = this.getYouTubeId(url);
+      const playlistId = this.getYouTubePlaylistId(url);
+      const isYoutubeHost = ["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"].includes(parsed.hostname.toLowerCase());
+      let name;
+      let source = "audio-url";
+      let mediaType = "audio";
+      if (isYoutubeHost) {
+        source = parsed.hostname.toLowerCase() === "music.youtube.com" ? "youtube-music" : "youtube";
+        mediaType = playlistId ? "playlist" : "video";
+        const label = source === "youtube-music" ? "YouTube Music" : "YouTube";
+        name = playlistId ? label + " • Playlist " + playlistId.slice(0, 18) : label + " • Video " + String(videoId || "tautan").slice(0, 18);
+      } else {
+        name = decodeURIComponent(parsed.pathname.split("/").pop() || "Audio online").slice(0, 80);
+      }
+      try {
+        const db = await this.openMusicLibraryDB();
+        const id = "url-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+        const tx = db.transaction("tracks", "readwrite");
+        tx.objectStore("tracks").put({ id, kind: "url", url, name, source, mediaType, createdAt: Date.now(), size: 0 });
+        await new Promise((resolve, reject) => {
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error || new Error("Gagal menyimpan tautan musik."));
+          tx.onabort = () => reject(tx.error || new Error("Penyimpanan tautan dibatalkan."));
+        });
+        db.close();
+        return id;
+      } catch (error) {
+        console.warn("Music link library write failed:", error);
+        return null;
+      }
+    };
+
+    app.playMusicUrl = async function (rawUrl, options = {}) {
+      const url = String(rawUrl || "").trim();
+      let parsed;
+      try {
+        parsed = new URL(url);
+        if (parsed.protocol !== "https:") throw new Error("Gunakan URL HTTPS untuk musik online.");
+      } catch (error) {
+        this.toast(error.message || "URL musik tidak valid.", "warn");
+        return false;
+      }
+      const allowedHosts = ["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"];
+      const isYoutube = allowedHosts.includes(parsed.hostname.toLowerCase());
+      const videoId = isYoutube ? this.getYouTubeId(url) : null;
+      const playlistId = isYoutube ? this.getYouTubePlaylistId(url) : null;
+      if (isYoutube && !videoId && !playlistId) {
+        this.toast("Tautan YouTube harus mengarah langsung ke video atau playlist. Salin tautan Bagikan dari YouTube/YT Music.", "warn");
+        return false;
+      }
+      if (videoId && !/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        this.toast("ID video YouTube tidak valid.", "warn");
+        return false;
+      }
+
+      const dock = this.ensurePersistentMusicDock();
+      const audio = document.getElementById("persistentLocalAudio");
+      const host = document.getElementById("persistentYouTubeHost");
+      const track = document.getElementById("musicDockTrack");
+      const external = document.getElementById("musicDockExternal");
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        audio.onerror = null;
+      }
+      if (this.state.musicObjectUrl) {
+        try { URL.revokeObjectURL(this.state.musicObjectUrl); } catch (_) {}
+        this.state.musicObjectUrl = null;
+      }
+      this.state.musicUrl = url;
+      this.state.musicYoutubePlaying = false;
+      this.state.musicLibraryId = options.fromLibrary ? (this.state.musicLibraryId || null) : null;
+      if (external) {
+        external.href = url;
+        external.classList.remove("hidden");
+        external.title = parsed.hostname.toLowerCase() === "music.youtube.com" ? "Buka YouTube Music resmi" : "Buka sumber resmi";
+      }
+
+      if (isYoutube) {
+        const sourceName = parsed.hostname.toLowerCase() === "music.youtube.com" ? "YouTube Music" : "YouTube";
+        const mediaName = playlistId ? "Playlist" : "Video";
+        this.state.musicMode = "youtube";
+        this.state.musicFileName = sourceName + " • " + mediaName;
+        const embedBase = videoId
+          ? "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(videoId)
+          : "https://www.youtube-nocookie.com/embed/videoseries";
+        const params = new URLSearchParams({
+          autoplay: "0",
+          controls: "1",
+          playsinline: "1",
+          rel: "0",
+          enablejsapi: "1",
+          origin: location.origin
+        });
+        if (playlistId) params.set("list", playlistId);
+        if (host) {
+          host.classList.remove("hidden");
+          host.innerHTML = '<div class="music-youtube-mini nexa-youtube-player" style="width:100%;min-width:200px;height:200px;min-height:200px;flex:none">' +
+            '<iframe id="persistentYouTubeFrame" src="' + embedBase + "?" + params.toString() +
+            '" title="Pemutar YouTube resmi" width="320" height="200" style="display:block;width:100%;height:200px;min-height:200px;border:0" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
+            '<p class="text-xs text-slate-400 mt-2">Tekan play di pemutar resmi. Jika embed dibatasi browser, buka tautan resmi di samping.</p>';
+        }
+        dock.classList.add("music-youtube-active");
+        dock.classList.remove("hidden");
+        if (track) track.textContent = this.state.musicFileName + (playlistId ? " • " + playlistId.slice(0, 16) : "");
+        this.toast("Tautan " + sourceName + " siap diputar. Pemutaran dimulai dari tombol play resmi.", "info");
+      } else {
+        this.state.musicMode = "audio-url";
+        this.state.musicFileName = decodeURIComponent(parsed.pathname.split("/").pop() || "Audio dari URL").slice(0, 80);
+        dock.classList.remove("music-youtube-active");
+        if (host) { host.classList.add("hidden"); host.innerHTML = ""; }
+        if (!audio) {
+          this.toast("Pemutar audio tidak ditemukan.", "warn");
+          return false;
+        }
+        audio.src = url;
+        audio.load();
+        audio.onerror = () => this.toast("URL tidak mengarah ke audio yang didukung atau server sumber menolak pemutaran. Coba URL file audio langsung MP3, M4A, OGG, atau WAV.", "warn");
+        if (track) track.textContent = this.state.musicFileName;
+        dock.classList.remove("hidden");
+        try {
+          await audio.play();
+          this.toast("Audio mulai diputar.", "success");
+        } catch (_) {
+          this.toast("Audio siap, tetapi browser menahan autoplay. Tekan tombol play pada mini-player.", "info");
+        }
+      }
+      if (!options.fromLibrary && this.saveMusicUrlToLibrary) {
+        const id = await this.saveMusicUrlToLibrary(url);
+        if (id) this.state.musicLibraryId = id;
+        else this.toast("Pemutaran siap, tetapi tautan belum tersimpan ke library. Periksa penyimpanan perangkat.", "warn");
+      }
+      this.save();
+      if (this.refreshMusicLibraryUI) await this.refreshMusicLibraryUI();
+      return true;
+    };
+
+    // YouTube embed policy requires a player of at least 200x200 px.
+    const musicDockStyle = document.createElement("style");
+    musicDockStyle.textContent = ".music-persistent-dock audio{display:block;width:100%;height:38px;margin-top:8px;border-radius:12px}.music-persistent-dock.music-youtube-active audio{display:none}.music-persistent-dock .music-youtube-mini,.music-persistent-dock .nexa-youtube-player{display:block;width:100%!important;min-width:200px;height:200px!important;min-height:200px!important;flex:none!important}.music-persistent-dock iframe{display:block;width:100%!important;height:200px!important;min-height:200px!important;border:0}.music-persistent-dock{max-width:min(420px,calc(100vw - 24px))}";
+    document.head.appendChild(musicDockStyle);
+
+    // Search the official YouTube / YouTube Music catalog without an API key or scraping.
+    const baseOpenMusicStudio = app.openMusicStudio.bind(app);
+    app.openMusicStudio = function () {
+      baseOpenMusicStudio();
+      const overlay = document.getElementById("musicStudioOverlay");
+      if (!overlay || overlay.querySelector("#musicOnlineSearchPanel")) return;
+      const library = overlay.querySelector("#musicLibraryList");
+      const panel = '<section id="musicOnlineSearchPanel" class="mt-5 rounded-[24px] border border-sky-500/20 bg-sky-500/5 p-5">' +
+        '<div class="font-semibold text-white"><i class="fa-solid fa-cloud-arrow-down text-sky-300 mr-2"></i>Temukan musik online</div>' +
+        '<p class="text-xs text-slate-400 mt-2 leading-6">Cari lagu atau playlist di layanan resmi. Setelah memilih hasil di YouTube/YT Music, salin tautan Bagikan lalu tempel ke kolom URL di atas dan tekan Putar URL untuk menyimpannya ke Library perangkat ini.</p>' +
+        '<input id="musicOnlineSearchQuery" class="music-url-input mt-3" maxlength="120" placeholder="Contoh: lo-fi study, instrumental focus, playlist..." autocomplete="off">' +
+        '<div class="flex flex-wrap gap-2 mt-3"><button type="button" id="musicSearchYoutube" class="search-ref-btn"><i class="fa-brands fa-youtube text-red-400"></i> Cari di YouTube</button>' +
+        '<button type="button" id="musicSearchYtMusic" class="search-ref-btn"><i class="fa-solid fa-music text-emerald-300"></i> Cari di YouTube Music</button></div>' +
+        '<p class="music-url-help mt-3">Library menyimpan tautan dan metadata di perangkat (IndexedDB), bukan file lagu dari YouTube. Ketersediaan playback mengikuti pembatasan akun, wilayah, hak cipta, dan embed YouTube.</p></section>';
+      if (library?.parentElement) library.parentElement.insertAdjacentHTML("beforebegin", panel);
+      const queryInput = overlay.querySelector("#musicOnlineSearchQuery");
+      const openSearch = (service) => {
+        const q = String(queryInput?.value || "").trim();
+        if (!q) {
+          this.toast("Masukkan judul lagu, artis, atau playlist terlebih dahulu.", "warn");
+          queryInput?.focus();
+          return;
+        }
+        const target = service === "music"
+          ? "https://music.youtube.com/search?q=" + encodeURIComponent(q)
+          : "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+        window.open(target, "_blank", "noopener,noreferrer");
+      };
+      overlay.querySelector("#musicSearchYoutube")?.addEventListener("click", () => openSearch("youtube"));
+      overlay.querySelector("#musicSearchYtMusic")?.addEventListener("click", () => openSearch("music"));
+      const help = overlay.querySelector(".music-url-help");
+      if (help) help.textContent = "URL mendukung tautan video YouTube, playlist YouTube, tautan music.youtube.com, atau URL HTTPS file audio langsung. Tautan akan disimpan ke Library lokal setelah diproses.";
+    };
+
+    // Expand the existing in-app index with common Indonesian / English electronics synonyms.
+    const baseExploreSearch = app.getExploreSearchResults.bind(app);
+    const searchAliases = {
+      "hambatan": "resistor resistance ohm",
+      "resistansi": "resistor resistance ohm",
+      "kondensator": "kapasitor capacitor capacitance",
+      "kapasitor": "capacitor kondensator",
+      "dioda": "diode rectifier zener",
+      "transistor": "bjt mosfet semiconductor",
+      "mosfet": "metal oxide semiconductor field effect transistor",
+      "avometer": "multimeter voltmeter ammeter",
+      "multimeter": "avometer digital multimeter",
+      "osiloskop": "oscilloscope waveform",
+      "oscilloscope": "osiloskop gelombang",
+      "papan rangkai": "breadboard prototyping board",
+      "breadboard": "papan rangkai prototyping",
+      "papan pcb": "printed circuit board",
+      "pcb": "printed circuit board jalur tembaga",
+      "hukum ohm": "ohms law tegangan arus hambatan",
+      "rangkaian seri": "series circuit resistor",
+      "rangkaian paralel": "parallel circuit resistor",
+      "gerbang logika": "logic gates boolean truth table",
+      "mikrokontroler": "microcontroller embedded system gpio",
+      "mikrocontroller": "microcontroller mikrokontroler",
+      "sensor ultrasonik": "ultrasonic sensor distance",
+      "flip flop": "flip-flop sequential logic",
+      "daya listrik": "electrical power watt voltage current"
+    };
+    app.getExploreSearchResults = function () {
+      const query = String(this.globalSearchQuery || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const aliases = searchAliases[query];
+      if (!aliases) return baseExploreSearch();
+      const original = this.globalSearchQuery;
+      try {
+        this.globalSearchQuery = original + " " + aliases;
+        return baseExploreSearch();
+      } finally {
+        this.globalSearchQuery = original;
+      }
+    };
+
+    // Add direct, transparent external video search to the existing Explore search UI.
+    const baseRenderExplore = app.renderExplore.bind(app);
+    app.renderExplore = function () {
+      let html = baseRenderExplore();
+      const marker = 'id="googleImageExploreBtn"';
+      const start = html.indexOf(marker);
+      if (start < 0) return html;
+      const end = html.indexOf("</button>", start);
+      if (end < 0) return html;
+      const button = '<button type="button" id="learningVideoSearch" class="rounded-2xl px-4 py-3 bg-red-500/10 border border-red-500/20 text-red-200 text-sm font-semibold hover:bg-red-500/20 transition"><i class="fa-brands fa-youtube mr-2"></i>Video belajar</button>';
+      return html.slice(0, end + 9) + button + html.slice(end + 9);
+    };
+    const baseBindDynamic = app.bindDynamic.bind(app);
+    app.bindDynamic = function () {
+      baseBindDynamic();
+      const button = document.getElementById("learningVideoSearch");
+      if (button && !button.dataset.nexaBound) {
+        button.dataset.nexaBound = "1";
+        button.addEventListener("click", () => {
+          const q = String(document.getElementById("exploreSearch")?.value || this.globalSearchQuery || "").trim();
+          const query = (q || "materi pembelajaran kelas X SMK Kurikulum Merdeka") + " pembelajaran penjelasan";
+          window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(query), "_blank", "noopener,noreferrer");
+        });
+      }
+    };
+
+    // Topic search: short, concept-specific phrases improve Commons relevance and reduce rate limits.
+    app.getLiveVisualSearchQuery = function (subject, lesson) {
+      const hay = [subject?.id, subject?.title, lesson?.title, lesson?.summary, ...(lesson?.keywords || [])]
+        .filter(Boolean).join(" ").toLowerCase();
+      const topics = [
+        [/resistor|hambatan|kode warna/, "electronic resistor color code component"],
+        [/kapasitor|capacitor|kondensator/, "electronic capacitor component"],
+        [/dioda zener|zener/, "zener diode electronic component"],
+        [/dioda|diode|penyearah/, "rectifier diode electronic component"],
+        [/transistor|bjt|mosfet/, "transistor MOSFET electronic component"],
+        [/multimeter|avometer/, "digital multimeter electronics"],
+        [/osiloskop|oscilloscope/, "digital oscilloscope waveform"],
+        [/breadboard|papan rakit/, "solderless breadboard electronics"],
+        [/\bpcb\b|printed circuit board/, "printed circuit board PCB electronics"],
+        [/hukum ohm|ohm.?s law/, "Ohm law simple electric circuit diagram"],
+        [/rangkaian seri|series circuit/, "series resistor circuit diagram"],
+        [/rangkaian paralel|parallel circuit/, "parallel resistor circuit diagram"],
+        [/gerbang logika|logic gate|aljabar boolean/, "digital logic gates truth table diagram"],
+        [/mikrokontroler|microcontroller|arduino/, "microcontroller development board"],
+        [/sensor ultrasonik|ultrasonic/, "ultrasonic distance sensor module"],
+        [/flip.?flop|diagram waktu|sequential logic/, "digital flip flop timing diagram"],
+        [/ekosistem|rantai makanan/, "ecosystem food web diagram"],
+        [/sel makhluk hidup|organel|biologi sel/, "animal plant cell labeled diagram"],
+        [/trigonometri/, "right triangle trigonometry diagram"],
+        [/eksponen|pangkat/, "exponent powers mathematics diagram"],
+        [/statistika|median|modus/, "statistics mean median mode chart"],
+        [/teks negosiasi|negosiasi/, "negotiation communication illustration"],
+        [/puisi|diksi|citraan/, "poetry literary analysis illustration"],
+        [/demokrasi|konstitusi|pancasila/, "Indonesia democracy constitution illustration"],
+        [/pencemaran|polusi|limbah/, "environmental pollution education diagram"]
+      ];
+      const match = topics.find(([rx]) => rx.test(hay));
+      if (match) return match[1];
+      const title = String(lesson?.title || subject?.title || "learning topic")
+        .replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 75);
+      return (title + " educational diagram").trim();
+    };
+
+    const baseSearchCommonsVisuals = app.searchCommonsVisuals.bind(app);
+    app.searchCommonsVisuals = async function (query) {
+      const key = String(query || "").trim().toLowerCase();
+      if (!key) return [];
+      if (!(this.liveVisualCache instanceof Map)) this.liveVisualCache = new Map();
+      if (!this._nexaCommonsPending) this._nexaCommonsPending = new Map();
+      const cached = this.liveVisualCache.get(key);
+      if (cached) {
+        if (Array.isArray(cached)) return cached;
+        if (Date.now() - cached.savedAt < 6 * 60 * 60 * 1000) return cached.refs || [];
+        this.liveVisualCache.delete(key);
+      }
+      if (this._nexaCommonsPending.has(key)) return this._nexaCommonsPending.get(key);
+      const task = (async () => {
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const timeout = controller ? setTimeout(() => controller.abort(), 11000) : null;
+        try {
+          const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
+          endpoint.search = new URLSearchParams({
+            action: "query",
+            format: "json",
+            origin: "*",
+            generator: "search",
+            gsrnamespace: "6",
+            gsrsearch: key,
+            gsrlimit: "8",
+            prop: "imageinfo",
+            iiprop: "url|extmetadata",
+            iiurlwidth: "900"
+          }).toString();
+          const response = await fetch(endpoint.toString(), {
+            method: "GET",
+            mode: "cors",
+            credentials: "omit",
+            headers: { Accept: "application/json" },
+            signal: controller?.signal
+          });
+          if (!response.ok) throw new Error("Commons HTTP " + response.status);
+          const payload = await response.json();
+          const refs = Object.values(payload?.query?.pages || {}).map(page => {
+            const info = page.imageinfo?.[0];
+            const meta = info?.extmetadata || {};
+            const license = this.decodeCommonsText(meta.LicenseShortName?.value || meta.UsageTerms?.value);
+            const author = this.decodeCommonsText(meta.Artist?.value || meta.Author?.value || meta.Credit?.value);
+            const image = info?.thumburl || info?.url;
+            const sourceUrl = info?.descriptionurl;
+            if (!image || !sourceUrl || !author ||
+                !/^https:\/\/upload\.wikimedia\.org\//i.test(image) ||
+                !/^https:\/\/commons\.wikimedia\.org\//i.test(sourceUrl) ||
+                !this.isCommercialCommonsLicense(license)) return null;
+            return {
+              title: String(page.title || "").replace(/^File:/i, "").replace(/_/g, " ").slice(0, 180),
+              image,
+              sourceUrl,
+              author,
+              license
+            };
+          }).filter(Boolean).slice(0, 3);
+          this.liveVisualCache.set(key, { savedAt: Date.now(), refs });
+          return refs;
+        } finally {
+          if (timeout) clearTimeout(timeout);
+          this._nexaCommonsPending.delete(key);
+        }
+      })();
+      this._nexaCommonsPending.set(key, task);
+      try {
+        return await task;
+      } catch (error) {
+        if (error?.name === "AbortError") throw new Error("Pencarian gambar melewati batas waktu.");
+        throw error;
+      }
+    };
+
+    // Load at most two lesson image searches at once to avoid flooding Wikimedia from mobile.
+    app.loadLiveVisualForLesson = async function (subject, lesson, index) {
+      const slotId = "live-visuals-" + subject.id + "-" + index;
+      const slot = document.getElementById(slotId);
+      if (!slot) return;
+      const query = this.getLiveVisualSearchQuery(subject, lesson);
+      const key = query.toLowerCase().trim();
+      const refreshButton = document.querySelector('[data-refresh-visuals="' + subject.id + "-" + index + '"]');
+      if (refreshButton) {
+        refreshButton.disabled = true;
+        refreshButton.setAttribute("aria-busy", "true");
+      }
+      const fallback = this.visualReferenceCard(this.getVisualRefs(subject, lesson)[0], subject, lesson);
+      slot.innerHTML = fallback + '<p data-visual-loading class="text-[10px] text-slate-500">Mencari referensi gambar yang sesuai…</p>';
+      try {
+        const refs = await this.searchCommonsVisuals(query);
+        const current = document.getElementById(slotId);
+        if (!current || this.view !== "subject" || this.subjectId !== subject.id) return;
+        const searchUrl = "https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=" + encodeURIComponent(query);
+        current.innerHTML = refs.length
+          ? this.renderLiveVisualGallery(refs) + fallback
+          : fallback + '<div class="text-xs text-slate-500">Tidak ada gambar yang lolos pemeriksaan lisensi untuk kata kunci ini. <a class="search-ref-btn mt-2" href="' + h(searchUrl) + '" target="_blank" rel="noopener noreferrer">Lihat hasil Wikimedia Commons</a></div>';
+      } catch (error) {
+        console.warn("Contextual Commons search failed:", error);
+        const current = document.getElementById(slotId);
+        if (current && this.view === "subject" && this.subjectId === subject.id) {
+          current.innerHTML = fallback + '<div class="text-xs text-amber-200/80">Referensi gambar online tidak tersedia saat ini. Diagram materi tetap dapat digunakan. <a class="search-ref-btn mt-2" href="https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&amp;search=' + encodeURIComponent(query) + '" target="_blank" rel="noopener noreferrer">Cari manual</a></div>';
+        }
+      } finally {
+        if (refreshButton) {
+          refreshButton.disabled = false;
+          refreshButton.removeAttribute("aria-busy");
+        }
+      }
+    };
+    app.loadLiveVisualsForSubject = async function (subject) {
+      if (!subject || this.view !== "subject") return;
+      const lessons = this.getStudyDeck(subject);
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < lessons.length) {
+          const index = cursor++;
+          await this.loadLiveVisualForLesson(subject, lessons[index], index);
+        }
+      };
+      await Promise.all([worker(), worker()]);
+    };
+    // Provide image and video search from Explore without hiding the local curriculum index.
+    const onlineMediaBind = app.bindDynamic;
+    app.bindDynamic = function () {
+      onlineMediaBind.call(this);
+      const videoButton = document.getElementById("learningVideoSearch");
+      if (videoButton && !videoButton.dataset.nexaBound) {
+        videoButton.dataset.nexaBound = "1";
+        videoButton.addEventListener("click", () => {
+          const q = String(document.getElementById("exploreSearch")?.value || this.globalSearchQuery || "").trim();
+          const target = (q || "materi pembelajaran Kelas X SMK Kurikulum Merdeka") + " video pembelajaran";
+          window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(target), "_blank", "noopener,noreferrer");
+        });
+      }
+    };
+
     // Add a visible direct audio control for Android browsers that do not expose a reliable mini-player.
     const musicDockStyle = document.createElement("style");
     musicDockStyle.textContent = ".music-persistent-dock audio{display:block;width:100%;height:38px;margin-top:8px;border-radius:12px}.music-persistent-dock.music-youtube-active audio{display:none}";
