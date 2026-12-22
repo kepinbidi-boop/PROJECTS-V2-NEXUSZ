@@ -224,7 +224,7 @@ test('reset and restore abort if current-state backup export fails', () => {
 
 test('raw recovery export reads and downloads exact persisted bytes, not app state', () => {
   const body = script.slice(appStart, appEnd);
-  const methodStart = body.indexOf('exportRawRecovery()');
+  const methodStart = body.indexOf('                exportRawRecovery() {');
   const methodEnd = body.indexOf('async importLearningData(file)', methodStart);
   assert.ok(methodStart >= 0 && methodEnd > methodStart, 'raw recovery export method exists');
   const method = body.slice(methodStart, methodEnd);
