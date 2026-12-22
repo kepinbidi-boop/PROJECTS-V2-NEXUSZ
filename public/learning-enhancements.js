@@ -1411,7 +1411,6 @@
       return (title + " educational diagram").trim();
     };
 
-    const baseSearchCommonsVisuals = app.searchCommonsVisuals.bind(app);
     app.searchCommonsVisuals = async function (query) {
       const key = String(query || "").trim().toLowerCase();
       if (!key) return [];
@@ -1531,20 +1530,6 @@
         }
       };
       await Promise.all([worker(), worker()]);
-    };
-    // Provide image and video search from Explore without hiding the local curriculum index.
-    const onlineMediaBind = app.bindDynamic;
-    app.bindDynamic = function () {
-      onlineMediaBind.call(this);
-      const videoButton = document.getElementById("learningVideoSearch");
-      if (videoButton && !videoButton.dataset.nexaBound) {
-        videoButton.dataset.nexaBound = "1";
-        videoButton.addEventListener("click", () => {
-          const q = String(document.getElementById("exploreSearch")?.value || this.globalSearchQuery || "").trim();
-          const target = (q || "materi pembelajaran Kelas X SMK Kurikulum Merdeka") + " video pembelajaran";
-          window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(target), "_blank", "noopener,noreferrer");
-        });
-      }
     };
 
     // Add a visible direct audio control for Android browsers that do not expose a reliable mini-player.
