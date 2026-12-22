@@ -153,3 +153,88 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test('browser smoke: online gateway handles mocked auth failures, signup and password reset states', {
+  timeout: 120000
+}, async () => {
+  const { server, origin } = await startStaticServer();
+  let browser;
+  const pageErrors = [];
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on('pageerror', error => pageErrors.push(error.message));
+
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) {
+        await route.continue();
+        return;
+      }
+      if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase-js')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/javascript',
+          body: [
+            'window.supabase = { createClient: () => ({ auth: {',
+            'getSession: async () => ({ data: { session: null }, error: null }),',
+            'onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),',
+            'signInWithPassword: async ({ email, password }) => { window.__authCalls.push(["signin", email, password]); return { data: {}, error: { message: "Invalid login credentials" } }; },',
+            'signUp: async ({ email, password }) => { window.__authCalls.push(["signup", email, password]); return { data: { session: null }, error: null }; },',
+            'resetPasswordForEmail: async email => { window.__authCalls.push(["reset", email]); return { error: null }; },',
+            'signOut: async () => ({ error: null }), updateUser: async () => ({ error: null })',
+            '} }) }; window.__authCalls = [];'
+          ].join('\n')
+        });
+        return;
+      }
+      if (url.hostname === 'cdn.tailwindcss.com') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/javascript',
+          body: 'window.tailwind = window.tailwind || { config: {} }; const style = document.createElement("style"); style.textContent = ".hidden{display:none!important}"; document.head.appendChild(style);'
+        });
+        return;
+      }
+      if (['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'].includes(url.hostname)) {
+        await route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+        return;
+      }
+      await route.abort();
+    });
+
+    await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
+    await page.locator('#authForm').waitFor({ state: 'visible' });
+    await page.locator('#authMessage').waitFor({ state: 'visible' });
+
+    await page.locator('#email').fill('e2e@example.test');
+    await page.locator('#password').fill('WrongPassword123');
+    await page.locator('#signInBtn').click();
+    await page.getByText('Invalid login credentials').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#signInBtn').isDisabled(), false, 'login button re-enables after rejected auth');
+    assert.equal(await page.locator('#signUpBtn').isDisabled(), false, 'signup button re-enables after rejected auth');
+
+    await page.locator('#signUpBtn').click();
+    await page.getByText(/Akun dibuat\. Periksa email/).waitFor({ state: 'visible' });
+
+    await page.locator('#email').fill('');
+    await page.locator('#forgotPasswordBtn').click();
+    await page.getByText('Masukkan email akun terlebih dahulu.').waitFor({ state: 'visible' });
+
+    await page.locator('#email').fill('e2e@example.test');
+    await page.locator('#forgotPasswordBtn').click();
+    await page.getByText(/Jika alamat email terdaftar, tautan pemulihan akan dikirim/).waitFor({ state: 'visible' });
+
+    const calls = await page.evaluate(() => window.__authCalls);
+    assert.deepEqual(calls, [
+      ['signin', 'e2e@example.test', 'WrongPassword123'],
+      ['signup', 'e2e@example.test', 'WrongPassword123'],
+      ['reset', 'e2e@example.test']
+    ]);
+    assert.deepEqual(pageErrors, [], 'online gateway auth states should not cause uncaught JavaScript errors');
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
