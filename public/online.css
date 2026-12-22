@@ -57,3 +57,15 @@ button:not(:disabled):active{transform:scale(.98)}
 @media(max-width:700px){.cloud-controls{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between}.cloud-controls .bar-btn{flex:1;min-width:0}.auth-card,.choice-card{padding:25px 20px;border-radius:22px}.online-bar{height:auto;min-height:58px;padding:9px 10px;flex-wrap:wrap}.bar-right{width:100%;justify-content:space-between;gap:6px}.account-label{display:none}.bar-btn{padding:8px 9px;font-size:9px}.sync-status{font-size:9px}}
 
 .ai-disclosure{margin:18px 0 0;padding:11px 13px;border:1px solid rgba(148,163,184,.13);border-radius:14px;background:rgba(148,163,184,.045);color:#9aabc1;font-size:11px;line-height:1.65}
+
+.online-lesson-search{margin:12px 14px;padding:14px 16px;border:1px solid rgba(56,189,248,.24);border-radius:18px;background:linear-gradient(135deg,rgba(14,116,144,.12),rgba(30,64,175,.07));color:#e2e8f0}
+.online-lesson-search label{display:block;margin:0;color:#e0f2fe;font-size:13px}
+.online-lesson-search p{margin:5px 0 0;color:#94a3b8;font-size:11px;line-height:1.6}
+.online-lesson-search .music-url-row{display:flex;gap:8px;margin-top:11px}
+.online-lesson-search .music-url-input{flex:1;min-width:0;width:auto;padding:11px 12px;border:1px solid #29415f;border-radius:12px;background:#06101e;color:#f8fafc;font-size:12px}
+.online-lesson-search .search-ref-btn{flex:none;padding:10px 13px;border:1px solid rgba(56,189,248,.32);border-radius:12px;background:rgba(14,116,144,.2);color:#bae6fd;font-size:11px;font-weight:800}
+.online-lesson-search .search-ref-btn:hover{background:rgba(14,116,144,.34)}
+.online-lesson-search #onlineLessonResults{margin-top:10px;color:#cbd5e1;font-size:12px}
+.online-lesson-search #onlineLessonResults a{display:block;margin-top:7px;padding:10px 12px;border:1px solid #263b56;border-radius:12px;background:rgba(5,13,25,.6);color:#dbeafe;text-decoration:none}
+.online-lesson-search #onlineLessonResults a:hover{border-color:#3b82f6;background:rgba(30,64,175,.12)}
+@media(max-width:600px){.online-lesson-search{margin:9px;padding:12px}.online-lesson-search .music-url-row{flex-direction:column}.online-lesson-search .search-ref-btn{width:100%}}
