@@ -1,5 +1,5 @@
 // Pembelajaran AI V3 staging: pinned asset proxy + free D1 community API.
-const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/28b9d96dd2e112258d2d1da6a15ae0bb95b4d1e6";
+const SOURCE = "https://raw.githubusercontent.com/kepinbidi-boop/PROJECTS-V2-NEXUSZ/bf1df15d94a6232e91de0cf1478ab2851179a1a1";
 const ASSETS = Object.freeze({
   "/": "/public/index.html", "/index.html": "/public/index.html",
   "/online.css": "/public/online.css", "/config.js": "/public/config.js",
@@ -7,7 +7,7 @@ const ASSETS = Object.freeze({
   "/legacy/index.html": "/public/legacy/index.html", "/about.html": "/public/about.html",
   "/privacy.html": "/public/privacy.html", "/terms.html": "/public/terms.html",
   "/editorial.html": "/public/editorial.html", "/legal.css": "/public/legal.css",
-  "/favicon.svg": "/public/favicon.svg"
+  "/favicon.svg": "/public/favicon.svg", "/community.html": "/public/community.html", "/community.css": "/public/community.css", "/community.js": "/public/community.js"
 });
 const TYPES = {html:"text/html; charset=utf-8",css:"text/css; charset=utf-8",js:"application/javascript; charset=utf-8",svg:"image/svg+xml"};
 const CSP = ["default-src 'self'","script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.tailwindcss.com","style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com","font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com","img-src 'self' data: blob: https:","media-src 'self' data: blob: https:","connect-src 'self' https: wss:","frame-src 'self' https:","worker-src 'self' blob:","object-src 'none'","base-uri 'self'","form-action 'self' https:","frame-ancestors 'self'"].join("; ");
