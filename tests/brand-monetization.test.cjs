@@ -89,7 +89,7 @@ test('staging Worker serves public trust pages and keeps workers.dev noindexed',
   const mapStart = worker.indexOf(marker);
   assert.notEqual(mapStart, -1, 'ASSETS map missing');
   const braceStart = worker.indexOf('{', mapStart + marker.length);
-  const mapEnd = worker.indexOf('\\n});', braceStart);
+  const mapEnd = worker.indexOf('\n});', braceStart);
   assert.ok(braceStart > mapStart && mapEnd > braceStart, 'ASSETS map bounds missing');
   const assets = JSON.parse(worker.slice(braceStart, mapEnd + 2).trim());
   for (const route of ['/about.html', '/privacy.html', '/terms.html', '/editorial.html', '/legal.css', '/favicon.svg']) {
