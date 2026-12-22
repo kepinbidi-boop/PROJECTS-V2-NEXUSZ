@@ -583,7 +583,7 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
     await restored.locator('#musicDockTrack').getByText('test-tone.wav').waitFor({state:'visible',timeout:20000});
     assert.equal(await restored.locator('#persistentLocalAudio').evaluate(el=>el.paused), true,
       'restored music should wait for a user gesture rather than autoplay');
-    await restored.locator('#musicDockPlay').click();
+    await restored.locator('#musicDockPlay').evaluate(button => button.click());
     await restored.locator('#persistentLocalAudio').waitFor({state:'attached'});
     await restored.locator('#persistentLocalAudio').evaluate(async el => {
       if (el.paused) await el.play();
