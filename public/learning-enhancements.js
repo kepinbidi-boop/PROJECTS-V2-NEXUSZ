@@ -342,7 +342,20 @@
     generalSubjects.forEach((subject) => {
       const source = specificSemesterSources[subject.id];
       if (source) subject.sources = [source, ...sourceMap.filter(item => item.url !== source.url)];
+      subject.curriculumMeta = {
+        ...(subject.curriculumMeta || {}),
+        phaseLabel: "Fase E • Kelas X SMK",
+        phaseNotice: "Materi penguatan Semester 2; sesuaikan urutan dan kedalaman dengan ATP guru/sekolah."
+      };
     });
+    tavSemester2.curriculumMeta = {
+      phaseLabel: "Fase E • Dasar-dasar Teknik Elektronika",
+      phaseNotice: "Materi fondasi kelas X, relevan sebagai dasar jalur Teknik Audio Video."
+    };
+    encyclopedia.curriculumMeta = {
+      phaseLabel: "Fase E • Referensi dasar komponen",
+      phaseNotice: "Entri ini bersifat pengenalan. Pinout dan rating wajib diperiksa melalui datasheet komponen yang tepat."
+    };
     const pabp = generalSubjects.find(subject => subject.id === "s2-pabp");
     if (pabp) pabp.sources = [
       { label: "Portal CP & ATP Pendidikan Agama dan Budi Pekerti — pilih mata pelajaran sesuai agama", url: officialBase },
@@ -465,6 +478,17 @@
           (achievements.length ? '<div class="nexa-section-grid">' + achievements.slice(0,9).map(a => '<div class="nexa-mini-card">' + this.achievementVisual(a,a.rank-1) + '<h4>' + h(a.title) + '</h4><p>' + h(a.desc) + '</p></div>').join("") + '</div>' : '<p class="nexa-muted">Achievement akan muncul setelah kamu berlatih, menyelesaikan quiz, dan mengeksplorasi materi.</p>') +
         '</section>' +
       '</div>';
+    };
+
+    const oldRenderSubject = app.renderSubject.bind(app);
+    app.renderSubject = function (subject) {
+      const html = oldRenderSubject(subject);
+      const label = subject?.curriculumMeta?.phaseLabel;
+      if (!label) return html;
+      const titleMarkup = '<h2 class="title-font text-3xl md:text-5xl font-extrabold tracking-tight text-white mt-3">' + this.escapeHtml(subject.title) + '</h2>';
+      const badge = '<div class="inline-flex items-center gap-2 mt-4 rounded-full border border-sky-400/20 bg-sky-400/10 px-3 py-1.5 text-[10px] font-bold tracking-wide text-sky-200"><i class="fa-solid fa-graduation-cap"></i>' + h(label) + '</div>';
+      const notice = '<div class="nexa-notice mt-3">' + h(subject.curriculumMeta.phaseNotice || "Sesuaikan materi dengan ATP sekolah.") + '</div>';
+      return html.includes(titleMarkup) ? html.replace(titleMarkup, badge + titleMarkup.replace('</h2>', '</h2>') + notice) : html;
     };
 
     const oldRenderCategory = app.renderCategory.bind(app);
