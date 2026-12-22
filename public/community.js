@@ -1,0 +1,52 @@
+(() => {
+"use strict";
+const $=id=>document.getElementById(id),status=$("status"),root=$("community");
+let client,user,token,currentFriend=null,lastMessageId=null,pollTimer=null;
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function say(t,error=false){status.textContent=t;status.className="status"+(error?" error":"");}
+async function api(path,method="GET",body){
+ const r=await fetch("/api/community/"+path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+ const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"Permintaan gagal.");return d;
+}
+function person(name,tag,id,actionLabel,action){
+ const el=document.createElement("div");el.className="person";const info=document.createElement("div");info.innerHTML="<strong>"+esc(name)+"</strong><small>"+esc(tag)+"</small>";el.append(info);
+ const btn=document.createElement("button");btn.textContent=actionLabel;btn.onclick=action;el.append(btn);return el;
+}
+async function loadRequests(){
+ const d=await api("requests");$("incoming").replaceChildren();$("outgoing").replaceChildren();
+ if(!d.incoming.length)$("incoming").innerHTML='<p class="muted">Belum ada permintaan.</p>';
+ for(const r of d.incoming){const e=person(r.display_name,r.friend_tag,r.requester_id,"Terima",async()=>{try{await api("respond","POST",{id:r.id,accept:true});await loadRequests();await loadFriends();say("Teman berhasil ditambahkan.");}catch(e){say(e.message,true);}});const b=document.createElement("button");b.className="secondary";b.textContent="Tolak";b.onclick=async()=>{try{await api("respond","POST",{id:r.id,accept:false});await loadRequests();say("Permintaan ditolak.");}catch(e){say(e.message,true);}};e.append(b);$("incoming").append(e);}
+ if(!d.outgoing.length)$("outgoing").innerHTML='<p class="muted">Belum ada permintaan.</p>';
+ for(const r of d.outgoing)$("outgoing").append(person(r.display_name,r.friend_tag,r.id,"Menunggu",()=>say("Permintaan masih menunggu jawaban.")));
+}
+async function loadFriends(){
+ const d=await api("friends");$("friends").replaceChildren();
+ if(!d.friends.length)$("friends").innerHTML='<p class="muted">Belum ada teman.</p>';
+ for(const f of d.friends){const e=person(f.display_name,f.friend_tag,f.user_id,"Chat",()=>openChat(f));$("friends").append(e);}
+}
+async function openChat(f){
+ currentFriend=f;$("chatTitle").textContent="Chat • "+f.display_name;$("messageInput").disabled=false;$("sendBtn").disabled=false;$("reportBtn").disabled=false;$("blockBtn").disabled=false;
+ $("messages").replaceChildren();await loadMessages(true);if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(()=>loadMessages(false).catch(()=>{}),5000);
+}
+async function loadMessages(reset){
+ if(!currentFriend)return;
+ const d=await api("messages?conversation="+encodeURIComponent(currentFriend.conversation_id)+"&after="+encodeURIComponent(reset?"":lastMessageId||""));
+ if(reset)$("messages").replaceChildren();
+ for(const m of d.messages){const e=document.createElement("div");e.className="message"+(m.sender_id===user.id?" mine":"");e.textContent=m.body;const s=document.createElement("small");s.textContent=new Date(m.created_at).toLocaleString("id-ID");e.append(s);$("messages").append(e);lastMessageId=m.created_at;}
+ $("messages").scrollTop=$("messages").scrollHeight;
+}
+$("searchBtn").onclick=async()=>{try{const d=await api("search?tag="+encodeURIComponent($("searchTag").value.trim().toUpperCase()));$("searchResult").replaceChildren();if(!d.profile){$("searchResult").textContent="Tag tidak ditemukan atau pemilik tidak mengaktifkan penemuan.";return;}const e=person(d.profile.display_name,d.profile.friend_tag,d.profile.user_id,"Tambah teman",async()=>{try{await api("request","POST",{tag:d.profile.friend_tag});say("Permintaan teman dikirim.");await loadRequests();}catch(x){say(x.message,true);}});$("searchResult").append(e);}catch(e){say(e.message,true);}};
+$("discoverable").onchange=async()=>{try{await api("discoverable","POST",{enabled:$("discoverable").checked});say($("discoverable").checked?"Tag dapat ditemukan dengan pencarian tepat.":"Tag kembali tersembunyi.");}catch(e){say(e.message,true);$("discoverable").checked=!$("discoverable").checked;}};
+$("sendForm").onsubmit=async e=>{e.preventDefault();if(!currentFriend)return;const body=$("messageInput").value.trim();if(!body)return;try{await api("send","POST",{conversation:currentFriend.conversation_id,body});$("messageInput").value="";await loadMessages(false);say("Pesan terkirim.");}catch(x){say(x.message,true);}};
+$("blockBtn").onclick=async()=>{if(!currentFriend||!confirm("Blokir teman ini? Pesan baru akan dihentikan."))return;try{await api("block","POST",{user_id:currentFriend.user_id});currentFriend=null;$("messageInput").disabled=true;$("sendBtn").disabled=true;$("reportBtn").disabled=true;$("blockBtn").disabled=true;if(pollTimer)clearInterval(pollTimer);await loadFriends();say("Teman diblokir.");}catch(e){say(e.message,true);}};
+$("reportBtn").onclick=async()=>{const id=lastMessageId;if(!id){say("Belum ada pesan untuk dilaporkan.",true);return;}const reason=prompt("Alasan laporan (min. 3 karakter):");if(!reason)return;try{await api("report","POST",{message_id:id,reason});say("Laporan tersimpan untuk ditinjau.");}catch(e){say(e.message,true);}};
+async function start(){
+ if(!window.supabase||!window.NEXUS_ONLINE_CONFIG){say("Library akun belum siap. Muat ulang halaman.",true);return;}
+ client=window.supabase.createClient(window.NEXUS_ONLINE_CONFIG.supabaseUrl,window.NEXUS_ONLINE_CONFIG.supabasePublishableKey);
+ const {data,error}=await client.auth.getSession();if(error||!data.session){say("Masuk dulu ke Pembelajaran AI, lalu buka Komunitas.",true);return;}
+ user=data.session.user;token=data.session.access_token;
+ const d=await api("me");$("myTag").textContent=d.profile.friend_tag;$("discoverable").checked=Boolean(d.profile.discoverable);root.classList.remove("hidden");say("Akun terhubung. Tag privat secara default.");
+ await loadRequests();await loadFriends();
+}
+start().catch(e=>say(e.message||"Gagal memuat komunitas.",true));
+})();
