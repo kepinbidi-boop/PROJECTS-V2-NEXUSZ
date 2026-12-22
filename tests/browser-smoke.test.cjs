@@ -743,7 +743,7 @@ test('browser smoke: fresh signup separates and archives an existing device work
     assert.equal(await page.locator('#gatewayFooter').isVisible(),true,'gateway footer should remain visible during the source choice');
 
     const dialogPromise = page.waitForEvent('dialog').then(async dialog => {
-      assert.match(dialog.message,/workspace cloud kosong/);
+      assert.match(dialog.message(),/workspace cloud kosong/);
       await dialog.accept();
     });
     await page.locator('#startFreshBtn').click();
