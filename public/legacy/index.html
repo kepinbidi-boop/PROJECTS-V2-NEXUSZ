@@ -4997,6 +4997,10 @@ const DEEP_COURSE_BANK = {
                 },
 
                 addXP(amount, reason) {
+                    if (window.parent !== window && window.__NEXUS_ONLINE_AUTHENTICATED__) {
+                        this.toast('XP akun hanya bertambah dari quiz yang diperiksa server. Latihan ini tetap tersimpan, tetapi tidak menambah XP cloud.', 'info');
+                        return;
+                    }
                     if (!this.state.stats) return;
                     if (!Number.isFinite(this.state.stats.xp)) this.state.stats.xp = 0;
                     this.state.stats.xp += amount;
@@ -5688,8 +5692,37 @@ const DEEP_COURSE_BANK = {
 
                 startQuiz(subjectId) {
                     const subject = this.getSubject(subjectId);
+                    if (!subject) return;
+
+                    if (window.parent !== window && window.__NEXUS_ONLINE_AUTHENTICATED__) {
+                        const requestId = crypto.randomUUID();
+                        this.quizState = {
+                            subjectId,
+                            requestId,
+                            verified: true,
+                            loading: true,
+                            loadError: null,
+                            attemptId: null,
+                            expiresAt: null,
+                            questions: [],
+                            currentIndex: 0,
+                            answers: [],
+                            isFinished: false,
+                            submitting: false,
+                            score: 0,
+                            startedAt: new Date().toISOString()
+                        };
+                        this.updateQuizUI();
+                        window.parent.postMessage({
+                            type: 'nexus-tav:verified-quiz-start',
+                            requestId,
+                            subjectId
+                        }, window.location.origin);
+                        return;
+                    }
+
                     const quizBank = this.getQuizBank(subject);
-                    if (!subject || !quizBank.length) return;
+                    if (!quizBank.length) return;
                     const questions = this.buildRandomQuestionSet(quizBank, Math.min(6, quizBank.length)).map(q => ({ ...q, lessonIndex: q.lessonIndex ?? this.findBestLessonIndex(subject, q), branchGenerated:false }));
                     this.quizState = {
                         subjectId: subjectId,
@@ -5701,6 +5734,88 @@ const DEEP_COURSE_BANK = {
                         startedAt: new Date().toISOString()
                     };
                     this.updateQuizUI();
+                },
+
+                handleVerifiedQuizStartResult(message) {
+                    const qs = this.quizState;
+                    if (!qs?.verified || qs.requestId !== message.requestId) return;
+                    qs.loading = false;
+                    if (!message.ok) {
+                        qs.loadError = message.error || 'Quiz terverifikasi gagal dimuat.';
+                        this.updateQuizUI();
+                        return;
+                    }
+                    if (!message.attemptId || !Array.isArray(message.questions) || !message.questions.length) {
+                        qs.loadError = 'Server tidak mengirim soal quiz yang valid.';
+                        this.updateQuizUI();
+                        return;
+                    }
+                    qs.attemptId = message.attemptId;
+                    qs.expiresAt = message.expiresAt || null;
+                    qs.questions = message.questions.map(question => ({
+                        id: question.questionId,
+                        q: question.prompt,
+                        options: question.options,
+                        answer: null,
+                        explanation: ''
+                    }));
+                    qs.answers = new Array(qs.questions.length).fill(null);
+                    this.updateQuizUI();
+                },
+
+                handleVerifiedQuizSubmitResult(message) {
+                    const qs = this.quizState;
+                    if (!qs?.verified || qs.requestId !== message.requestId) return;
+                    qs.submitting = false;
+                    if (!message.ok || !message.result) {
+                        qs.submitError = message.error || 'Jawaban belum berhasil diperiksa server.';
+                        this.updateQuizUI();
+                        return;
+                    }
+
+                    const result = message.result;
+                    if (!Array.isArray(result.review) || result.review.length !== qs.questions.length) {
+                        qs.submitError = 'Hasil pemeriksaan server tidak lengkap. Tekan Selesai untuk mencoba kembali.';
+                        this.updateQuizUI();
+                        return;
+                    }
+
+                    result.review.forEach((review, index) => {
+                        qs.questions[index] = {
+                            ...qs.questions[index],
+                            q: review.prompt,
+                            options: review.options,
+                            answer: review.correctOption,
+                            explanation: review.explanation || ''
+                        };
+                        qs.answers[index] = review.selectedOption;
+                    });
+                    qs.score = Number(result.correctCount || 0);
+                    qs.isFinished = true;
+                    qs.verifiedResult = result;
+
+                    const progress = this.getProgress(qs.subjectId);
+                    progress.attempts = (progress.attempts || 0) + 1;
+                    const percent = Number(result.scorePercent || 0);
+                    if (percent > (progress.bestScore || 0)) progress.bestScore = percent;
+                    this.state.stats.quizAttempts = (this.state.stats.quizAttempts || 0) + 1;
+                    this.state.stats.xp = Number(result.xpTotal || 0);
+
+                    const subject = this.getSubject(qs.subjectId);
+                    this.state.studyLog.push({
+                        date: new Date().toISOString(),
+                        action: 'quiz_finished',
+                        detail: 'Quiz ' + (subject?.title || '') + ': skor ' + percent + '% (diverifikasi server)'
+                    });
+                    if (this.state.studyLog.length > 50) this.state.studyLog = this.state.studyLog.slice(-50);
+                    this.save();
+                    this.updateQuizUI();
+
+                    if (result.xpLimitReached) {
+                        this.toast('Quiz berhasil diperiksa (' + percent + '%), tetapi batas XP harian sudah tercapai.', 'warn');
+                    } else {
+                        this.toast('Quiz diverifikasi server: ' + percent + '% • +' + Number(result.xpAwarded || 0) + ' XP', 'success');
+                    }
                 },
 
                 answerQuiz(idx) {
@@ -5722,7 +5837,7 @@ const DEEP_COURSE_BANK = {
                     if (!qs || qs.isFinished) return;
                     const current = qs.questions[qs.currentIndex];
                     const answered = qs.answers[qs.currentIndex];
-                    if (answered !== null && current && !current.branchGenerated && qs.questions.length < 10) {
+                    if (!qs.verified && answered !== null && current && !current.branchGenerated && qs.questions.length < 10) {
                         const correct = answered === current.answer;
                         const branch = this.buildBranchQuestion(this.getSubject(qs.subjectId), current, correct ? 'challenge' : 'remedial');
                         current.branchGenerated = true;
@@ -5735,6 +5850,32 @@ const DEEP_COURSE_BANK = {
                 },
 
                 finishQuiz() {
+                    if (this.quizState?.verified && !this.quizState.isFinished) {
+                        const qs = this.quizState;
+                        if (qs.submitting) return;
+                        if (!qs.attemptId) {
+                            this.toast('Soal quiz belum berhasil dimuat dari server.', 'danger');
+                            return;
+                        }
+                        if (qs.answers.some(answer => answer === null || !Number.isInteger(answer))) {
+                            this.toast('Jawab semua soal terlebih dahulu.', 'warn');
+                            return;
+                        }
+                        qs.submitting = true;
+                        qs.submitError = null;
+                        this.updateQuizUI();
+                        window.parent.postMessage({
+                            type: 'nexus-tav:verified-quiz-submit',
+                            requestId: qs.requestId,
+                            attemptId: qs.attemptId,
+                            answers: qs.questions.map((question, index) => ({
+                                question_id: question.id,
+                                selected_option: qs.answers[index]
+                            }))
+                        }, window.location.origin);
+                        return;
+                    }
+
                     if (this.quizState && !this.quizState.isFinished) {
                         let score = 0;
                         this.quizState.answers.forEach((ans, i) => {
@@ -7563,6 +7704,23 @@ const DEEP_COURSE_BANK = {
                     }
 
                     const qs = this.quizState;
+                    if (qs.loading) {
+                        return `
+                            <div class="text-center py-10">
+                                <div class="w-12 h-12 rounded-full border-4 border-brand-400/20 border-t-brand-400 animate-spin mx-auto mb-4"></div>
+                                <h3 class="title-font text-xl font-bold text-white">Menyiapkan quiz terverifikasi</h3>
+                                <p class="text-sm text-slate-400 mt-2">Soal diambil dari bank soal server. Kunci jawaban tidak dikirim ke browser.</p>
+                            </div>
+                        `;
+                    }
+                    if (qs.loadError) {
+                        return `
+                            <div class="text-center py-8">
+                                <p class="text-sm text-rose-300 mb-4">${this.escapeHtml(qs.loadError)}</p>
+                                <button id="quizRestart" class="rounded-2xl bg-brand-600 px-6 py-3 font-semibold text-white">Coba lagi</button>
+                            </div>
+                        `;
+                    }
                     if (qs.isFinished) {
                         const perc = Math.round((qs.score / qs.questions.length) * 100);
                         return `
@@ -7589,17 +7747,30 @@ const DEEP_COURSE_BANK = {
 
                     const q = qs.questions[qs.currentIndex];
                     const selected = qs.answers[qs.currentIndex];
-                    const branchBadge = q.branchType === 'remedial' ? '<span class="source-badge text-amber-200"><i class="fa-solid fa-life-ring"></i> Jalur penguatan</span>' : q.branchType === 'challenge' ? '<span class="source-badge text-violet-200"><i class="fa-solid fa-bolt"></i> Jalur tantangan</span>' : '<span class="source-badge"><i class="fa-solid fa-route"></i> Jalur utama</span>';
-                    const resultPanel = selected !== null ? `
-                        <div class="mt-4 p-4 rounded-2xl border ${selected === q.answer ? 'bg-emerald-950/20 border-emerald-900/30' : 'bg-rose-950/20 border-rose-900/30'}">
-                            <div class="font-semibold ${selected === q.answer ? 'text-emerald-300' : 'text-rose-300'}">
-                                ${selected === q.answer ? 'Jawaban benar 🎉' : 'Jawaban belum tepat'}
+                    const branchBadge = qs.verified
+                        ? '<span class="source-badge text-emerald-200"><i class="fa-solid fa-shield-check"></i> Quiz diverifikasi server</span>'
+                        : q.branchType === 'remedial'
+                            ? '<span class="source-badge text-amber-200"><i class="fa-solid fa-life-ring"></i> Jalur penguatan</span>'
+                            : q.branchType === 'challenge'
+                                ? '<span class="source-badge text-violet-200"><i class="fa-solid fa-bolt"></i> Jalur tantangan</span>'
+                                : '<span class="source-badge"><i class="fa-solid fa-route"></i> Jalur utama</span>';
+                    const resultPanel = qs.verified
+                        ? (selected !== null ? `
+                            <div class="mt-4 p-4 rounded-2xl border border-sky-500/20 bg-sky-950/20">
+                                <div class="font-semibold text-sky-200">Pilihan tersimpan</div>
+                                <div class="text-xs text-slate-300 mt-2">Benar atau salah akan ditampilkan setelah semua jawaban diperiksa server.</div>
                             </div>
-                            <div class="text-xs text-slate-300 mt-2">Jawabanmu: ${this.escapeHtml(q.options[selected])}</div>
-                            ${selected !== q.answer ? `<div class="text-xs text-emerald-300 mt-1">Jawaban benar: ${this.escapeHtml(q.options[q.answer])}</div>` : ''}
-                            <div class="text-xs text-blue-200 mt-2 pt-2 border-t border-slate-700/50"><i class="fa-solid fa-circle-info mr-1"></i> ${this.escapeHtml(q.explanation)}</div>
-                        </div>
-                    ` : '';
+                        ` : '')
+                        : (selected !== null ? `
+                            <div class="mt-4 p-4 rounded-2xl border ${selected === q.answer ? 'bg-emerald-950/20 border-emerald-900/30' : 'bg-rose-950/20 border-rose-900/30'}">
+                                <div class="font-semibold ${selected === q.answer ? 'text-emerald-300' : 'text-rose-300'}">
+                                    ${selected === q.answer ? 'Jawaban benar 🎉' : 'Jawaban belum tepat'}
+                                </div>
+                                <div class="text-xs text-slate-300 mt-2">Jawabanmu: ${this.escapeHtml(q.options[selected])}</div>
+                                ${selected !== q.answer ? `<div class="text-xs text-emerald-300 mt-1">Jawaban benar: ${this.escapeHtml(q.options[q.answer])}</div>` : ''}
+                                <div class="text-xs text-blue-200 mt-2 pt-2 border-t border-slate-700/50"><i class="fa-solid fa-circle-info mr-1"></i> ${this.escapeHtml(q.explanation)}</div>
+                            </div>
+                        ` : '');
                     return `
                         <div class="fade-in">
                             <div class="flex items-center justify-between gap-3 text-xs text-slate-400 mb-4 flex-wrap">
@@ -7609,18 +7780,19 @@ const DEEP_COURSE_BANK = {
                             <div class="text-lg font-semibold text-white mb-6">${this.escapeHtml(q.q)}</div>
                             <div class="space-y-3">
                                 ${q.options.map((opt, i) => `
-                                    <button data-answer="${i}" class="quiz-option w-full text-left p-4 rounded-2xl border ${selected === i ? 'selected' : 'border-slate-700 bg-slate-900/50 hover:border-brand-500/50'} text-slate-200 transition">
+                                    <button data-answer="${i}" ${qs.submitting ? 'disabled' : ''} class="quiz-option w-full text-left p-4 rounded-2xl border ${selected === i ? 'selected' : 'border-slate-700 bg-slate-900/50 hover:border-brand-500/50'} text-slate-200 transition">
                                         <span class="inline-block w-6 text-slate-400 font-bold">${String.fromCharCode(65+i)}.</span> ${this.escapeHtml(opt)}
                                     </button>
                                 `).join('')}
                             </div>
                             ${resultPanel}
                             <div class="flex items-center justify-between mt-6 pt-6 border-t border-slate-800">
-                                <button id="quizPrev" class="px-4 py-2 rounded-2xl bg-white/5 text-slate-300 text-sm hover:bg-white/10 transition ${qs.currentIndex === 0 ? 'opacity-50 cursor-not-allowed' : ''}" ${qs.currentIndex === 0 ? 'disabled' : ''}>← Sebelumnya</button>
+                                <button id="quizPrev" ${qs.submitting ? 'disabled' : ''} class="px-4 py-2 rounded-2xl bg-white/5 text-slate-300 text-sm hover:bg-white/10 transition ${qs.currentIndex === 0 ? 'opacity-50 cursor-not-allowed' : ''}" ${qs.currentIndex === 0 || qs.submitting ? 'disabled' : ''}>← Sebelumnya</button>
                                 ${qs.currentIndex === qs.questions.length - 1 ?
-                                    `<button id="quizFinish" class="px-4 py-2 rounded-2xl bg-emerald-600 text-white text-sm hover:bg-emerald-500 transition">Selesai ✓</button>` :
-                                    `<button id="quizNext" class="px-4 py-2 rounded-2xl bg-brand-600 text-white text-sm hover:bg-brand-500 transition">Selanjutnya →</button>`
+                                    `<button id="quizFinish" ${qs.submitting ? 'disabled' : ''} class="px-4 py-2 rounded-2xl bg-emerald-600 text-white text-sm hover:bg-emerald-500 transition">${qs.submitting ? 'Mengirim jawaban…' : 'Selesai ✓'}</button>` :
+                                    `<button id="quizNext" ${qs.submitting ? 'disabled' : ''} class="px-4 py-2 rounded-2xl bg-brand-600 text-white text-sm hover:bg-brand-500 transition">Selanjutnya →</button>`
                                 }
+                                ${qs.submitError ? `<p class="text-xs text-rose-300 mt-3">${this.escapeHtml(qs.submitError)} Jawabanmu tetap tersimpan; tekan Selesai untuk mencoba lagi.</p>` : ''}
                             </div>
                         </div>
                     `;
@@ -7886,6 +8058,20 @@ const DEEP_COURSE_BANK = {
                     `;
                 }
             };
+
+            window.__NEXUS_ONLINE_AUTHENTICATED__ = false;
+            window.addEventListener('message', (event) => {
+                if (event.origin !== window.location.origin || event.source !== window.parent) return;
+                const message = event.data;
+                if (!message || typeof message !== 'object') return;
+                if (message.type === 'nexus-tav:session-mode') {
+                    window.__NEXUS_ONLINE_AUTHENTICATED__ = message.authenticated === true;
+                } else if (message.type === 'nexus-tav:verified-quiz-start-result') {
+                    app.handleVerifiedQuizStartResult(message);
+                } else if (message.type === 'nexus-tav:verified-quiz-submit-result') {
+                    app.handleVerifiedQuizSubmitResult(message);
+                }
+            });
 
             document.addEventListener('DOMContentLoaded', () => {
                 // Runtime visual lock: topic-aware overrides for the lesson visual generator.
