@@ -12,6 +12,7 @@ test('verified quiz summary returns only authenticated aggregate streak data',()
   assert.match(edge,/serverVerified: true/);
   assert.match(edge,/streakDays: streak/);
   assert.match(gateway,/handleVerifiedQuizSummary/);
+  assert.match(gateway,/belum diaktifkan pada versi Edge Function Supabase/);
   assert.match(gateway,/nexus-tav:verified-quiz-summary/);
   assert.match(ui,/nexus-tav:verified-quiz-summary-result/);
   assert.match(ui,/serverVerifiedStreak/);
