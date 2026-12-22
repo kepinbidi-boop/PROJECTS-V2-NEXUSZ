@@ -1,0 +1,101 @@
+name: Otaku Archive CI
+
+on:
+  push:
+    branches:
+      - otaku-archive-v1
+    paths:
+      - "otaku-archive/**"
+      - ".github/workflows/otaku-archive-ci.yml"
+  pull_request:
+    paths:
+      - "otaku-archive/**"
+      - ".github/workflows/otaku-archive-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Syntax and app integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Extract and check inline application JavaScript
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          html = Path("otaku-archive/index.html").read_text(encoding="utf-8")
+          start_marker = '<script type="module">'
+          if html.count(start_marker) != 1:
+              raise SystemExit("Expected exactly one application module script")
+
+          start = html.index(start_marker) + len(start_marker)
+          end = html.index("</script>", start)
+          Path("/tmp/otaku-archive-app.mjs").write_text(html[start:end], encoding="utf-8")
+          print("Extracted application module.")
+          PY
+          node --check /tmp/otaku-archive-app.mjs
+          node --check otaku-archive/sw.js
+
+      - name: Validate PWA manifest and sitemap
+        run: |
+          python3 -m json.tool otaku-archive/manifest.webmanifest >/dev/null
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          ET.parse("otaku-archive/sitemap.xml")
+          print("Manifest JSON and sitemap XML are valid.")
+          PY
+
+      - name: Check metadata and mobile navigation invariants
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          html = Path("otaku-archive/index.html").read_text(encoding="utf-8")
+          required = [
+              '<meta name="description"',
+              '<meta name="robots" content="index,follow">',
+              '<link rel="canonical" href="https://otaku-archive-narevv.vercel.app/">',
+              '<meta property="og:title"',
+              '<meta property="og:description"',
+              '<meta property="og:image" content="https://otaku-archive-narevv.vercel.app/icon.svg">',
+              '<meta name="twitter:card"',
+              '<nav class="mobile-nav" id="mobileNav">',
+              '@media(max-width:640px)',
+              '.mobile-nav{display:grid',
+              'grid-template-columns:repeat(6,1fr)',
+          ]
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit("Missing required app invariants: " + ", ".join(missing))
+
+          nav_start = html.index('<nav class="mobile-nav" id="mobileNav">')
+          nav_end = html.index("</nav>", nav_start)
+          nav = html[nav_start:nav_end]
+          button_count = len(re.findall(r"<button\\b", nav))
+          if button_count != 6:
+              raise SystemExit(f"Expected 6 mobile navigation buttons, found {button_count}")
+
+          for name in [
+              "data-delete-library",
+              "data-delete-review",
+              "data-delete-diary",
+              "data-delete-list",
+              "data-remove-list-item",
+          ]:
+              if name not in html:
+                  raise SystemExit("Missing CRUD handler marker: " + name)
+
+          print("Metadata, six-item mobile navigation, and archive CRUD markers verified.")
+          PY
