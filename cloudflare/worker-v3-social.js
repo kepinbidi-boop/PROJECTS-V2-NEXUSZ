@@ -15,6 +15,7 @@ const SUPABASE_URL = "https://fxvbvyhxtprfxwgocnnn.supabase.co";
 const SUPABASE_KEY = "sb_publishable_RlvFkykEZqlTmmwmcsRNPQ_xV5ieVjl";
 const json = (data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Access-Control-Allow-Origin":"https://nexus-tav-v3.nexus-tav-online.workers.dev","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
 const uid = ()=>crypto.randomUUID();
+const xpBadges = (xp)=>[{id:"xp-100",title:"100 XP",min:100},{id:"xp-500",title:"500 XP",min:500},{id:"xp-1000",title:"1.000 XP",min:1000},{id:"xp-5000",title:"5.000 XP",min:5000}].filter(b=>xp>=b.min).map(b=>b.title);
 const cleanName = (v)=>String(v||"Pelajar").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,32)||"Pelajar";
 async function auth(request){
   const token=request.headers.get("Authorization")||"";
@@ -82,7 +83,7 @@ async function social(request,env,url){
       const own=await db.prepare("SELECT user_id,friend_tag,display_name,xp_public_to_friends,verified_xp,xp_updated_at FROM community_profiles WHERE user_id=?").bind(user.id).first();
       if(!own?.xp_public_to_friends) return json({ok:true,enabled:false,leaderboard:[],message:"Aktifkan berbagi XP ke teman untuk melihat papan progres privat."});
       const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,p.verified_xp,p.xp_updated_at FROM community_profiles p WHERE p.xp_public_to_friends=1 AND (p.user_id=? OR p.user_id IN (SELECT CASE WHEN r.requester_id=? THEN r.recipient_id ELSE r.requester_id END FROM friend_requests r WHERE r.status='accepted' AND (r.requester_id=? OR r.recipient_id=?))) ORDER BY p.verified_xp DESC,p.display_name LIMIT 50").bind(user.id,user.id,user.id,user.id).all();
-      return json({ok:true,enabled:true,leaderboard:rows.results||[]});
+      return json({ok:true,enabled:true,leaderboard:(rows.results||[]).map(row=>({...row,badges:xpBadges(Number(row.verified_xp||0))}))});
     }
     if(path==="me"&&method==="GET") return json({ok:true,profile:await profile(db,user)});
     if(path==="search"&&method==="GET"){
