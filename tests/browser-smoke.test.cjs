@@ -363,7 +363,17 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
         if (!state) throw new Error('Learning workspace missing before test note write');
         state.notes = state.notes || {};
         state.notes[key] = value;
-        localStorage.setItem(storageKey, JSON.stringify(state));
+        const nextRaw = JSON.stringify(state);
+        localStorage.setItem(storageKey, nextRaw);
+        // Storage events are not fired in the same browsing context that writes.
+        // Notify the gateway explicitly so this test exercises its real debounce/
+        // queue path instead of relying on a cross-frame event timing race.
+        window.dispatchEvent(new StorageEvent('storage', {
+          key: storageKey,
+          oldValue: null,
+          newValue: nextRaw,
+          storageArea: localStorage
+        }));
       }, { key, value });
     };
 
