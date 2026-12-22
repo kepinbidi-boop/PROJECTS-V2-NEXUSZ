@@ -7,12 +7,19 @@
 - [x] Static `ASSETS` binding retained
 - [x] Root path explicitly routed to `/index.html`
 - [x] `/` and `/api/community/*` configured Worker-first
-- [x] Static asset response security headers configured
-- [ ] Remove defensive GitHub Raw fallback from the active deployed Worker source after final smoke acceptance
+- [x] Static asset response security headers source-controlled in `cloudflare/_headers` and included in Worker version modules
+- [x] Old GitHub Raw fallback removed from active Worker source
+- [x] Root HTML handling set to `none` to prevent redirect loops
 - [ ] Supabase project health and existing schema independently audited
 - [ ] Custom production domain and redirect allowlist configured
 - [ ] SMTP tested with a real external email account
 - [ ] Android WebView/mobile playback and authentication acceptance passed
+
+## Community safety controls
+- [x] Per-user rate limit enforced with one atomic conditional insert
+- [x] Block and message-report actions throttled
+- [x] Friend removal/block closes the private conversation and cascades message/report deletion
+- [ ] Verify full community lifecycle with two controlled non-minor test accounts before any wider beta
 
 ## XP and sync integrity
 - [x] Exact V2 XP activity pairs mapped to server-approved events
@@ -45,7 +52,7 @@
 - [ ] Android WebView local audio and YouTube playback verified
 
 ## Release
-- [ ] Current CI and live staging endpoint smoke pass
+- [ ] Current CI run #281 and live staging endpoint smoke pass on Worker version 38
 - [ ] Staging acceptance completed
 - [ ] Backup restore and rollback tested
 - [ ] Course content and quiz keys reviewed against current curriculum sources
