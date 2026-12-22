@@ -13,7 +13,7 @@ const TYPES = {html:"text/html; charset=utf-8",css:"text/css; charset=utf-8",js:
 const CSP = ["default-src 'self'","script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.tailwindcss.com","style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com","font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com","img-src 'self' data: blob: https:","media-src 'self' data: blob: https:","connect-src 'self' https: wss:","frame-src 'self' https:","worker-src 'self' blob:","object-src 'none'","base-uri 'self'","form-action 'self' https:","frame-ancestors 'self'"].join("; ");
 const SUPABASE_URL = "https://fxvbvyhxtprfxwgocnnn.supabase.co";
 const SUPABASE_KEY = "sb_publishable_RlvFkykEZqlTmmwmcsRNPQ_xV5ieVjl";
-const json = (data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
+const json = (data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Access-Control-Allow-Origin":"https://nexus-tav-v3.nexus-tav-online.workers.dev","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
 const uid = ()=>crypto.randomUUID();
 const cleanName = (v)=>String(v||"Pelajar").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,32)||"Pelajar";
 async function auth(request){
@@ -94,9 +94,11 @@ async function social(request,env,url){
       if(!r) return json({ok:false,error:"Permintaan tidak ditemukan."},404);
       await db.prepare("UPDATE friend_requests SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(accept?"accepted":"declined",id).run();
       if(accept){
+        const pair=[user.id,r.requester_id].sort().join(":");
         const cid=uid();
-        await db.prepare("INSERT INTO conversations(id) VALUES(?)").bind(cid).run();
-        await db.prepare("INSERT INTO conversation_members(conversation_id,user_id) VALUES(?,?),(?,?)").bind(cid,user.id,cid,r.requester_id).run();
+        await db.prepare("INSERT OR IGNORE INTO conversations(id,pair_key) VALUES(?,?)").bind(cid,pair).run();
+        const conversation=await db.prepare("SELECT id FROM conversations WHERE pair_key=?").bind(pair).first();
+        await db.prepare("INSERT OR IGNORE INTO conversation_members(conversation_id,user_id) VALUES(?,?),(?,?)").bind(conversation.id,user.id,conversation.id,r.requester_id).run();
       }
       return json({ok:true,status:accept?"accepted":"declined"});
     }
@@ -108,6 +110,9 @@ async function social(request,env,url){
       const cid=String(url.searchParams.get("conversation")||""),after=String(url.searchParams.get("after")||"");
       const member=await db.prepare("SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(cid,user.id).first();
       if(!member) return json({ok:false,error:"Akses percakapan ditolak."},403);
+      const peer=await db.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>?").bind(cid,user.id).first();
+      const blocked=peer?await db.prepare("SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)").bind(user.id,peer.user_id,peer.user_id,user.id).first():null;
+      if(blocked) return json({ok:false,error:"Akses percakapan dibatasi."},403);
       const rows=await db.prepare("SELECT id,sender_id,body,created_at FROM messages WHERE conversation_id=? AND created_at>? ORDER BY created_at ASC LIMIT 50").bind(cid,after||"1970-01-01").all();
       return json({ok:true,messages:rows.results||[]});
     }
