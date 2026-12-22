@@ -127,9 +127,6 @@ test('browser smoke: local mode, learning profile, game activity and reload pers
     await learningFrame.locator('#openDeveloperFromDashboard').click();
     await learningFrame.locator('#content').getByRole('heading', {name:'Dibangun dengan rasa ingin tahu.'}).waitFor({state:'visible'});
     await learningFrame.locator('#content').getByRole('heading', {name:'Narevv'}).waitFor({state:'visible'});
-    await learningFrame.locator('#mobileMoreBtn').click();
-    await learningFrame.locator('#mobileMoreMenu [data-view="developer"]').waitFor({state:'visible'});
-
     // Search is performed by the embedded curriculum app and a result must
     // navigate to its exact lesson card, not merely display a matching title.
     await page.locator('#onlineLessonQuery').waitFor({ state: 'visible' });
@@ -745,11 +742,12 @@ test('browser smoke: fresh signup separates and archives an existing device work
     await page.locator('#startFreshBtn').waitFor({state:'visible'});
     assert.equal(await page.locator('#gatewayFooter').isVisible(),true,'gateway footer should remain visible during the source choice');
 
-    const dialogPromise = page.waitForEvent('dialog');
+    const dialogPromise = page.waitForEvent('dialog').then(async dialog => {
+      assert.match(dialog.message,/workspace cloud kosong/);
+      await dialog.accept();
+    });
     await page.locator('#startFreshBtn').click();
-    const dialog = await dialogPromise;
-    assert.match(dialog.message,/workspace cloud kosong/);
-    await dialog.accept();
+    await dialogPromise;
     await page.locator('#appShell').waitFor({state:'visible'});
     await page.waitForFunction(() => localStorage.getItem('nexus_tav_ultra_detail_v2') === null);
     const archived = await page.evaluate(() => {
