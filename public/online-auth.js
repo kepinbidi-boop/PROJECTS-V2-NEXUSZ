@@ -323,7 +323,6 @@
       instance.save();
       instance.startSession?.();
       instance.showApp?.();
-      instance.navigate?.("dashboard", true);
       rememberCloudSnapshot(instance.state);
     } finally {
       state.applyingRemote = false;
@@ -381,10 +380,6 @@
       state.user = user;
       setStatus("connecting", "Memeriksa workspace akun…");
       const local = localSnapshot();
-      const backupKey = backupLocal(local);
-      if (!backupKey && hasLocalProgress(local)) {
-        throw new Error("Cadangan lokal gagal dibuat. Sinkronisasi dihentikan agar progres perangkat tidak tertimpa; kosongkan ruang penyimpanan atau ekspor cadangan terlebih dahulu.");
-      }
       ensureProfileState(user, local);
 
       const lookup = await state.client.from("user_workspaces")
@@ -402,6 +397,8 @@
           linkedUser !== user.id || !baseline || localCloudSnapshot !== baseline
         );
         if (localHasUnsyncedChanges) {
+          const backupKey = backupLocal(local);
+          if (!backupKey) throw new Error("Cadangan lokal gagal dibuat. Sinkronisasi dihentikan agar progres perangkat tidak tertimpa; kosongkan ruang penyimpanan atau ekspor cadangan terlebih dahulu.");
           useDevice = window.confirm(
             "Akun online ini sudah memiliki data cloud.\n\nPilih OK untuk mengunggah data dari perangkat ini ke akun cloud (mengganti workspace cloud saat ini).\nPilih Batal untuk memakai data cloud; salinan data lokal tetap disimpan sebagai cadangan di browser ini."
           );
@@ -415,6 +412,10 @@
           await applyCloudWorkspace(lookup.data, local);
         }
       } else {
+        if (hasLocalProgress(local)) {
+          const backupKey = backupLocal(local);
+          if (!backupKey) throw new Error("Cadangan lokal gagal dibuat. Impor cloud dihentikan agar progres perangkat tidak tertimpa; kosongkan ruang penyimpanan atau ekspor cadangan terlebih dahulu.");
+        }
         await importLocalWorkspace(localSnapshot());
         const refreshed = await state.client.from("user_workspaces")
           .select("state,revision,updated_at")
@@ -432,6 +433,7 @@
       byId("onlineSyncNow")?.classList.remove("hidden");
       const instanceAfter = app();
       instanceAfter.showApp?.();
+      instanceAfter.navigate?.("dashboard", true);
       instanceAfter.render?.();
       closeModal();
     })().catch(error => {
