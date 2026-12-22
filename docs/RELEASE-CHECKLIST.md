@@ -8,6 +8,7 @@
 - [ ] HTTPS and correct domain verified
 
 ## Data/security
+- [x] Transaction smoke test: one-time migration, XP idempotency, workspace XP stripping, revision conflicts, cross-user isolation and anonymous rejection (9/9 passed; transaction rolled back)
 - [ ] RLS enabled on all exposed user tables
 - [ ] Ownership policies verified for SELECT/INSERT/UPDATE/DELETE
 - [ ] Browser bundle contains publishable key only
