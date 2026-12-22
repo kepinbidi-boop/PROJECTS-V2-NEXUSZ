@@ -37,9 +37,33 @@
         output.innerHTML = '<div class="space-y-2">' + results.map(item => '<a class="block rounded-xl border border-slate-700 p-3 hover:bg-white/5" href="#" data-subject="' + esc(item.subjectId) + '" data-lesson="' + esc(item.id) + '"><span class="text-[10px] uppercase tracking-wider text-sky-300">' + esc(item.type) + '</span><div class="font-semibold text-white">' + esc(item.title) + '</div><div class="text-xs text-slate-400 mt-1">' + esc(item.subjectTitle || "") + '</div><div class="text-xs text-slate-500 mt-1">' + esc(item.excerpt || "") + '</div></a>').join("") + '</div>';
         output.querySelectorAll("a[data-subject]").forEach(link => link.addEventListener("click", event => {
           event.preventDefault();
-          // Safe initial action: open the subject in the learning app if its bridge supports navigation.
-          frame.contentWindow?.postMessage({ type: "nexus-tav:open-search-result", subjectId: link.dataset.subject, lessonId: link.dataset.lesson }, location.origin);
-          output.insertAdjacentHTML("beforeend", '<p class="text-xs text-sky-200 mt-2">Permintaan membuka materi dikirim ke aplikasi belajar. Jika halaman tidak berpindah, gunakan navigasi mapel di dalam aplikasi.</p>');
+          const openRequestId = "open-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+          const status = document.createElement("p");
+          status.className = "text-xs text-sky-200 mt-2";
+          status.textContent = "Membuka materi di aplikasi belajar…";
+          output.appendChild(status);
+          const onOpenResult = event => {
+            if (event.origin !== location.origin || event.source !== frame.contentWindow ||
+                event.data?.type !== "nexus-tav:open-search-result-result" ||
+                event.data?.requestId !== openRequestId) return;
+            window.removeEventListener("message", onOpenResult);
+            status.textContent = event.data.ok
+              ? "Materi berhasil dibuka: " + safeTopic(event.data.subjectTitle || "Mapel terkait") + "."
+              : "Gagal membuka materi: " + safeTopic(event.data.error || "Kesalahan tidak diketahui");
+          };
+          window.addEventListener("message", onOpenResult);
+          frame.contentWindow?.postMessage({
+            type: "nexus-tav:open-search-result",
+            requestId: openRequestId,
+            subjectId: link.dataset.subject,
+            lessonId: link.dataset.lesson
+          }, location.origin);
+          setTimeout(() => {
+            if (status.textContent === "Membuka materi di aplikasi belajar…") {
+              window.removeEventListener("message", onOpenResult);
+              status.textContent = "Aplikasi belajar belum mengonfirmasi pembukaan materi. Coba muat ulang halaman.";
+            }
+          }, 7000);
         });
       };
       frame.contentWindow?.postMessage({ type: "nexus-tav:search-request", requestId, query }, location.origin);
