@@ -692,12 +692,17 @@ test('browser smoke: fresh signup separates and archives an existing device work
 
     await page.addInitScript(() => {
       window.__authState = {user:{id:"existing-user",email:"existing@example.test"}};
-      localStorage.setItem('nexus_tav_ultra_detail_v2', JSON.stringify({
-        user:{name:'Previous Learner',kelas:'X TEST',absen:'8'},
-        stats:{xp:24,totalStudySeconds:360,todayStudySeconds:60,quizAttempts:2},
-        progress:{oldSubject:{bestScore:75}},
-        notes:{important:'must remain recoverable'}
-      }));
+      // page.addInitScript also runs inside the learning iframe on navigation.
+      // Seed only the top-level gateway so a fresh-start test does not silently
+      // reinsert the archived data into the iframe after the parent clears it.
+      if (window.top === window) {
+        localStorage.setItem('nexus_tav_ultra_detail_v2', JSON.stringify({
+          user:{name:'Previous Learner',kelas:'X TEST',absen:'8'},
+          stats:{xp:24,totalStudySeconds:360,todayStudySeconds:60,quizAttempts:2},
+          progress:{oldSubject:{bestScore:75}},
+          notes:{important:'must remain recoverable'}
+        }));
+      }
     });
 
     await page.route('**/*', async route => {
