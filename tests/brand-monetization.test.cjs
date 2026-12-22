@@ -10,6 +10,7 @@ const terms = fs.readFileSync('public/terms.html', 'utf8');
 const about = fs.readFileSync('public/about.html', 'utf8');
 const editorial = fs.readFileSync('public/editorial.html', 'utf8');
 const readme = fs.readFileSync('README.md', 'utf8');
+const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
 
 test('public brand and creator credit use Pembelajaran AI / Narevv', () => {
   assert.match(home, /<title>Pembelajaran AI/);
@@ -81,4 +82,16 @@ test('advertising scripts have not been loaded ahead of privacy and age gates', 
   assert.doesNotMatch(home + legacy, /googlesyndication|adsbygoogle|pagead2\.googlesyndication/);
   assert.match(readme, /parental\/guardian consent handling/);
   assert.match(readme, /privacy-aware ad consent flow/);
+});
+
+test('staging Worker serves public trust pages and keeps workers.dev noindexed', () => {
+  const match = worker.match(/const ASSETS = Object.freeze\((\{[\\s\\S]*?\})\);/);
+  assert.ok(match, 'ASSETS map missing');
+  const assets = JSON.parse(match[1]);
+  for (const route of ['/about.html', '/privacy.html', '/terms.html', '/editorial.html', '/legal.css', '/favicon.svg']) {
+    assert.ok(assets[route], route + ' missing from Worker routes');
+    assert.ok(fs.existsSync(assets[route].replace(/^\\//, '')), assets[route] + ' missing from repository');
+  }
+  assert.match(worker, /headers\.set\("X-Robots-Tag", "noindex, nofollow"\)/);
+  assert.match(worker, /svg: "image\/svg\+xml"/);
 });
