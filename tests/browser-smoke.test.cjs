@@ -554,6 +554,30 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
     await frame.locator('#nexaProfileEditDialog button[type="submit"]').click();
     await frame.locator('#content').getByRole('heading', {name:'Learner Updated'}).waitFor({state:'visible'});
 
+    const avatarDataUrl = await frame.locator('#content').evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#315b88';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = '#f7c66b';
+      ctx.beginPath();
+      ctx.arc(512,256,140,0,Math.PI*2);
+      ctx.fill();
+      return canvas.toDataURL('image/png');
+    });
+    const avatarBuffer = Buffer.from(avatarDataUrl.split(',')[1], 'base64');
+    await frame.locator('#profilePhotoEdit').setInputFiles({
+      name:'learner-avatar.png',mimeType:'image/png',buffer:avatarBuffer
+    });
+    const avatarDimensions = await frame.locator('.nexa-avatar img').evaluate(async img => {
+      await img.decode();
+      return {width:img.naturalWidth,height:img.naturalHeight};
+    });
+    assert.ok(avatarDimensions.width <= 512 && avatarDimensions.height <= 512,
+      'profile image should be resized before local storage');
+
     // Generate a valid short PCM WAV in memory to test local-file and IndexedDB paths
     // without downloading copyrighted audio or depending on network services.
     const sampleRate=8000, seconds=30, samples=sampleRate*seconds;
