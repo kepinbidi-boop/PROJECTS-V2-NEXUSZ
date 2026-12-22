@@ -565,6 +565,7 @@
                 oscillators: [],
                 lfo: null,
                 isPlaying: false,
+                volume: 0.045,
 
                 async init() {
                     if (this.ctx) return;
@@ -618,10 +619,15 @@
                     return true;
                 },
 
-                async toggle() {
-                    if (!this.ctx) {
-                        await this.init();
+                setVolume(value) {
+                    this.volume = Math.max(0, Math.min(0.08, Number(value) || 0));
+                    if (this.ctx && this.master && this.isPlaying) {
+                        this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.12);
                     }
+                },
+
+                async toggle() {
+                    if (!this.ctx) await this.init();
                     if (!this.ctx) return;
                     await this._ensureRunning();
                     const now = this.ctx.currentTime;
@@ -631,7 +637,7 @@
                         this.isPlaying = false;
                     } else {
                         this.master.gain.cancelScheduledValues(now);
-                        this.master.gain.setTargetAtTime(0.045, now, 0.18);
+                        this.master.gain.setTargetAtTime(this.volume, now, 0.18);
                         this.isPlaying = true;
                     }
                 },
@@ -7032,6 +7038,14 @@ const DEEP_COURSE_BANK = {
                             </div>
 
                             <div class="mt-5 rounded-[24px] border border-slate-800 bg-white/[.025] p-5">
+                                <div class="font-semibold text-white"><i class="fa-solid fa-wave-square text-emerald-300 mr-2"></i>Suasana belajar</div>
+                                <p class="text-xs text-slate-400 mt-2">Nada ambient dibuat secara lokal dengan Web Audio API. Tidak mengunduh lagu dan tidak mengunggah file audio.</p>
+                                <div class="flex flex-wrap items-center gap-3 mt-4">
+                                    <button id="ambientToggleBtn" class="rounded-xl px-4 py-2.5 bg-emerald-600/20 border border-emerald-500/30 text-emerald-100 text-xs font-bold"><i class="fa-solid fa-play mr-2"></i>Putar ambient</button>
+                                    <label class="flex-1 min-w-[170px] text-xs text-slate-400">Volume ambient <input id="ambientVolume" type="range" min="0" max="80" value="45" class="w-full mt-2"></label>
+                                </div>
+                            </div>
+                            <div class="mt-5 rounded-[24px] border border-slate-800 bg-white/[.025] p-5">
                                 <div class="font-semibold text-white">Putar dari URL</div>
                                 <div class="text-xs text-slate-500 mt-1 mb-3 leading-6">Masukkan URL audio langsung (.mp3/.m4a/.ogg) atau URL YouTube. URL YouTube dicoba sebagai pemutar resmi; bila WebView memblokir embed, tersedia tombol untuk membuka sumber resminya.</div>
                                 <div class="music-url-row">
@@ -7070,6 +7084,19 @@ const DEEP_COURSE_BANK = {
                             </div>
                         </div>`;
                     document.body.appendChild(overlay);
+                    const ambientBtn = document.getElementById('ambientToggleBtn');
+                    const ambientSlider = document.getElementById('ambientVolume');
+                    const syncAmbientUi = () => {
+                        if (ambientBtn) ambientBtn.innerHTML = AudioAmbient.playing
+                            ? '<i class="fa-solid fa-pause mr-2"></i>Jeda ambient'
+                            : '<i class="fa-solid fa-play mr-2"></i>Putar ambient';
+                    };
+                    ambientBtn?.addEventListener('click', async () => {
+                        await AudioAmbient.toggle();
+                        syncAmbientUi();
+                    });
+                    ambientSlider?.addEventListener('input', () => AudioAmbient.setVolume(Number(ambientSlider.value) / 100));
+                    syncAmbientUi();
                     document.getElementById('musicStudioClose').onclick = () => overlay.remove();
                     overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
                     document.getElementById('localMusicFile')?.addEventListener('change', e => {
