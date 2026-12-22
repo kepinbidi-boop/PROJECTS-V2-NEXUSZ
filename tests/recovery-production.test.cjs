@@ -284,3 +284,35 @@ test('BLOCKED: actual IndexedDB transaction abort/recovery cannot be tested thro
   await h.app.importLearningData(fileOf(currentBackup));
   assert.equal(h.indexed.records.has('active-transaction'), true);
 });
+
+
+test('production flushStudyTime merges the latest persisted cloud snapshot before pagehide save', () => {
+  const h = harness();
+  const latest = baseState();
+  latest.notes = { cloudNote: 'restored from another browsing context' };
+  latest.progress = { math: { opened: true, bestScore: 96 } };
+  latest.favorites = ['math'];
+  latest.stats.xp = 125;
+  h.app.state.notes = {};
+  h.app.state.progress = {};
+  h.app.state.favorites = [];
+  h.app.sessionStart = Date.now() - 3000;
+  h.setRaw(JSON.stringify(latest));
+
+  h.app.flushStudyTime();
+
+  const saved = JSON.parse(h.raw);
+  assert.equal(saved.notes.cloudNote, 'restored from another browsing context');
+  assert.equal(saved.progress.math.bestScore, 96);
+  assert.deepEqual(saved.favorites, ['math']);
+  assert.equal(saved.stats.xp, 125);
+  assert.ok(saved.stats.totalStudySeconds >= latest.stats.totalStudySeconds);
+});
+
+test('production flushStudyTime does not overwrite malformed raw data during unload', () => {
+  const h = harness();
+  h.app.sessionStart = Date.now() - 3000;
+  h.setRaw('{malformed-cloud-snapshot');
+  h.app.flushStudyTime();
+  assert.equal(h.raw, '{malformed-cloud-snapshot');
+});
