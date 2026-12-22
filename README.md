@@ -1,38 +1,55 @@
-# Nexus TAV
+# Pembelajaran AI
 
-Nexus TAV is a learning platform for SMK students. The project currently keeps the original V2 learning experience intact while a separate V3 online shell adds account access and cloud progress.
+**Tagline:** Belajar sampai paham.  
+**Dikembangkan oleh:** Narevv  
+**Kanal YouTube:** Winaxa
+
+Pembelajaran AI adalah platform belajar digital yang memadukan materi terstruktur, rujukan sumber, visual kontekstual, latihan, game edukasi, rangkuman, dan penyimpanan progres. Artificial Intelligence digunakan sebagai alat bantu pengembangan; fitur rangkuman yang ada saat ini masih bersifat ekstraktif dan bukan tutor AI generatif.
+
+## Staging
+https://nexus-tav-v3.nexus-tav-online.workers.dev/
+
+Nama domain staging lama tetap digunakan sementara. Penggantian domain produksi dilakukan setelah domain baru dipilih.
 
 ## Branches
 - `nexus-tav-v2.1-stability`: preserved stability/recovery baseline.
 - `nexus-tav-v3-online`: V3 online staging work. Do not merge to `main` before release gates pass.
 
-## Staging
-https://nexus-tav-v3.nexus-tav-online.workers.dev/
-
-The staging URL is deployed on a Cloudflare Worker. The current Worker is a pinned GitHub Raw proxy for staging; it must be converted to a Workers Static Assets bundle before production.
-
-## Current architecture
-- V2 learning application: `public/legacy/index.html`
+## Architecture
 - V3 account gateway: `public/index.html`
+- Legacy learning app: `public/legacy/index.html`
 - Browser sync adapter: `public/online.js`
-- Pure data helpers and tests: `public/online-core.js`, `tests/online-core.test.cjs`
-- Supabase schema history: `supabase/migrations/`
+- Cloud quiz Edge Function: `supabase/functions/verified-quiz/`
+- Supabase migrations: `supabase/migrations/`
 - Cloudflare staging Worker: `cloudflare/worker.js`
 
+Internal LocalStorage keys, backup format identifiers, database names, and migration history retain their legacy Nexus TAV identifiers to preserve existing users' progress and restore compatibility. The public brand is Pembelajaran AI.
+
+## Public information pages
+- `/about.html`
+- `/privacy.html`
+- `/terms.html`
+- `/editorial.html`
+
+These pages are a launch draft, not a legal opinion. The real contact email, final operator details, verified YouTube channel URL, parental-consent workflow, and advertising consent configuration must be completed before public launch.
+
+## Current content and services
+- Topic-aware visual references use Wikimedia Commons metadata and must show author/license/source attribution.
+- Music playback supports user-owned local files, official YouTube embeds, and a local Web Audio ambient tone. Music files remain in device IndexedDB and do not sync across devices.
+- Educational quizzes and the game center do not award cloud XP directly. Cloud quiz XP is checked by the server.
+- The current staging Worker still uses a pinned GitHub Raw proxy and must be moved to Workers Static Assets before production.
+
+## Monetization gates
+1. Have subject teachers review learning content, sources, and the private quiz bank.
+2. Publish a real privacy contact route and final operator information.
+3. Complete parental/guardian consent handling for under-18 learners.
+4. Configure a privacy-aware ad consent flow before enabling advertising.
+5. Apply for an ads program only through an eligible account and after original-content and policy review.
+6. Complete real-account signup, reset, multi-device, offline, and restore tests.
+7. Set a production domain, migrate hosting, verify backups, and test rollback.
+
 ## Development checks
-Run the Node test suite:
 ```sh
-node --test tests/online-core.test.cjs tests/recovery-production.test.cjs tests/recovery-load-regression.test.cjs
+node --test tests/online-core.test.cjs tests/recovery-production.test.cjs tests/recovery-load-regression.test.cjs tests/verified-quiz-client.test.cjs
 ```
-
 GitHub Actions workflow: `.github/workflows/nexus-online-ci.yml`.
-
-## Current release gates
-See:
-- [V3 Online Plan](V3-ONLINE-PLAN.md)
-- [Online Architecture](docs/ONLINE-ARCHITECTURE.md)
-- [Auth Setup](docs/AUTH-SETUP.md)
-- [V2 to V3 Migration](docs/MIGRATION-V2-TO-V3.md)
-- [Release Checklist](docs/RELEASE-CHECKLIST.md)
-
-Email sign-up is enabled but requires confirmation. Public registration needs a custom SMTP provider because Supabase's default SMTP only sends to organization-team addresses. The staging backend is not considered fully accepted until redirect URLs, SMTP, real signup/login, reload persistence, second-device sync, offline retry, backup/restore and security tests pass. XP is not tamper-proof, music/photo data is not yet migrated, and V2.1 remains the rollback source.

@@ -9,7 +9,7 @@ button,input{font:inherit}
 .brand-mark{width:54px;height:54px;border-radius:18px;font-size:27px;box-shadow:0 12px 35px #2563eb44}
 .eyebrow{margin:24px 0 8px;color:#85b7ff;font-size:10px;font-weight:800;letter-spacing:.2em}
 h1,h2{margin:0;font-family:Outfit,sans-serif;letter-spacing:-.04em}
-h1{font-size:42px}
+h1{font-size:42px}.fine-print a{color:#9fc5ff;text-decoration:underline;text-underline-offset:2px}
 h2{font-size:30px}
 .intro{color:var(--muted);font-size:13px;line-height:1.8;margin:12px 0 20px}
 .feature-row{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 26px}
@@ -53,4 +53,5 @@ button:not(:disabled):active{transform:scale(.98)}
 #legacyFrame{width:100%;flex:1;min-height:0;border:0;background:#07111f}
 .sync-warning{padding:9px 18px;background:#603a1122;border-bottom:1px solid #f59e0b44;color:#fcd9a4;font-size:11px;line-height:1.5}
 .noscript{padding:30px;text-align:center}
+.gateway-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:0 18px 26px;color:#7f93ad;font-size:11px}.gateway-footer a{color:#9fc5ff;text-decoration:underline;text-underline-offset:3px}.gateway-footer a:hover{color:#fff}
 @media(max-width:700px){.cloud-controls{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between}.cloud-controls .bar-btn{flex:1;min-width:0}.auth-card,.choice-card{padding:25px 20px;border-radius:22px}.online-bar{height:auto;min-height:58px;padding:9px 10px;flex-wrap:wrap}.bar-right{width:100%;justify-content:space-between;gap:6px}.account-label{display:none}.bar-btn{padding:8px 9px;font-size:9px}.sync-status{font-size:9px}}
