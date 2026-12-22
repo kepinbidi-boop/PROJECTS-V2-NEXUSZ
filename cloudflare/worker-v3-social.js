@@ -102,6 +102,25 @@ async function social(request,env,url){
       }
       return json({ok:true,status:accept?"accepted":"declined"});
     }
+    if(path==="cancel"&&method==="POST"){
+      if(!await rate(db,user.id,"cancel_request",10)) return json({ok:false,error:"Terlalu banyak percobaan."},429);
+      const b=await request.json(),id=String(b?.id||"");
+      const result=await db.prepare("UPDATE friend_requests SET status='cancelled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND requester_id=? AND status='pending'").bind(id,user.id).run();
+      if(!result.meta?.changes) return json({ok:false,error:"Permintaan tidak ditemukan atau sudah diproses."},404);
+      return json({ok:true,message:"Permintaan dibatalkan."});
+    }
+    if(path==="remove"&&method==="POST"){
+      if(!await rate(db,user.id,"remove_friend",10)) return json({ok:false,error:"Terlalu banyak percobaan."},429);
+      const b=await request.json(),peer=String(b?.user_id||"");
+      if(!peer||peer===user.id) return json({ok:false,error:"Teman tidak valid."},400);
+      const relation=await db.prepare("SELECT id FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(user.id,peer,peer,user.id).first();
+      if(!relation) return json({ok:false,error:"Pertemanan tidak ditemukan."},404);
+      const pair=[user.id,peer].sort().join(":");
+      const conversation=await db.prepare("SELECT id FROM conversations WHERE pair_key=?").bind(pair).first();
+      await db.prepare("UPDATE friend_requests SET status='declined',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(relation.id).run();
+      if(conversation) await db.prepare("DELETE FROM conversation_members WHERE conversation_id=?").bind(conversation.id).run();
+      return json({ok:true,message:"Pertemanan dihapus. Akses chat dihentikan."});
+    }
     if(path==="friends"&&method==="GET"){
       const rows=await db.prepare("SELECT p.user_id,p.friend_tag,p.display_name,c.id conversation_id FROM friend_requests r JOIN community_profiles p ON p.user_id=CASE WHEN r.requester_id=? THEN r.recipient_id ELSE r.requester_id END JOIN conversations c ON c.pair_key=CASE WHEN r.requester_id < r.recipient_id THEN r.requester_id || ':' || r.recipient_id ELSE r.recipient_id || ':' || r.requester_id END WHERE r.status='accepted' AND (r.requester_id=? OR r.recipient_id=?) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)) ORDER BY p.display_name LIMIT 100").bind(user.id,user.id,user.id,user.id,user.id).all();
       return json({ok:true,friends:rows.results||[]});
