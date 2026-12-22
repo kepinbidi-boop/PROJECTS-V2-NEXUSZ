@@ -534,7 +534,7 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
 
     await frame.locator('#mobileMoreBtn').click();
     await frame.locator('#mobileMoreMenu [data-view="semester2"]').click();
-    await frame.locator('#content').getByText('Penguatan Semester 2').waitFor({state:'visible'});
+    await frame.locator('#content').getByRole('heading', {name:'Penguatan Semester 2'}).waitFor({state:'visible'});
     await frame.locator('#content').getByText('Matematika • Semester 2').waitFor({state:'visible'});
     await frame.locator('#content [data-open-subject="s2-mtk"]').click();
     await frame.locator('#content').getByText('Fase E • Kelas X SMK').waitFor({state:'visible'});
