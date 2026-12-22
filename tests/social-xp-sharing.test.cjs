@@ -1,0 +1,22 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const worker = fs.readFileSync(path.join(process.cwd(),'cloudflare/worker-v3-social.js'),'utf8');
+const migration = fs.readFileSync(path.join(process.cwd(),'cloudflare/migrations/0004_friend_verified_xp.sql'),'utf8');
+const ui = fs.readFileSync(path.join(process.cwd(),'public/community.js'),'utf8');
+const html = fs.readFileSync(path.join(process.cwd(),'public/community.html'),'utf8');
+test('friend XP leaderboard is opt-in and restricted to accepted friends',()=>{
+  assert.match(worker,/path==="xp-visibility"/);
+  assert.match(worker,/path==="sync-xp"/);
+  assert.match(worker,/rest\/v1\/rpc\/get_user_xp_total/);
+  assert.match(worker,/path==="leaderboard"/);
+  assert.match(worker,/p\.xp_public_to_friends=1/);
+  assert.match(worker,/r\.status='accepted'/);
+  assert.match(worker,/verified_xp/);
+  assert.match(migration,/DEFAULT 0 CHECK \(xp_public_to_friends IN \(0,1\)\)/);
+  assert.match(ui,/xp-visibility/);
+  assert.match(ui,/sync-xp/);
+  assert.match(html,/Izinkan teman melihat total XP quiz terverifikasi saya/);
+  assert.match(html,/bukan penilaian kepintaran atau IQ/);
+});
