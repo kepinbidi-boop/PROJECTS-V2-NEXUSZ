@@ -406,6 +406,38 @@
     }, 900);
   }
 
+  function resumePendingXp() {
+    if (!currentUser || !readPending().some(item => item.userId === currentUser.id)) return;
+    syncChain = syncChain.then(async () => {
+      if (!currentUser || !readPending().some(item => item.userId === currentUser.id)) return;
+      try {
+        const result = await flushXpQueue();
+        serverXp = await readXpTotal();
+        const parsed = parseLocal();
+        if (parsed.state) {
+          parsed.state.stats = parsed.state.stats || {};
+          if (Number(parsed.state.stats.xp || 0) !== serverXp) {
+            parsed.state.stats.xp = serverXp;
+            isApplyingCloud = true;
+            localStorage.setItem(KEY, JSON.stringify(parsed.state));
+            isApplyingCloud = false;
+          }
+          lastLocalXp = serverXp;
+        }
+        if (result.dailyCapReached) {
+          setWarning("Antrean XP dilanjutkan setelah membuka ulang akun, tetapi batas 25 aktivitas harian sudah tercapai. Aktivitas yang melewati batas tidak diberi poin.");
+        } else {
+          setWarning("Antrean XP offline berhasil diproses setelah akun dibuka kembali.");
+        }
+        setSync("Tersinkron", "ok");
+      } catch (error) {
+        console.error("Pending XP startup retry failed:", error);
+        setSync("XP menunggu jaringan", "error");
+        setWarning("Sebagian XP masih menunggu jaringan. Antrean tetap tersimpan dan akan dicoba lagi saat tersambung.");
+      }
+    }).catch(error => console.error("Pending XP queue chain failed:", error));
+  }
+
   async function exportCloudBackup() {
     if (!currentUser) throw new Error("Masuk ke akun terlebih dahulu.");
     const cloud = await readWorkspace();
@@ -623,7 +655,10 @@
     }
   }
 
-  frame.addEventListener("load", attachLegacyStorageReconciliation);
+  frame.addEventListener("load", () => {
+    attachLegacyStorageReconciliation();
+    resumePendingXp();
+  });
   attachLegacyStorageReconciliation();
 
   $("useCloudBtn").addEventListener("click", useCloudData);
