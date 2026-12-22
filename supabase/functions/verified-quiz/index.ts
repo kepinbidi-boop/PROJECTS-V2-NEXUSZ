@@ -135,6 +135,52 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (body.action === "summary") {
+      const { data: attempts, error: attemptsError } = await admin
+        .from("verified_quiz_attempts")
+        .select("submitted_at,xp_awarded")
+        .eq("user_id", user.id)
+        .not("submitted_at", "is", null)
+        .order("submitted_at", { ascending: false })
+        .limit(500);
+      if (attemptsError) throw attemptsError;
+      const dayKey = (value: string) => {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit"
+        }).formatToParts(date);
+        const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+        return values.year + "-" + values.month + "-" + values.day;
+      };
+      const days = new Set((attempts || []).map((row: any) => dayKey(row.submitted_at)).filter(Boolean));
+      const today = dayKey(new Date().toISOString());
+      const yesterdayDate = new Date(today + "T00:00:00Z");
+      yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+      const yesterday = yesterdayDate.toISOString().slice(0, 10);
+      let cursor = days.has(today) ? today : days.has(yesterday) ? yesterday : "";
+      let streak = 0;
+      while (cursor && days.has(cursor)) {
+        streak++;
+        const date = new Date(cursor + "T00:00:00Z");
+        date.setUTCDate(date.getUTCDate() - 1);
+        cursor = date.toISOString().slice(0, 10);
+      }
+      const last30 = new Date();
+      last30.setDate(last30.getDate() - 30);
+      return json({
+        ok: true,
+        summary: {
+          completedVerifiedAttempts: (attempts || []).length,
+          verifiedStudyDays30: [...days].filter(day => day >= dayKey(last30.toISOString())).length,
+          streakDays: streak,
+          latestVerifiedAt: attempts?.[0]?.submitted_at || null,
+          serverVerified: true,
+          timezone: "Asia/Jakarta"
+        }
+      });
+    }
+
     if (body.action === "submit") {
       const attemptId = String(body.attemptId || "");
       const answers = body.answers;
