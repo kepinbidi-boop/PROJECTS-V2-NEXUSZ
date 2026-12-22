@@ -4931,27 +4931,39 @@ const DEEP_COURSE_BANK = {
                         beforeRaw,
                         createdAt: new Date().toISOString()
                     };
+
+                    // The prepared journal is durable before active storage changes.
                     await this.putRecoveryJournal(journal);
+
                     try {
                         if (nextRaw === null) localStorage.removeItem(STORAGE_KEY);
                         else localStorage.setItem(STORAGE_KEY, nextRaw);
                         await this.putRecoveryJournal({ ...journal, status: 'committed' });
-                        await this.deleteRecoveryJournal();
-                        return true;
                     } catch (error) {
                         try {
-                            // Best-effort immediate rollback. If this fails, leave the
-                            // prepared journal so startup recovery can retry safely.
+                            // Only pre-commit failures roll back. If rollback or journal
+                            // cleanup fails, retain the prepared journal for startup replay.
                             if (beforeRaw === null) localStorage.removeItem(STORAGE_KEY);
                             else localStorage.setItem(STORAGE_KEY, beforeRaw);
                             await this.deleteRecoveryJournal();
                         } catch (rollbackError) {
                             this.transactionRecoveryFailed = true;
+                            this.loadFailed = true;
                             throw new Error('Transaksi gagal dan rollback tertunda; jurnal dipertahankan. ' +
                                 (rollbackError.message || 'Kesalahan rollback.'));
                         }
                         throw error;
                     }
+
+                    // Once status=committed is durable, the new state is authoritative.
+                    // A failed journal deletion must not trigger rollback; startup can
+                    // safely remove the committed marker on the next load.
+                    try {
+                        await this.deleteRecoveryJournal();
+                    } catch (cleanupError) {
+                        console.warn('Committed transaction journal cleanup deferred to next startup:', cleanupError);
+                    }
+                    return true;
                 },
 
                 async safeReset() {
