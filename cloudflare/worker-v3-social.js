@@ -1,7 +1,7 @@
 // Pembelajaran AI V3 staging: pinned asset proxy + free D1 community API.
 const SUPABASE_URL = "https://fxvbvyhxtprfxwgocnnn.supabase.co";
 const SUPABASE_KEY = "sb_publishable_RlvFkykEZqlTmmwmcsRNPQ_xV5ieVjl";
-const json = (data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Access-Control-Allow-Origin":"https://nexus-tav-v3.nexus-tav-online.workers.dev","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
+const json = (data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Vary":"Origin","Access-Control-Allow-Origin":"https://nexus-tav-v3.nexus-tav-online.workers.dev","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
 const uid = ()=>crypto.randomUUID();
 const xpBadges = (xp)=>[{id:"xp-100",title:"100 XP",min:100},{id:"xp-500",title:"500 XP",min:500},{id:"xp-1000",title:"1.000 XP",min:1000},{id:"xp-5000",title:"5.000 XP",min:5000}].filter(b=>xp>=b.min).map(b=>b.title);
 const cleanName = (v)=>String(v||"Pelajar").replace(/[<>\u0000-\u001f]/g,"").trim().slice(0,32)||"Pelajar";
@@ -47,7 +47,7 @@ async function closeConversation(db,conversationId){
   return false;
 }
 async function social(request,env,url){
-  if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
+  if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"https://nexus-tav-v3.nexus-tav-online.workers.dev","Vary":"Origin","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"}});
   const user=await auth(request); if(!user) return json({ok:false,error:"Login akun diperlukan."},401);
   const db=env.COMMUNITY_DB;
   if(!db) return json({ok:false,error:"Community DB belum terhubung."},503);
@@ -55,6 +55,7 @@ async function social(request,env,url){
   const method=request.method;
   try{
     if(path==="heartbeat"&&method==="POST"){
+      if(!await rate(db,user.id,"heartbeat",10)) return json({ok:false,error:"Heartbeat terlalu sering. Coba lagi sebentar."},429);
       const now=Math.floor(Date.now()/1000);
       await db.prepare("INSERT INTO presence(user_id,last_seen) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET last_seen=excluded.last_seen WHERE presence.last_seen <= excluded.last_seen - 120").bind(user.id,now).run();
       // Presence is short-lived metadata, not an activity history. Retain at
@@ -90,6 +91,7 @@ async function social(request,env,url){
     }
     if(path==="me"&&method==="GET") return json({ok:true,profile:await profile(db,user)});
     if(path==="search"&&method==="GET"){
+      if(!await rate(db,user.id,"friend_search",30)) return json({ok:false,error:"Batas pencarian tag tercapai. Coba lagi nanti."},429);
       const tag=String(url.searchParams.get("tag")||"").trim().toUpperCase();
       if(!/^PAI-[A-F0-9]{7}$/.test(tag)) return json({ok:false,error:"Format tag tidak valid."},400);
       const p=await db.prepare("SELECT user_id,friend_tag,display_name FROM community_profiles WHERE friend_tag=? AND discoverable=1 AND user_id<>?").bind(tag,user.id).first();
