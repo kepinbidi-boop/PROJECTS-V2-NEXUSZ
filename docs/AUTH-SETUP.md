@@ -11,7 +11,21 @@ Set:
 - **Site URL**: `https://nexus-tav-v3.nexus-tav-online.workers.dev/`
 - **Redirect URLs**: add `https://nexus-tav-v3.nexus-tav-online.workers.dev/**`
 
-The app passes the current origin as `emailRedirectTo` during sign-up and uses the same origin as `redirectTo` for password recovery. The redirect allowlist must include the staging origin before confirmation or recovery links can reliably return to Nexus TAV.
+The active V3 gateway passes the current HTTPS origin as `emailRedirectTo` during sign-up and uses the same origin as `redirectTo` for password recovery. Supabase rejects an unlisted redirect and falls back to the configured **Site URL**; if that Site URL is still `http://localhost:3000`, confirmation emails can send a phone user to localhost and fail with `ERR_CONNECTION_REFUSED`.
+
+For the current staging deployment, set **Site URL** to:
+
+```text
+https://nexus-tav-v3.nexus-tav-online.workers.dev/
+```
+
+Add this exact staging origin and its paths under **Redirect URLs**:
+
+```text
+https://nexus-tav-v3.nexus-tav-online.workers.dev/**
+```
+
+A production domain must be added separately after it is selected. Local development may be added as an additional redirect pattern, but must not remain the Site URL for the hosted app. Also inspect **Authentication → Email Templates → Confirm signup**: the confirmation link must use Supabase's generated confirmation URL (normally `{{ .ConfirmationURL }}`) rather than a hard-coded `localhost` or a direct link built from `{{ .SiteURL }}`. Do not replace the confirmation endpoint with a generic redirect link; preserve the Supabase verification URL and its token parameters.
 
 When a student is signed in, the subject quiz in the legacy learning frame requests a server-issued attempt from the `verified-quiz` Edge Function. The returned questions do not include the answer key. The browser submits all selected options once; the server checks them against the protected database bank, returns the review, and awards XP through the database ledger. XP is awarded only once per subject per UTC day. Students may retake a quiz for practice and review, but repeated attempts on that subject do not add more XP. Local practice and local-mode quizzes do not award cloud XP.
 
