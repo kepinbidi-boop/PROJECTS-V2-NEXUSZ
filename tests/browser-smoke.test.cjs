@@ -591,7 +591,7 @@ test('browser smoke: Semester 2, TAV encyclopedia, profile editor and local musi
     await frame.locator('#absenInput').fill('8');
     await frame.locator('#loginForm button[type="submit"]').click();
     await frame.locator('#appView:not(.hidden)').waitFor({state:'visible'});
-    await frame.locator('#content').getByText('Halo, Curriculum Learner.').waitFor({state:'visible'});
+    await frame.locator('#content').getByText('Selamat datang, Curriculum Learner.').waitFor({state:'visible'});
 
     await frame.locator('#mobileMoreBtn').click();
     await frame.locator('#mobileMoreMenu [data-view="semester2"]').click();
