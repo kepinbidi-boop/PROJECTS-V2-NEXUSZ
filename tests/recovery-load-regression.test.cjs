@@ -106,3 +106,35 @@ test('production init fails closed after load error', () => {
   assert.ok(initBody.includes('if (this.load() === false)'), 'init must stop when loading fails');
   assert.ok(initBody.includes('return false;'), 'failed load must exit before app startup');
 });
+
+
+test('load fails closed for invalid nested persisted-state container shapes', () => {
+  const invalidCases = [
+    ['stats', null], ['profile', []], ['progress', null], ['notes', []],
+    ['practiceAnswers', null], ['practiceReviews', []], ['lessonDone', null],
+    ['summaryDraft', null], ['favorites', {}], ['studyLog', {}], ['summaries', {}],
+    ['user', 'not-an-object'], ['gameState', []], ['gameStats', null]
+  ];
+  for (const [field, value] of invalidCases) {
+    const raw = JSON.stringify({ ...state(), [field]: value });
+    const app = harness({ raw });
+    assert.equal(app.load(), false, field + ' must fail closed');
+    assert.equal(app.loadFailed, true, field + ' must enable the save guard');
+  }
+});
+
+test('load rejects invalid numeric counters instead of accepting corrupted statistics', () => {
+  for (const [field, value] of [['xp', '25'], ['totalStudySeconds', -5], ['quizAttempts', NaN]]) {
+    const saved = { ...state(), stats: { ...state().stats, [field]: value } };
+    const app = harness({ raw: JSON.stringify(saved) });
+    assert.equal(app.load(), false, field + ' must be rejected');
+    assert.equal(app.loadFailed, true);
+  }
+});
+
+test('load keeps backward-compatible partial state and default values', () => {
+  const app = harness();
+  assert.equal(app.load(), true);
+  assert.equal(app.state.user.name, 'Existing user');
+  assert.equal(app.state.stats.goalMinutes, 30, 'missing legacy fields retain defaults');
+});
