@@ -381,7 +381,10 @@
       state.user = user;
       setStatus("connecting", "Memeriksa workspace akun…");
       const local = localSnapshot();
-      backupLocal(local);
+      const backupKey = backupLocal(local);
+      if (!backupKey && hasLocalProgress(local)) {
+        throw new Error("Cadangan lokal gagal dibuat. Sinkronisasi dihentikan agar progres perangkat tidak tertimpa; kosongkan ruang penyimpanan atau ekspor cadangan terlebih dahulu.");
+      }
       ensureProfileState(user, local);
 
       const lookup = await state.client.from("user_workspaces")
