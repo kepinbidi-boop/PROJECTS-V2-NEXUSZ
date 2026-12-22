@@ -6,6 +6,7 @@
 - Subjects: `ppkn`, `bindo`, `binggris`, `mtk`, `sejarah`, `pabp`, `informatika`, `pipas`, `k3lh`, `dle`, `alatukur`, `psav`, and `mikro`.
 - The old 52-question V2 mirror is inactive in `public.verified_quiz_questions`. Its answer keys remain in the public legacy V2 source for local mode only.
 - The active V3 bank was authored directly into Supabase. Its prompts, options, correct indices, and explanations were not committed to the public Git repository.
+- Supabase records the one-off seed operation as migration version `20261222012957`, name `private_authored_quiz_bank`. The question payload is intentionally absent from this public repository. A new Supabase project restored from this public branch alone will not recreate the 52 active questions; restore from a protected Supabase backup or re-author/re-enter a private bank through a privileged administrative workflow.
 - The new bank is a first draft. It has not yet been reviewed by subject teachers or fully checked against current official teaching modules.
 
 ## Runtime contract
