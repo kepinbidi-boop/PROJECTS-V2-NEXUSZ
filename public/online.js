@@ -27,6 +27,7 @@
   let syncPaused = false;
   let isApplyingCloud = false;
   let activeSessionBoot = false;
+  let ignoredGatewayStorageEventValue = null;
 
   function setMessage(el, message, isError = false) {
     if (!el) return;
@@ -259,15 +260,31 @@
     return data || null;
   }
 
+  function writeStateForLegacyFrame(serialized) {
+    isApplyingCloud = true;
+    try {
+      // Write through the iframe's own Storage object. The iframe will not
+      // receive a storage event for its own write, so it cannot race its
+      // explicit reload by first reloading an old in-memory V2 state.
+      const legacyStorage = frame.contentWindow?.localStorage;
+      if (legacyStorage) {
+        ignoredGatewayStorageEventValue = serialized;
+        legacyStorage.setItem(KEY, serialized);
+      } else {
+        localStorage.setItem(KEY, serialized);
+      }
+    } finally {
+      isApplyingCloud = false;
+    }
+  }
+
   function applyToLegacy(state) {
     const serialized = JSON.stringify(state);
-    isApplyingCloud = true;
-    localStorage.setItem(KEY, serialized);
+    writeStateForLegacyFrame(serialized);
     lastLocalXp = Number(state.stats?.xp || 0);
     frame.src = "/legacy/index.html";
     showApp();
     setSync("Cloud tersambung", "ok");
-    isApplyingCloud = false;
   }
 
   function localStateOrNull(parsed) {
@@ -842,7 +859,13 @@
   });
 
   window.addEventListener("storage", event => {
-    if (event.key === KEY && !isApplyingCloud) scheduleSync();
+    if (event.key !== KEY) return;
+    if (ignoredGatewayStorageEventValue !== null &&
+        event.newValue === ignoredGatewayStorageEventValue) {
+      ignoredGatewayStorageEventValue = null;
+      return;
+    }
+    if (!isApplyingCloud) scheduleSync();
   });
   window.addEventListener("online", () => scheduleSync());
 
