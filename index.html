@@ -4784,6 +4784,18 @@ const DEEP_COURSE_BANK = {
                 for(const key of Object.keys(stored)){const value=stored[key];if(value&&typeof value==='object'&&!Array.isArray(value)&&defaults[key]&&typeof defaults[key]==='object'&&!Array.isArray(defaults[key]))result[key]={...defaults[key],...value};else if(value!==undefined)result[key]=value;}
                 return result;
             };
+            const validateStoredState=(stored)=>{
+                if(!stored||typeof stored!=='object'||Array.isArray(stored))throw new Error('Struktur data tersimpan tidak valid.');
+                const objectFields=['stats','profile','progress','notes','practiceAnswers','practiceReviews','lessonDone','summaryDraft'];
+                for(const key of objectFields){if(Object.prototype.hasOwnProperty.call(stored,key)&&(!stored[key]||typeof stored[key]!=='object'||Array.isArray(stored[key])))throw new Error('Struktur data tersimpan tidak valid: '+key+'.');}
+                const arrayFields=['favorites','studyLog','summaries'];
+                for(const key of arrayFields){if(Object.prototype.hasOwnProperty.call(stored,key)&&!Array.isArray(stored[key]))throw new Error('Struktur data tersimpan tidak valid: '+key+'.');}
+                const nullableObjects=['user','gameState'];
+                for(const key of nullableObjects){const value=stored[key];if(Object.prototype.hasOwnProperty.call(stored,key)&&value!==null&&(!value||typeof value!=='object'||Array.isArray(value)))throw new Error('Struktur data tersimpan tidak valid: '+key+'.');}
+                if(Object.prototype.hasOwnProperty.call(stored,'gameStats')&&(!stored.gameStats||typeof stored.gameStats!=='object'||Array.isArray(stored.gameStats)))throw new Error('Struktur data tersimpan tidak valid: gameStats.');
+                if(stored.stats){const counters=['totalStudySeconds','todayStudySeconds','focusSessions','goalMinutes','bestScore','quizAttempts','streak','totalLogins','xp'];for(const key of counters){if(Object.prototype.hasOwnProperty.call(stored.stats,key)&&(!Number.isFinite(stored.stats[key])||stored.stats[key]<0))throw new Error('Nilai statistik tersimpan tidak valid: '+key+'.');}}
+                return true;
+            };
             const app = {
                 view: 'dashboard',
                 category: 'umum',
@@ -5014,6 +5026,7 @@ const DEEP_COURSE_BANK = {
                         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
                             throw new Error('Format data tidak valid');
                         }
+                        validateStoredState(parsed);
                         this.state = deepMergeState(this.state, parsed);
                         return true;
                     } catch (e) {
