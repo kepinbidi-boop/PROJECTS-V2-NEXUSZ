@@ -385,8 +385,19 @@ test('browser smoke: online sync survives offline retry, pauses on revision conf
 
     await page.locator('#refreshCloudBtn').click();
     await page.waitForFunction(() => document.getElementById('syncStatus')?.textContent.includes('Cloud tersambung'), null, { timeout: 20000 });
-    const afterRefresh = await page.evaluate(() => JSON.parse(localStorage.getItem('nexus_tav_ultra_detail_v2')));
-    assert.equal(afterRefresh.notes.offlineProgress, 'saved while offline', 'refresh should load the authoritative cloud snapshot');
+    const refreshSnapshot = await page.evaluate(() => ({
+      raw: localStorage.getItem('nexus_tav_ultra_detail_v2'),
+      cloud: window.__backend.workspace,
+      revision: window.__backend.revision
+    }));
+    const afterRefresh = JSON.parse(refreshSnapshot.raw);
+    assert.equal(
+      afterRefresh.notes.offlineProgress,
+      'saved while offline',
+      'refresh should load the authoritative cloud snapshot; state=' + JSON.stringify(afterRefresh.notes) +
+        '; cloud=' + JSON.stringify(refreshSnapshot.cloud?.state?.notes) +
+        '; revision=' + refreshSnapshot.revision
+    );
     assert.equal(afterRefresh.notes.conflictAttempt, undefined, 'stale local state must not be merged over the cloud');
     assert.equal(afterRefresh.notes.pausedLocalEdit, undefined, 'paused edits must not silently overwrite the cloud');
 
