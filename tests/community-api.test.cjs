@@ -60,7 +60,7 @@ test('beta account recovery and interface regressions remain covered', () => {
 
   // A fresh account may only start clean when it has no cloud workspace.
   assert.match(online, /context\.freshAccount && !context\.hasCloud/);
-  assert.match(online, /Akun baru berhasil dibuat/);
+  assert.match(online, /Akun baru siap — data perangkat lama ditemukan/);
   assert.match(online, /DETACHED_DEVICE_BACKUP_PREFIX \+ stamp/);
   assert.match(online, /8000\)/);
 
