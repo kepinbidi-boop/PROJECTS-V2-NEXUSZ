@@ -2,7 +2,7 @@
   color-scheme:dark;
   --bg:#070d19;--panel:#0d192b;--line:rgba(148,163,184,.15);
   --text:#e7eef9;--muted:#9aabc1;--blue:#4f8cff;--violet:#8b5cf6;
-  --font-body:"Inter",system-ui,sans-serif;--font-display:"Space Grotesk","Inter",sans-serif;
+  --font-body:"Manrope","Inter",system-ui,sans-serif;--font-display:"Space Grotesk","Manrope",sans-serif;
 }
 *{box-sizing:border-box}
 html{min-height:100%;background:var(--bg)}
@@ -122,4 +122,57 @@ button:not(:disabled):active{transform:scale(.985)}
 @media(max-width:600px){.online-lesson-search{margin:9px;padding:12px}.online-lesson-search .music-url-row{flex-direction:column}.online-lesson-search .search-ref-btn{width:100%}}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+
+/* Beta gateway layout refinement: keep the active decision near the top on mobile. */
+.gateway{
+  place-items:start center;
+  min-height:0;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;
+}
+.auth-card,.choice-card{
+  margin:0 auto;
+  width:min(100%,560px);
+  border-radius:26px;
+}
+.choice-card{width:min(100%,620px);}
+.auth-kicker{margin-bottom:14px;}
+.choice-card .eyebrow{margin-top:6px;}
+.choice-card .intro{margin:9px 0 14px;}
+.choice-actions{margin-top:12px;gap:9px;}
+.choice-actions button{min-height:48px;}
+.choice-card .local-link{margin-top:10px;}
+.gateway-footer{padding:8px 14px max(10px,env(safe-area-inset-bottom,0px));}
+@media(min-width:760px){
+  .gateway{padding-top:clamp(18px,3vh,30px);}
+  .auth-card{margin-top:2vh;}
+  .choice-card{margin-top:1vh;}
+}
+@media(max-width:520px){
+  .gateway{padding:10px 10px 8px;}
+  .auth-card,.choice-card{padding:22px 18px;border-radius:22px;}
+  .auth-kicker{gap:7px;flex-wrap:wrap;margin-bottom:11px;}
+  .auth-kicker-label{font-size:8px;}
+  .brand-mark{width:48px;height:48px;border-radius:16px;font-size:24px;}
+  .eyebrow{margin-top:14px;font-size:9px;}
+  h1{font-size:clamp(28px,8vw,36px);}
+  .intro{font-size:12px;line-height:1.65;margin:9px 0 14px;}
+  .feature-row{gap:6px;margin:12px 0 17px;}
+  .feature-row span{padding:7px 9px;font-size:9px;}
+  form{gap:7px;}
+  input{padding:12px 13px;border-radius:12px;}
+  .auth-actions{margin-top:10px;}
+  .auth-actions button{padding:12px 9px;}
+  .ai-disclosure{margin-top:12px;padding:10px 11px;font-size:10px;}
+  .fine-print{font-size:9px;line-height:1.55;}
+  .choice-actions{gap:8px;}
+  .choice-actions button{padding:12px 13px;}
+  .choice-actions button small{font-size:10px;}
+  .gateway-footer{gap:8px 12px;font-size:9px;}
+}
+@media(max-height:650px){
+  .gateway{padding-top:8px;padding-bottom:6px;}
+  .auth-card,.choice-card{padding-top:18px;padding-bottom:18px;}
+  .auth-card .ai-disclosure{display:none;}
 }
