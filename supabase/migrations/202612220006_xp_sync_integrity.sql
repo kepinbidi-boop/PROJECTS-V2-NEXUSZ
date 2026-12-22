@@ -26,7 +26,9 @@ $$;
 revoke all on function public.get_user_xp_total() from public, anon, authenticated;
 grant execute on function public.get_user_xp_total() to authenticated;
 
-create or replace function public.award_learning_xp(
+drop function if exists public.award_learning_xp(uuid, text);
+
+create function public.award_learning_xp(
   p_event_id uuid,
   p_reason text
 )
