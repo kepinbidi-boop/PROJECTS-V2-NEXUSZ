@@ -489,21 +489,35 @@
     // Beberapa file audio Android/WebView tidak mengisi MIME type. Ekstensi tetap dapat
     // dikenali, tetapi pemutaran baru dimulai setelah tindakan pengguna.
     app.setPersistentLocalMusic = function (file) {
-      const allowed = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4)$/i.test(String(file?.name || ""));
+      const name = String(file?.name || "");
+      const ext = (name.split(".").pop() || "").toLowerCase();
+      const mimeByExt = {
+        mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac",
+        wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg",
+        opus: "audio/ogg", flac: "audio/flac", webm: "audio/webm"
+      };
+      const allowed = Boolean(mimeByExt[ext]);
       if (!file || !(String(file.type || "").startsWith("audio/") || allowed)) {
-        this.toast("Pilih file audio yang didukung (MP3, M4A, AAC, WAV, OGG, atau FLAC).", "warn");
+        this.toast("Pilih file audio MP3, M4A, AAC, WAV, OGG, Opus, FLAC, atau WebM.", "warn");
+        return;
+      }
+      if (Number(file.size || 0) > 40 * 1024 * 1024) {
+        this.toast("Batas file musik lokal 40 MB agar penyimpanan perangkat tidak cepat penuh.", "warn");
         return;
       }
       try {
+        const normalizedFile = !file.type && allowed && typeof File === "function"
+          ? new File([file], name, { type: mimeByExt[ext] })
+          : file;
         const dock = this.ensurePersistentMusicDock();
         const audio = document.getElementById("persistentLocalAudio");
         if (!audio) throw new Error("Pemutar audio tidak ditemukan.");
         if (this.state.musicObjectUrl) {
           try { URL.revokeObjectURL(this.state.musicObjectUrl); } catch (_) {}
         }
-        const url = URL.createObjectURL(file);
+        const url = URL.createObjectURL(normalizedFile);
         this.state.musicObjectUrl = url;
-        this.state.musicFileName = file.name || "Audio lokal";
+        this.state.musicFileName = name || "Audio lokal";
         this.state.musicLibraryId = null;
         this.state.musicMode = "local-file";
         this.state.musicYoutubePlaying = false;
@@ -511,16 +525,15 @@
         audio.src = url;
         audio.load();
         const track = document.getElementById("musicDockTrack");
-        if (track) track.textContent = (file.name || "Audio lokal") + " • perangkat";
+        if (track) track.textContent = (name || "Audio lokal") + " • perangkat";
         const external = document.getElementById("musicDockExternal");
         if (external) external.classList.add("hidden");
         dock.classList.remove("hidden");
         audio.onerror = () => this.toast("Browser tidak mendukung format audio ini atau file rusak.", "warn");
-        audio.play().then(() => {
-          this.state.musicMode = "local-file";
-          this.save();
-        }).catch(() => this.toast("File sudah siap. Tekan tombol putar pada mini-player.", "info"));
-        this.saveMusicToLibrary(file).then(id => {
+        audio.play().then(() => this.save()).catch(() => {
+          this.toast("File sudah siap. Tekan tombol putar pada mini-player.", "info");
+        });
+        this.saveMusicToLibrary(normalizedFile).then(id => {
           this.state.musicLibraryId = id;
           this.save();
           void this.refreshMusicLibraryUI();
