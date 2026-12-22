@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07111f"><title>Komunitas Belajar — Pembelajaran AI</title><link rel="stylesheet" href="/community.css"><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script><script defer src="/config.js"></script><script defer src="/community.js"></script></head>
+<body><main class="community-wrap">
+<header><a class="brand" href="/">Pembelajaran AI</a><span class="pill">Komunitas beta • gratis</span></header>
+<section class="hero"><p class="eyebrow">BELAJAR BARENG, TETAP AMAN</p><h1>Ruang belajar teman</h1><p>Tambah teman dengan tag, kirim pesan teks privat, dan saling bantu belajar. Tidak ada profil publik atau pencarian orang asing secara default.</p></section>
+<div id="status" class="status" role="status">Memeriksa sesi akun…</div>
+<section id="community" class="layout hidden">
+<div class="panel">
+<h2>Tag temanmu</h2><p class="muted">Bagikan tag ini secara langsung. Tag tidak dapat dicari orang lain kecuali kamu mengaktifkan penemuan.</p><div id="myTag" class="my-tag">—</div>
+<label class="toggle"><input id="discoverable" type="checkbox"><span>Izinkan orang menemukan tag saya</span></label>
+<div class="row"><input id="searchTag" placeholder="PAI-XXXXXXX" maxlength="11" aria-label="Tag teman"><button id="searchBtn">Cari</button></div><div id="searchResult" class="result"></div>
+</div>
+<div class="panel"><h2>Permintaan teman</h2><div id="incoming"><p class="muted">Belum ada permintaan.</p></div><h3>Permintaan terkirim</h3><div id="outgoing"><p class="muted">Belum ada permintaan.</p></div></div>
+<div class="panel"><h2>Teman belajar</h2><div id="friends"><p class="muted">Belum ada teman.</p></div></div>
+<div class="panel chat-panel"><h2 id="chatTitle">Pesan privat</h2><p class="muted">Teks saja, 500 karakter per pesan. Laporkan atau blokir bila merasa tidak aman.</p><div id="messages" class="messages"><p class="muted">Pilih teman untuk membuka chat.</p></div><form id="sendForm" class="row"><input id="messageInput" maxlength="500" placeholder="Tulis pesan…" disabled><button id="sendBtn" disabled>Kirim</button></form><div class="row"><button id="reportBtn" class="secondary" disabled>Laporkan pesan terakhir</button><button id="blockBtn" class="danger" disabled>Blokir teman</button></div></div>
+</section>
+<footer><a href="/">Kembali ke belajar</a><span>Fitur beta • gunakan dengan bijak • jangan kirim data pribadi</span></footer>
+</main></body></html>
