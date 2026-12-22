@@ -5000,7 +5000,14 @@ const DEEP_COURSE_BANK = {
                     if (!this.state.stats) return;
                     if (!Number.isFinite(this.state.stats.xp)) this.state.stats.xp = 0;
                     this.state.stats.xp += amount;
-                    this.save();
+                    const saved = this.save();
+                    if (saved && window.parent !== window) {
+                        window.parent.postMessage({
+                            type: 'nexus-tav:xp-award',
+                            amount,
+                            reason: String(reason || '')
+                        }, window.location.origin);
+                    }
                     const xpEl = document.getElementById('xpQuickValue');
                     if (xpEl) xpEl.textContent = this.state.stats.xp;
                 },

@@ -13,12 +13,13 @@
 - V2.1 Stability remains fallback.
 
 ## Cloud data model and controls
-- Supabase Auth + PostgreSQL stores identity, workspace state and XP ledger.
+- Supabase Auth + PostgreSQL stores identity, workspace state and XP ledger. XP totals use a database aggregate RPC rather than summing a paginated REST response.
 - Cloud workspace preserves the V2 state used by derived achievements: study time, lesson progress, practice answers, notes, favorites, quiz attempts, streaks/logins and game stats.
 - V2 `getAchievements()` derives badge unlocks from synchronized workspace data; there is not yet a separate server-issued achievement ledger. Profile-photo badge stays device-specific because photos remain local.
 - `xp_events` is append-only and separated from editable workspace JSON.
-- RPCs verify a registered identity, use locked `search_path`, apply ownership, optimistic revision and fixed allowed XP values. XP event UUIDs are idempotent and capped at 25 per user per database day.
-- The legacy compatibility bridge detects local XP deltas. A modified browser can imitate fixed activity reasons up to the daily cap. This is a rate/abuse guard, not quiz proof. Do not describe XP as anti-cheat.
+- V2 `addXP()` sends a same-origin activity message with the exact amount and label; the V3 parent maps only the three known V2 activity pairs to server-approved event reasons. LocalStorage-only XP edits are rejected.
+- XP event UUIDs are idempotent and capped at 25 per user per database day. The RPC returns an explicit accepted flag when the daily cap is reached.
+- One-time XP imported from V2 is retained as a legacy balance for the learner's own display, but excluded from verified global/weekly/monthly leaderboard totals. A browser can still imitate accepted practice event messages, so XP is not anti-cheat or proof of learning.
 - A transaction smoke test is stored at `supabase/tests/nexus_online_transaction.test.sql`. It was executed against the active project: all 11 assertions passed, and the rollback check confirmed zero test user/workspace/XP rows remain.
 - Anonymous-auth users are rejected at restrictive RLS and RPC layers.
 

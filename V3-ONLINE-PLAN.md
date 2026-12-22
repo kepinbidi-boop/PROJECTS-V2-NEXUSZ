@@ -6,6 +6,8 @@
 - Online gateway with signup/login, local/cloud data choice, sync status, cloud export/restore and a same-origin V2 iframe.
 - Supabase Auth + PostgreSQL tables for user workspace and XP ledger; RLS, registered-user checks, optimistic revisions, idempotent XP RPC.
 - Cloud backup export uses version + SHA-256 checksum; restore validates file and snapshots local+cloud before overwriting. XP in imported JSON is never replayed.
+- V2 XP events are now passed with explicit, allowlisted activity messages; manual LocalStorage XP edits no longer become server awards. Legacy imported XP remains visible as personal balance but is excluded from competitive leaderboard totals.
+- Total XP reads use a database aggregate, and backup exports page through the full XP ledger instead of assuming the first REST page contains all events.
 - Cloudflare Worker staging URL: https://nexus-tav-v3.nexus-tav-online.workers.dev/.
 - Browser smoke tests passed: HTTP 200, Supabase JS loaded, legacy iframe complete, V2 dashboard rendered, unauthenticated XP RPC denied.
 - GitHub Actions V3 CI passed for the most recent code commit before docs-only additions.

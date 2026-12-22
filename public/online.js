@@ -138,12 +138,14 @@
   }
 
   async function readXpTotal() {
-    const { data, error } = await client
-      .from("xp_events")
-      .select("points")
-      .eq("user_id", currentUser.id);
+    const { data, error } = await client.rpc("get_user_xp_total");
     if (error) throw error;
-    return (data || []).reduce((sum, item) => sum + Number(item.points || 0), 0);
+    const value = Array.isArray(data) ? data[0] : data;
+    const total = Number(value?.xp_total ?? value);
+    if (!Number.isSafeInteger(total) || total < 0) {
+      throw new Error("Server tidak mengembalikan total XP yang valid.");
+    }
+    return total;
   }
 
   async function readWorkspace() {
@@ -187,7 +189,7 @@
   }
 
   async function importLegacyWorkspace(state) {
-    const legacyXp = Math.max(0, Math.min(50000, Math.floor(Number(state.stats?.xp || 0))));
+    const legacyXp = Core.legacyImportXp(state);
     const clean = Core.sanitizeForCloud(state);
     const { data, error } = await client.rpc("import_legacy_workspace", {
       p_state: clean,
@@ -296,44 +298,51 @@
     }
   }
 
-  function queueXpAwards(delta) {
-    const reasons = Core.xpAwardsForDelta(delta);
-    const queue = readPending();
-    const currentIds = new Set(queue.filter(item => item.userId === currentUser.id).map(item => item.id));
-    for (const reason of reasons) {
-      let id = crypto.randomUUID();
-      while (currentIds.has(id)) id = crypto.randomUUID();
-      currentIds.add(id);
-      queue.push({ id, reason, userId: currentUser.id, createdAt: new Date().toISOString() });
+  function queueXpAward(reason) {
+    if (!["practice_correct", "practice_partial", "practice_attempt"].includes(reason)) {
+      throw new Error("Jenis aktivitas XP tidak dikenal.");
     }
+    const queue = readPending();
+    let id = crypto.randomUUID();
+    while (queue.some(item => item.id === id)) id = crypto.randomUUID();
+    queue.push({ id, reason, userId: currentUser.id, createdAt: new Date().toISOString() });
     writePending(queue);
   }
 
   async function flushXpQueue() {
     const queue = readPending();
     const remaining = [];
-    for (const event of queue) {
+    let dailyCapReached = false;
+    for (let index = 0; index < queue.length; index++) {
+      const event = queue[index];
       if (event.userId !== currentUser.id) {
         remaining.push(event);
         continue;
       }
+      if (dailyCapReached) continue;
+
       const { data, error } = await client.rpc("award_learning_xp", {
         p_event_id: event.id,
         p_reason: event.reason
       });
       if (error) {
-        const failedIndex = queue.indexOf(event);
-        const retryQueue = queue.filter((item, index) =>
-          item.userId !== currentUser.id || index >= failedIndex
-        );
+        const retryQueue = [
+          ...remaining,
+          ...queue.slice(index).filter(item => item.userId !== currentUser.id)
+        ];
         writePending(retryQueue);
         throw error;
       }
       const returned = Array.isArray(data) ? data[0] : data;
-      const total = Number(returned?.xp_total ?? returned);
-      if (Number.isSafeInteger(total) && total >= 0) serverXp = total;
+      const total = Number(returned?.xp_total);
+      if (!Number.isSafeInteger(total) || total < 0 || typeof returned?.accepted !== "boolean") {
+        throw new Error("Respons server XP tidak lengkap; antrean dipertahankan untuk dicoba ulang.");
+      }
+      serverXp = total;
+      if (!returned.accepted) dailyCapReached = true;
     }
     writePending(remaining);
+    return { dailyCapReached };
   }
 
   async function processLocalChange() {
@@ -342,21 +351,14 @@
     if (!parsed.state) return;
     const localXp = Math.max(0, Math.floor(Number(parsed.state.stats?.xp || 0)));
     const delta = localXp - lastLocalXp;
+    const queuedBeforeFlush = readPending().some(item => item.userId === currentUser.id);
+    const rejectedLocalXpChange = delta > 0 && !queuedBeforeFlush || delta < 0;
 
-    if (delta > 0) {
-      try {
-        queueXpAwards(delta);
-      } catch (error) {
-        console.error("XP delta rejected:", error);
-        setWarning("Perubahan XP lokal tidak sesuai aturan. Saldo XP cloud tetap menjadi sumber utama.");
-      }
-    } else if (delta < 0) {
-      setWarning("Perubahan saldo XP lokal ditolak. Saldo XP cloud tetap menjadi sumber utama.");
-    }
-
-    // Always retry queued XP events, including when the browser has just reconnected.
+    // XP is accepted only from the exact V2 addXP activity message. Direct
+    // LocalStorage edits never become XP awards.
+    let xpFlush = { dailyCapReached: false };
     try {
-      await flushXpQueue();
+      xpFlush = await flushXpQueue();
     } catch (error) {
       console.error("XP sync queued:", error);
       setSync("XP menunggu jaringan", "error");
@@ -375,7 +377,13 @@
     try {
       await saveWorkspace(parsed.state, revision);
       setSync("Tersinkron", "ok");
-      setWarning("");
+      if (xpFlush.dailyCapReached) {
+        setWarning("Batas 25 aktivitas XP harian sudah tercapai. XP latihan berikutnya tidak ditambahkan ke saldo hari ini.");
+      } else if (rejectedLocalXpChange) {
+        setWarning("Perubahan XP lokal tanpa catatan aktivitas latihan ditolak. Saldo akun tetap mengikuti ledger server.");
+      } else {
+        setWarning("");
+      }
     } catch (error) {
       if (String(error.message || error).includes("workspace_revision_conflict") || error.code === "40001") {
         syncPaused = true;
@@ -399,14 +407,23 @@
 
   async function exportCloudBackup() {
     if (!currentUser) throw new Error("Masuk ke akun terlebih dahulu.");
-    const [cloud, xpResult] = await Promise.all([
-      readWorkspace(),
-      client.from("xp_events")
+    const cloud = await readWorkspace();
+    if (!cloud) throw new Error("Belum ada workspace cloud untuk diekspor.");
+
+    const xpLedger = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await client.from("xp_events")
         .select("event_id,reason,points,created_at")
         .order("created_at", { ascending: true })
-    ]);
-    if (!cloud) throw new Error("Belum ada workspace cloud untuk diekspor.");
-    if (xpResult.error) throw xpResult.error;
+        .order("event_id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const page = data || [];
+      xpLedger.push(...page);
+      if (page.length < pageSize) break;
+      if (offset >= 100000) throw new Error("Riwayat XP terlalu besar untuk satu ekspor browser.");
+    }
 
     const payload = {
       format: "nexus-tav-cloud-backup",
@@ -414,7 +431,7 @@
       exportedAt: new Date().toISOString(),
       revision: Number(cloud.revision || 0),
       workspace: Core.sanitizeForCloud(cloud.state),
-      xpLedger: (xpResult.data || []).map(item => ({
+      xpLedger: xpLedger.map(item => ({
         eventId: item.event_id,
         reason: item.reason,
         points: Number(item.points),
@@ -633,6 +650,23 @@
 
   $("refreshCloudBtn").addEventListener("click", refreshFromCloud);
   $("localModeBtn").addEventListener("click", enableLocalMode);
+
+  window.addEventListener("message", event => {
+    if (event.origin !== window.location.origin || event.source !== frame.contentWindow) return;
+    if (!currentUser || !event.data || event.data.type !== "nexus-tav:xp-award") return;
+    const reason = Core.legacyXpReason(event.data.amount, event.data.reason);
+    if (!reason) {
+      console.warn("Rejected unrecognized legacy XP activity message.");
+      return;
+    }
+    try {
+      queueXpAward(reason);
+      scheduleSync();
+    } catch (error) {
+      console.error("Could not queue XP award:", error);
+      setWarning("Aktivitas XP gagal dimasukkan ke antrean lokal.");
+    }
+  });
 
   window.addEventListener("storage", event => {
     if (event.key === KEY && !isApplyingCloud) scheduleSync();

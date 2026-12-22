@@ -88,3 +88,26 @@ test('cloud sanitizer preserves progress inputs used by derived achievements', (
   assert.deepEqual(cloud.favorites, state.favorites);
   assert.deepEqual(cloud.gameStats, state.gameStats);
 });
+
+test('legacy XP messages accept only exact V2 activity amounts and labels', () => {
+  assert.equal(Core.legacyXpReason(8, 'Latihan benar'), 'practice_correct');
+  assert.equal(Core.legacyXpReason(4, 'Latihan sebagian benar'), 'practice_partial');
+  assert.equal(Core.legacyXpReason(1, 'Latihan dicoba'), 'practice_attempt');
+  assert.equal(Core.legacyXpReason(800, 'Latihan benar'), null);
+  assert.equal(Core.legacyXpReason(8, 'manual edit'), null);
+  assert.equal(Core.legacyXpReason('8', 'Latihan benar'), null);
+});
+
+test('legacy import XP rejects unsafe, negative and excessive values instead of clipping', () => {
+  assert.equal(Core.legacyImportXp({ stats: { xp: 50000 } }), 50000);
+  assert.equal(Core.legacyImportXp({ stats: { xp: 0 } }), 0);
+  assert.throws(() => Core.legacyImportXp({ stats: { xp: 50001 } }), /tidak dipotong/i);
+  assert.throws(() => Core.legacyImportXp({ stats: { xp: -1 } }), /tidak dipotong/i);
+  assert.throws(() => Core.legacyImportXp({ stats: { xp: 1.5 } }), /bilangan bulat/i);
+});
+
+test('legacy states with only study time, favorites or game stats are still importable', () => {
+  assert.equal(Core.hasMeaningfulLegacyData({ stats: { totalStudySeconds: 600 } }), true);
+  assert.equal(Core.hasMeaningfulLegacyData({ favorites: ['math'] }), true);
+  assert.equal(Core.hasMeaningfulLegacyData({ gameStats: { played: 1 } }), true);
+});

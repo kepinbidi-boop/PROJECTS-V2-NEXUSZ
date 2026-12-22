@@ -59,36 +59,43 @@
     return result;
   }
 
-  function xpAwardsForDelta(delta) {
-    if (!Number.isSafeInteger(delta) || delta < 0 || delta > 40) {
-      throw new Error("Perubahan XP lokal berada di luar batas sinkronisasi.");
+  function legacyXpReason(amount, label) {
+    if (amount === 8 && label === "Latihan benar") return "practice_correct";
+    if (amount === 4 && label === "Latihan sebagian benar") return "practice_partial";
+    if (amount === 1 && label === "Latihan dicoba") return "practice_attempt";
+    return null;
+  }
+
+  function legacyImportXp(state) {
+    const raw = state?.stats?.xp ?? 0;
+    const xp = Number(raw);
+    if (!Number.isSafeInteger(xp) || xp < 0 || xp > 50000) {
+      throw new Error("XP lama harus berupa bilangan bulat 0–50.000. Ekspor cadangan sebelum migrasi; nilai tidak dipotong otomatis.");
     }
-    const awards = [];
-    let remaining = delta;
-    const values = [
-      ["practice_correct", 8],
-      ["practice_partial", 4],
-      ["practice_attempt", 1]
-    ];
-    for (const [reason, points] of values) {
-      while (remaining >= points) {
-        awards.push(reason);
-        remaining -= points;
-      }
-    }
-    if (remaining !== 0) throw new Error("Perubahan XP tidak dapat dipetakan ke aktivitas yang dikenal.");
-    return awards;
+    return xp;
   }
 
   function hasMeaningfulLegacyData(state) {
     if (!state || typeof state !== "object") return false;
+    const stats = state.stats || {};
+    const game = state.gameStats || {};
     return Boolean(
       state.user ||
-      Number(state.stats?.xp) > 0 ||
+      Number(stats.xp) > 0 ||
+      Number(stats.totalStudySeconds) > 0 ||
+      Number(stats.todayStudySeconds) > 0 ||
+      Number(stats.quizAttempts) > 0 ||
+      Number(stats.totalLogins) > 0 ||
       Object.keys(state.progress || {}).length ||
       Object.keys(state.lessonDone || {}).length ||
       Object.keys(state.notes || {}).length ||
-      (state.studyLog || []).length
+      Object.keys(state.practiceAnswers || {}).length ||
+      Object.keys(state.practiceReviews || {}).length ||
+      (state.favorites || []).length ||
+      (state.studyLog || []).length ||
+      (state.summaries || []).length ||
+      Number(game.played) > 0 ||
+      Number(game.bestScore) > 0
     );
   }
 
@@ -98,7 +105,8 @@
     parseLegacyState,
     sanitizeForCloud,
     mergeForDevice,
-    xpAwardsForDelta,
+    legacyXpReason,
+    legacyImportXp,
     hasMeaningfulLegacyData
   });
 });
