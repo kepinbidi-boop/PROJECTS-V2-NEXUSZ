@@ -22,6 +22,8 @@ jobs:
           node --check public/online-core.js
           node --check public/online.js
           node --check cloudflare/worker.js
+          node --check cloudflare/worker-v3-social.js
+          node --check public/community.js
       - name: Install Playwright browser test runtime
         run: npm install --no-save --no-package-lock playwright@1.66.1
       - name: Install Chromium for browser smoke tests
@@ -31,7 +33,7 @@ jobs:
       - name: Verify live Cloudflare staging endpoints
         env:
           STAGING_BASE_URL: https://nexus-tav-v3.nexus-tav-online.workers.dev
-        run: node --test tests/staging-smoke.test.cjs
+        run: node --test tests/staging-smoke.test.cjs tests/community-api.test.cjs
       - name: Run online adapter and V2 recovery tests
         run: node --test tests/online-core.test.cjs tests/recovery-production.test.cjs tests/recovery-load-regression.test.cjs tests/v3-legacy-recovery-ui.test.cjs
 
