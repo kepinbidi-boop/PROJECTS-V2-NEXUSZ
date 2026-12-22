@@ -792,9 +792,9 @@
       legacyWindow.__NEXUS_STORAGE_RECONCILIATION_INSTALLED = true;
       legacyWindow.addEventListener("storage", event => {
         if (event.key !== KEY) return;
-        // Parent-side cloud reconciliation writes LocalStorage in a different
-        // browsing context. Reload the legacy app so in-memory V2 state and XP
-        // reflect the reconciled value after offline retries or cloud reload.
+        // Reconcile writes from other tabs or browsing contexts. Gateway
+        // cloud-state application writes through this frame's Storage object
+        // and performs one explicit navigation, avoiding a duplicate reload.
         try { legacyWindow.location.reload(); } catch (error) {
           console.error("Legacy state refresh failed:", error);
         }
