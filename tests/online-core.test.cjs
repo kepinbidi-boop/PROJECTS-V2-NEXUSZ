@@ -1,0 +1,70 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Core = require('../public/online-core.js');
+
+function sampleState() {
+  return {
+    user: { name: 'Learner', kelas: 'X TE 1', absen: '8' },
+    stats: { xp: 88, totalStudySeconds: 1200, todayStudySeconds: 120, quizAttempts: 4 },
+    profile: { photo: 'data:image/png;base64,LOCAL_ONLY' },
+    progress: { math: { opened: true, bestScore: 90 } },
+    notes: { math: 'local note' },
+    lessonDone: { 'math-0': true },
+    musicObjectUrl: 'blob:local',
+    musicFileName: 'song.mp3',
+    musicLibraryId: 'track-local-1',
+    musicYoutubePlaying: true
+  };
+}
+
+test('cloud sanitizer strips client XP and device-specific media references', () => {
+  const state = sampleState();
+  const clean = Core.sanitizeForCloud(state);
+  assert.equal(clean.stats.xp, undefined);
+  assert.equal(clean.profile.photo, undefined);
+  assert.equal(clean.musicObjectUrl, undefined);
+  assert.equal(clean.musicFileName, undefined);
+  assert.equal(clean.musicLibraryId, undefined);
+  assert.equal(clean.musicYoutubePlaying, undefined);
+  assert.equal(clean.progress.math.bestScore, 90);
+  assert.equal(clean.notes.math, 'local note');
+  assert.equal(state.stats.xp, 88, 'sanitizing must not mutate local source');
+});
+
+test('cloud state restores authoritative XP while preserving this device local photo', () => {
+  const merged = Core.mergeForDevice(
+    { user: { name: 'Cloud learner' }, stats: { totalStudySeconds: 10 }, profile: {} },
+    125,
+    { profile: { photo: 'data:image/png;base64,LOCAL' } }
+  );
+  assert.equal(merged.stats.xp, 125);
+  assert.equal(merged.profile.photo, 'data:image/png;base64,LOCAL');
+  assert.equal(merged.musicLibraryId, null);
+  assert.equal(merged.musicObjectUrl, null);
+});
+
+test('XP delta maps only to fixed server-approved activity reasons', () => {
+  assert.deepEqual(Core.xpAwardsForDelta(13), [
+    'practice_correct', 'practice_correct', 'practice_attempt'
+  ]);
+  assert.deepEqual(Core.xpAwardsForDelta(4), ['practice_partial']);
+  assert.throws(() => Core.xpAwardsForDelta(41), /batas/i);
+  assert.throws(() => Core.xpAwardsForDelta(-1), /batas/i);
+});
+
+test('legacy parser rejects arrays, null, and malformed payloads', () => {
+  assert.throws(() => Core.parseLegacyState('{broken'));
+  assert.throws(() => Core.parseLegacyState('null'));
+  assert.throws(() => Core.parseLegacyState('[]'));
+  assert.equal(Core.parseLegacyState('{"user":{"name":"A"}}').user.name, 'A');
+});
+
+test('cloud serializer enforces a safe payload ceiling', () => {
+  const state = { notes: { huge: 'x'.repeat(Core.MAX_WORKSPACE_BYTES) } };
+  assert.throws(() => Core.sanitizeForCloud(state), /terlalu besar/i);
+});
+
+test('legacy migration only treats meaningful learning data as importable', () => {
+  assert.equal(Core.hasMeaningfulLegacyData({ user: null, stats: { xp: 0 }, progress: {} }), false);
+  assert.equal(Core.hasMeaningfulLegacyData({ user: { name: 'A' } }), true);
+});
