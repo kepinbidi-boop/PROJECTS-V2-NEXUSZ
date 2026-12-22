@@ -85,12 +85,17 @@ test('advertising scripts have not been loaded ahead of privacy and age gates', 
 });
 
 test('staging Worker serves public trust pages and keeps workers.dev noindexed', () => {
-  const match = worker.match(/const ASSETS = Object.freeze\((\{[\\s\\S]*?\})\);/);
-  assert.ok(match, 'ASSETS map missing');
-  const assets = JSON.parse(match[1]);
+  const marker = 'const ASSETS = Object.freeze(';
+  const mapStart = worker.indexOf(marker);
+  assert.notEqual(mapStart, -1, 'ASSETS map missing');
+  const braceStart = worker.indexOf('{', mapStart + marker.length);
+  const mapEnd = worker.indexOf('\\n});', braceStart);
+  assert.ok(braceStart > mapStart && mapEnd > braceStart, 'ASSETS map bounds missing');
+  const assets = JSON.parse(worker.slice(braceStart, mapEnd + 2).trim());
   for (const route of ['/about.html', '/privacy.html', '/terms.html', '/editorial.html', '/legal.css', '/favicon.svg']) {
     assert.ok(assets[route], route + ' missing from Worker routes');
-    assert.ok(fs.existsSync(assets[route].replace(/^\\//, '')), assets[route] + ' missing from repository');
+    const relativePath = assets[route].startsWith('/') ? assets[route].slice(1) : assets[route];
+    assert.ok(fs.existsSync(relativePath), assets[route] + ' missing from repository');
   }
   assert.match(worker, /headers\.set\("X-Robots-Tag", "noindex, nofollow"\)/);
   assert.match(worker, /svg: "image\/svg\+xml"/);
